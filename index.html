@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090b14">
+  <meta name="description" content="KINGDOMFREEDOM؛ فضای اشتراکی موسیقی و تصاویر">
+  <title>KINGDOMFREEDOM</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="ambient ambient-one"></div><div class="ambient ambient-two"></div>
+  <header class="topbar">
+    <a class="brand" href="#" aria-label="KINGDOMFREEDOM"><span class="brand-mark">K<span>F</span></span><span class="brand-name">KINGDOM<span>FREEDOM</span><small>پادشاهی آزادی</small></span></a>
+    <nav><a href="#music">موسیقی</a><a href="#gallery">گالری تصاویر</a><a href="#upload">بارگذاری</a></nav>
+    <div class="online-pill"><i></i><strong id="onlineCount">—</strong><span>نفر آنلاین</span></div>
+  </header>
+  <main>
+    <section class="hero">
+      <div class="hero-copy">
+        <div class="eyebrow"><i></i> فضای اشتراکی صدا و تصویر</div>
+        <h1>آزادی را<br><span>به اشتراک بگذار.</span></h1>
+        <p>آهنگ‌ها و عکس‌های مورد علاقه‌ات را بارگذاری کن تا همه در KINGDOMFREEDOM ببینند و بشنوند.</p>
+        <div class="hero-actions"><a class="primary-btn" href="#upload">بارگذاری فایل <b>↑</b></a><a class="text-btn" href="#collection">دیدن مجموعه <span>←</span></a></div>
+        <div class="hero-stats"><div><strong id="musicCount">۰</strong><small>قطعه موسیقی</small></div><div><strong id="imageCount">۰</strong><small>تصویر</small></div><div><strong>∞</strong><small>خلاقیت</small></div></div>
+      </div>
+      <div class="hero-art"><div class="orbit orbit-a"></div><div class="orbit orbit-b"></div><div class="disc"><div class="disc-inner"><span>自由</span><small>KF • 001</small></div></div><div class="floating-card card-top"><span class="mini-icon">♫</span><div><b>YOUR SOUND</b><small>صدای خودت</small></div></div><div class="floating-card card-bottom"><span class="mini-icon photo-icon">▧</span><div><b>YOUR MOMENTS</b><small>لحظه‌های تو</small></div></div><div class="hero-glow"></div></div>
+    </section>
+    <section class="upload-section" id="upload">
+      <div class="section-heading"><div><span class="eyebrow">01 / آپلود</span><h2>فایل‌هایت را <span>اضافه کن</span></h2></div><p>فایل‌ها را انتخاب کن یا داخل کادر بکش و رها کن.</p></div>
+      <p id="statusMessage" class="status-message" role="status" hidden></p>
+      <div class="dropzone" id="dropzone"><div class="upload-symbol">↑</div><h3>فایل‌هایت را اینجا رها کن</h3><p>یا از دکمه‌های زیر برای انتخاب فایل استفاده کن</p><div class="upload-buttons"><label class="upload-btn music-btn">♫ انتخاب موسیقی<input id="musicInput" type="file" accept="audio/*" multiple></label><label class="upload-btn image-btn">▧ انتخاب عکس<input id="imageInput" type="file" accept="image/*" multiple></label></div><small>حداکثر حجم هر فایل: ۲۰ مگابایت • فایل‌ها برای همه بازدیدکنندگان قابل مشاهده‌اند</small></div>
+    </section>
+    <section class="collection-section" id="collection">
+      <div class="section-heading"><div><span class="eyebrow">02 / مجموعه عمومی</span><h2>آرشیو <span>KINGDOMFREEDOM</span></h2></div><div class="filters"><button class="filter active" data-filter="all">همه</button><button class="filter" data-filter="audio">موسیقی</button><button class="filter" data-filter="image">تصاویر</button></div></div>
+      <div class="library-grid" id="library"><div class="empty-state"><div>✦</div><h3>در حال دریافت مجموعه...</h3><p>کمی صبر کن.</p></div></div>
+    </section>
+  </main>
+  <footer><a class="footer-brand" href="#">KINGDOM<span>FREEDOM</span></a><p>فضای تو. انتخاب تو. آزادی تو.</p><small>© 2026 KINGDOMFREEDOM</small></footer>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script><script src="app.js"></script>
+</body></html>
