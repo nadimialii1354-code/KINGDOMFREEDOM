@@ -10,6 +10,10 @@ create table if not exists public.media (
 
 alter table public.media enable row level security;
 
+-- Table privileges are separate from RLS policies.
+grant usage on schema public to anon, authenticated;
+grant select, insert on table public.media to anon, authenticated;
+
 drop policy if exists "Public can read media" on public.media;
 drop policy if exists "Public can upload media" on public.media;
 create policy "Public can read media" on public.media
