@@ -60,7 +60,7 @@
     const { data, error } = await client.from("media").select("id,title,media_type,file_url,created_at").order("created_at", { ascending: false });
     if (error) {
       console.error(error);
-      showEmpty("دریافت فایل‌ها ناموفق بود", "تنظیمات جدول و دسترسی‌های Supabase را بررسی کنید.");
+      showEmpty("دریافت فایل‌ها ناموفق بود", [error.message, error.code ? "کد: " + error.code : "", error.details || "", error.hint || ""].filter(Boolean).join(" | "));
       return;
     }
     media = (data || []).map(row => ({ id: row.id, name: row.title, kind: row.media_type, public_url: row.file_url, created_at: row.created_at }));
