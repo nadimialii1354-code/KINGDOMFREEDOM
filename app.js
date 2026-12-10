@@ -57,13 +57,13 @@
   }
 
   async function loadMedia() {
-    const { data, error } = await client.from("media").select("id,name,kind,public_url,created_at").order("created_at", { ascending: false });
+    const { data, error } = await client.from("media").select("id,title,media_type,file_url,created_at").order("created_at", { ascending: false });
     if (error) {
       console.error(error);
       showEmpty("دریافت فایل‌ها ناموفق بود", "تنظیمات جدول و دسترسی‌های Supabase را بررسی کنید.");
       return;
     }
-    media = data || [];
+    media = (data || []).map(row => ({ id: row.id, name: row.title, kind: row.media_type, public_url: row.file_url, created_at: row.created_at }));
     render();
   }
 
@@ -81,14 +81,14 @@
       if (storageError) { console.error(storageError); message("آپلود فایل انجام نشد: " + storageError.message); continue; }
       const { data: urlData } = client.storage.from("kingdom-media").getPublicUrl(path);
       const { data, error } = await client.from("media").insert({
-        name: file.name, kind, storage_path: path, public_url: urlData.publicUrl
-      }).select("id,name,kind,public_url,created_at").single();
+        title: file.name, media_type: kind, file_path: path, file_url: urlData.publicUrl
+      }).select("id,title,media_type,file_url,created_at").single();
       if (error) {
         console.error(error);
         message("فایل در فضای ابری ذخیره شد اما ثبت آن در گالری ناموفق بود.");
         continue;
       }
-      media.unshift(data);
+      media.unshift({ id: data.id, name: data.title, kind: data.media_type, public_url: data.file_url, created_at: data.created_at });
       message("فایل با موفقیت به مجموعه عمومی اضافه شد.", true);
       render();
     }
