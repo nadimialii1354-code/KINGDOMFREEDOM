@@ -111,7 +111,25 @@ export default function DirectVoiceCall({ userId, peerId, peerName }: { userId: 
       const { data, error } = await supabase.from("call_sessions").insert({ caller_id: userId, callee_id: peerId }).select("id").single();
       if (error) throw error;
       callIdRef.current = data.id; setCallId(data.id);
-      await joinRoom(data.id, true); setStatus("در حال زنگ زدن...");
+      await joinRoom(data.id, true);
+      await supabase.realtime.setAuth();
+      const inbox = supabase.channel("user:" + peerId, { config: { private: true, broadcast: { ack: true } } });
+      const subscribed = await new Promise<boolean>(resolve => inbox.subscribe(s => {
+        if (s === "SUBSCRIBED") resolve(true);
+        if (s === "CHANNEL_ERROR" || s === "TIMED_OUT") resolve(false);
+      }));
+      if (!subscribed) {
+        await supabase.removeChannel(inbox);
+        throw new Error("ارتباط با صندوق تماس طرف مقابل برقرار نشد.");
+      }
+      const sent = await inbox.send({
+        type: "broadcast",
+        event: "incoming_direct_call",
+        payload: { call_id: data.id, caller_id: userId, callee_id: peerId }
+      });
+      await supabase.removeChannel(inbox);
+      if (sent !== "ok") throw new Error("اعلان تماس به طرف مقابل ارسال نشد.");
+      setStatus("در حال زنگ زدن...");
     } catch (e) { await cleanup(); setStatus(e instanceof Error ? e.message : "شروع تماس ناموفق بود."); }
     finally { setBusy(false); }
   }
