@@ -548,7 +548,7 @@ export default function Home() {
             </div>
             <form className="direct-chat-form" onSubmit={sendDirectMessage}><input value={directDraft} onChange={(e) => setDirectDraft(e.target.value)} placeholder="پیام خصوصی..." maxLength={2000} disabled={directBusy || !directConversationId}/><button className="gold-button" disabled={directBusy || !directConversationId || !directDraft.trim()}>ارسال</button></form>
           </section>}
-          {user && <><DirectVoiceCall userId={user.id} peerId={selectedPeer?.user_id ?? ""} peerName={selectedPeer?.display_name ?? "کاربر"} /><AdminVoiceCall userId={user.id} isAdmin={isAdmin} /></>}
+          {user && <><DirectVoiceCall userId={user.id} peerId={selectedPeer?.user_id ?? ""} peerName={selectedPeer?.display_name ?? "کاربر"} /><AdminVoiceCall userId={user.id} isAdmin={isAdmin} peerId={selectedPeer?.user_id ?? ""} peerName={selectedPeer?.display_name ?? "عضو انتخاب‌شده"} /></>}
           <section className="quote-card"><span>“</span><p>آزادی، صدای روحی است که مرز نمی‌شناسد.</p><small>— KINGDOMFREEDOM</small></section>
           <section className="stats-card"><div><b>{media.filter(m => m.review_status === "approved").length.toLocaleString("fa-IR")}</b><span>آثار منتشرشده</span></div><div><b>{messages.length.toLocaleString("fa-IR")}</b><span>پیام‌های گفت‌وگو</span></div></section>
         </aside>
