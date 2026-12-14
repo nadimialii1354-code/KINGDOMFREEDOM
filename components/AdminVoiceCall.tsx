@@ -15,6 +15,8 @@ export default function AdminVoiceCall({ userId, isAdmin }: { userId: string; is
   const [muted, setMuted] = useState(false);
   const [cameraOff, setCameraOff] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const videoStageRef = useRef<HTMLDivElement | null>(null);
   const pcRef = useRef<RTCPeerConnection | null>(null);
   const channelRef = useRef<RealtimeChannel | null>(null);
   const localRef = useRef<MediaStream | null>(null);
@@ -202,6 +204,23 @@ export default function AdminVoiceCall({ userId, isAdmin }: { userId: string; is
     setIncoming(null); setStatus("تماس رد شد.");
   }
 
+  async function toggleFullscreen() {
+    const stage = videoStageRef.current;
+    if (!stage) return;
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await stage.requestFullscreen();
+    } catch {
+      setStatus("مرورگر اجازه نمایش تمام‌صفحه را نداد.");
+    }
+  }
+
+  useEffect(() => {
+    const handleFullscreenChange = () => setIsFullscreen(document.fullscreenElement === videoStageRef.current);
+    document.addEventListener("fullscreenchange", handleFullscreenChange);
+    return () => document.removeEventListener("fullscreenchange", handleFullscreenChange);
+  }, []);
+
   function toggleMute() {
     const next = !muted;
     localRef.current?.getAudioTracks().forEach((track) => { track.enabled = !next; });
@@ -220,7 +239,7 @@ export default function AdminVoiceCall({ userId, isAdmin }: { userId: string; is
       <div className="voice-call-head"><span className="voice-call-icon">▣</span><div><b>تماس تصویری با ادمین</b><small>{isAdmin ? "دریافت تماس تصویری کاربران" : "ارتباط تصویری مستقیم با مدیریت سایت"}</small></div></div>
       {!isAdmin && !callId && <button className="gold-button full" onClick={callAdmin} disabled={busy}>{busy ? "در حال اتصال..." : "تماس تصویری با ادمین"}</button>}
       {isAdmin && incoming && !callId && <div className="incoming-call"><b>تماس ورودی</b><small>یک کاربر درخواست تماس داده است.</small><div className="call-actions"><button className="approve" onClick={acceptCall} disabled={busy}>پاسخ دادن</button><button className="reject" onClick={rejectCall} disabled={busy}>رد تماس</button></div></div>}
-      {callId && <><div className="video-call-grid"><div className="video-tile"><video ref={remoteVideoRef} autoPlay playsInline /><span>تصویر طرف مقابل</span></div><div className="video-tile self"><video ref={localVideoRef} autoPlay playsInline muted /><span>تصویر شما {cameraOff ? "· دوربین خاموش" : ""}</span></div></div><div className="call-actions"><button className="outline" onClick={toggleMute}>{muted ? "فعال‌کردن میکروفون" : "بی‌صدا کردن"}</button><button className="outline" onClick={toggleCamera}>{cameraOff ? "روشن‌کردن دوربین" : "خاموش‌کردن دوربین"}</button><button className="reject" onClick={() => void endCall()}>پایان تماس</button></div></>}
+      {callId && <><div className="video-call-stage" ref={videoStageRef}><button type="button" className="fullscreen-video-button" onClick={toggleFullscreen} aria-label={isFullscreen ? "خروج از تمام صفحه" : "نمایش تمام صفحه"}>{isFullscreen ? "⤢ خروج از تمام‌صفحه" : "⛶ تمام‌صفحه"}</button><div className="video-call-grid"><div className="video-tile"><video ref={remoteVideoRef} autoPlay playsInline /><span>تصویر طرف مقابل</span></div><div className="video-tile self"><video ref={localVideoRef} autoPlay playsInline muted /><span>تصویر شما {cameraOff ? "· دوربین خاموش" : ""}</span></div></div></div><div className="call-actions"><button className="outline" onClick={toggleMute}>{muted ? "فعال‌کردن میکروفون" : "بی‌صدا کردن"}</button><button className="outline" onClick={toggleCamera}>{cameraOff ? "روشن‌کردن دوربین" : "خاموش‌کردن دوربین"}</button><button className="reject" onClick={() => void endCall()}>پایان تماس</button></div></>}
       {status && <p className="voice-call-status">{status}</p>}
 
     </section>
