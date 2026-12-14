@@ -80,7 +80,17 @@ export default function DirectVoiceCall({ userId, peerId, peerName }: { userId: 
       channel = supabase.channel("user:" + userId, { config: { private: true } })
         .on("broadcast", { event: "incoming_direct_call" }, ({ payload }) => {
           const call = payload as IncomingCall;
-          if (call.caller_id !== userId && call.callee_id === userId) { setIncoming(call); setStatus("تماس صوتی ورودی داری."); }
+          if (call.caller_id !== userId && call.callee_id === userId) {
+            setIncoming(call); setStatus("تماس صوتی ورودی داری.");
+            try {
+              if ("Notification" in window && Notification.permission === "granted") new Notification("تماس صوتی ورودی", { body: "یک عضو KINGDOMFREEDOM با شما تماس گرفته است.", tag: call.call_id });
+              const context = new AudioContext(); const oscillator = context.createOscillator(); const gain = context.createGain();
+              oscillator.type = "sine"; oscillator.frequency.value = 740; gain.gain.value = 0.12;
+              oscillator.connect(gain); gain.connect(context.destination);
+              if (context.state === "suspended") void context.resume();
+              oscillator.start(); oscillator.stop(context.currentTime + 0.55); oscillator.onended = () => { void context.close(); };
+            } catch {}
+          }
         }).subscribe();
     })().catch(e => setStatus(e instanceof Error ? e.message : "دریافت تماس ممکن نشد."));
     return () => { cancelled = true; if (channel) void supabase?.removeChannel(channel); };
@@ -126,7 +136,7 @@ export default function DirectVoiceCall({ userId, peerId, peerName }: { userId: 
 
   return <div className="direct-call-wrap">
     <audio ref={audioRef} autoPlay />
-    {!callId && <button type="button" className="direct-call-button" onClick={() => void startCall()} disabled={busy || peerId === userId} title="تماس صوتی"><span aria-hidden="true">☎</span><span className="direct-call-label">تماس صوتی</span></button>}
+    {peerId && !callId && <button type="button" className="direct-call-button" onClick={() => void startCall()} disabled={busy || peerId === userId} title="تماس صوتی"><span aria-hidden="true">☎</span><span className="direct-call-label">تماس صوتی</span></button>}
     {incoming && !callId && <div className="direct-call-alert"><b>تماس صوتی ورودی</b><span>یک کاربر می‌خواهد با شما صحبت کند.</span><div><button className="approve" onClick={() => void answerCall()} disabled={busy}>پاسخ</button><button className="reject" onClick={() => void rejectCall()} disabled={busy}>رد</button></div></div>}
     {callId && <div className="direct-call-active"><span>● {status || "تماس برقرار است"}</span><button className="outline" onClick={toggleMute}>{muted ? "روشن‌کردن صدا" : "بی‌صدا"}</button><button className="reject" onClick={() => void endCall()}>پایان تماس</button></div>}
     {status && !callId && !incoming && <span className="direct-call-status">{status}</span>}
