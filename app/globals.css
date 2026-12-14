@@ -50,3 +50,14 @@
 @media(max-width:600px){
  .video-call-stage:fullscreen .video-tile.self{right:12px;bottom:14px;width:clamp(100px,30vw,160px);border-radius:9px}
 }
+
+
+.online-card{border:1px solid var(--line);background:var(--panel);padding:20px 22px;border-radius:4px}
+.online-card-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.online-card-head .eyebrow{margin:0 0 5px;font-size:8px}
+.online-card-head h3{font-size:17px;font-weight:500;margin:0;color:#eee5d2}
+.online-count{min-width:30px;height:30px;padding:0 8px;border-radius:18px;display:grid;place-items:center;background:rgba(118,185,138,.12);color:#8bc49b;font-size:12px}
+.online-list{display:flex;flex-direction:column;gap:11px;max-height:230px;overflow:auto}
+.online-person{display:flex;align-items:center;gap:9px;color:#d8d1c2;font-size:12px}
+.online-person small{margin-right:auto;color:var(--gold);font-size:10px}
+.online-dot{width:8px;height:8px;border-radius:50%;background:#70bd85;box-shadow:0 0 9px rgba(112,189,133,.55);flex-shrink:0}
