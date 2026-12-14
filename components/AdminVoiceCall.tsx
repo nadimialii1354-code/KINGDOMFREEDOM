@@ -181,8 +181,12 @@ export default function AdminVoiceCall({ userId, isAdmin, peerId = "", peerName 
     try {
       const { data, error } = await supabase.from("call_sessions").insert({ caller_id: userId, callee_id: peerId }).select("id").single();
       if (error) throw new Error(error.message);
-      const { error: notifyError } = await supabase.channel("user:" + peerId, { config: { private: true } }).send({ type: "broadcast", event: "incoming_direct_video_call", payload: { call_id: data.id, caller_id: userId, callee_id: peerId } });
-      if (notifyError) throw notifyError;
+      const notifyChannel = supabase.channel("user:" + peerId, { config: { private: true } });
+      const ready = await new Promise<boolean>((resolve) => notifyChannel.subscribe((state) => { if (state === "SUBSCRIBED") resolve(true); if (state === "CHANNEL_ERROR" || state === "TIMED_OUT") resolve(false); }));
+      if (!ready) throw new Error("ارسال اعلان تماس به عضو ممکن نشد.");
+      const notifyResult = await notifyChannel.send({ type: "broadcast", event: "incoming_direct_video_call", payload: { call_id: data.id, caller_id: userId, callee_id: peerId } });
+      await supabase.removeChannel(notifyChannel);
+      if (notifyResult !== "ok") throw new Error("اعلان تماس ارسال نشد.");
       callIdRef.current = data.id; setCallId(data.id);
       await joinRoom(data.id, true);
       setStatus("در حال زنگ زدن به " + peerName + "...");
