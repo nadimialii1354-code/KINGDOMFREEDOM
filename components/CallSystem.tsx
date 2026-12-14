@@ -18,7 +18,7 @@ export default function CallSystem({ userId, peerId = "", peerName = "عضو ا�
   const join=useCallback(async(id:string,kind:Mode,caller:boolean)=>{
     if(!supabase)throw Error("اتصال سایت برقرار نیست.");if(!navigator.mediaDevices?.getUserMedia)throw Error("برای تماس باید سایت با HTTPS باز شود.");
     await supabase.realtime.setAuth();const room=supabase.channel("call:"+id,{config:{private:true}});channel.current=room;
-    const peer=new RTCPeerConnection({iceServers:[{urls:"stun:stun.l.google.com:19302"},{urls:"stun:stun1.l.google.com:19302"}]});pc.current=peer;
+    const peer=new RTCPeerConnection({iceServers:[{urls:"stun:stun.l.google.com:19302"},{urls:"stun:stun1.l.google.com:19302"},{urls:"stun:openrelay.metered.ca:80"},{urls:"turn:openrelay.metered.ca:80",username:"openrelayproject",credential:"openrelayproject"},{urls:"turn:openrelay.metered.ca:443",username:"openrelayproject",credential:"openrelayproject"},{urls:"turn:openrelay.metered.ca:443?transport=tcp",username:"openrelayproject",credential:"openrelayproject"}]});pc.current=peer;
     room.on("broadcast",{event:"signal"},async({payload})=>{const s=payload as Signal;if(!pc.current||s.callId!==id)return;try{
       if(s.type==="accepted"&&caller){const offer=await peer.createOffer();await peer.setLocalDescription(offer);await room.send({type:"broadcast",event:"signal",payload:{type:"offer",callId:id,description:offer}});}
       else if(s.type==="offer"&&!caller&&s.description){await peer.setRemoteDescription(s.description);const answer=await peer.createAnswer();await peer.setLocalDescription(answer);await room.send({type:"broadcast",event:"signal",payload:{type:"answer",callId:id,description:answer}});for(const c of ice.current)await peer.addIceCandidate(c);ice.current=[];}
