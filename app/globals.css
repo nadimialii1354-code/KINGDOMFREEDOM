@@ -172,13 +172,3 @@
 @media(max-width:600px){.live-alert{margin:8px 0;padding:12px;align-items:flex-start}.live-alert-actions{flex-direction:column-reverse}.live-alert-actions button{white-space:nowrap}.account .outline.small{padding:7px 8px;font-size:10px}}
 
 .voice-call-card:has(.incoming-call){position:fixed;top:14px;left:14px;z-index:1200;width:min(340px,calc(100vw - 28px));box-shadow:0 14px 40px rgba(0,0,0,.65);border-color:var(--gold)}
-
-
-/* Unified voice/video call UI */
-.call-system:has(.direct-call-alert){position:fixed;top:14px;right:14px;z-index:1400;width:min(320px,calc(100vw - 28px))}
-.call-system .direct-call-alert{position:relative;top:auto;right:auto;width:100%;display:flex;flex-direction:column;gap:10px;padding:16px;background:#19170f;border:1px solid var(--gold);border-radius:12px;box-shadow:0 14px 40px rgba(0,0,0,.7)}
-.call-system .direct-call-alert>b{color:var(--gold2);font-size:14px}
-.call-system .direct-call-alert>span,.call-system .direct-call-alert>small{color:#d8d0bf;font-size:12px}
-.call-system .direct-call-alert>div{display:flex;gap:8px}
-.call-system .direct-call-alert button{border:0;border-radius:7px;padding:9px 14px;font-size:12px}
-.call-system .voice-call-card{margin-bottom:18px}
