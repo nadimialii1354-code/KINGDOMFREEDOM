@@ -121,6 +121,8 @@
 }
 
 /* Direct one-to-one voice call controls */
+.direct-call-wrap{flex-wrap:wrap;border:1px solid rgba(112,185,132,.32);background:rgba(64,133,82,.07);border-radius:10px;padding:10px 12px;min-height:48px}
+.direct-call-home-label{font-size:11px;color:#d9c99f;margin-left:5px}
 .direct-chat-head-actions{display:flex;align-items:center;gap:12px}
 .direct-call-wrap{display:flex;align-items:center;gap:8px;position:relative}
 .direct-call-button{display:inline-flex;align-items:center;gap:7px;border:1px solid rgba(112,185,132,.5);background:rgba(64,133,82,.13);color:#a8e0b4;border-radius:9px;padding:9px 13px;font-size:12px;font-weight:600;white-space:nowrap}
