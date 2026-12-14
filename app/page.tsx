@@ -19,6 +19,7 @@ type Media = {
 type Message = { id: string; user_id: string; body: string; created_at: string };
 type Profile = { display_name: string; avatar_url: string | null };
 type OnlinePresence = { user_id: string; display_name: string };
+type DirectMessage = { id: string; conversation_id: string; sender_id: string; body: string; created_at: string };
 
 export default function Home() {
   const [session, setSession] = useState<Session | null>(null);
@@ -28,6 +29,11 @@ export default function Home() {
   const [media, setMedia] = useState<Media[]>([]);
   const [messages, setMessages] = useState<Message[]>([]);
   const [onlineUsers, setOnlineUsers] = useState<OnlinePresence[]>([]);
+  const [selectedPeer, setSelectedPeer] = useState<OnlinePresence | null>(null);
+  const [directConversationId, setDirectConversationId] = useState<string | null>(null);
+  const [directMessages, setDirectMessages] = useState<DirectMessage[]>([]);
+  const [directDraft, setDirectDraft] = useState("");
+  const [directBusy, setDirectBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [authMode, setAuthMode] = useState<"signin" | "signup">("signin");
   const [email, setEmail] = useState("");
@@ -187,6 +193,78 @@ export default function Home() {
     else await loadMessages();
   }
 
+  async function openDirectChat(peer: OnlinePresence) {
+    if (!supabase || !user || peer.user_id === user.id) return;
+    setSelectedPeer(peer);
+    setDirectConversationId(null);
+    setDirectMessages([]);
+    setDirectBusy(true);
+    try {
+      const [userOne, userTwo] = [user.id, peer.user_id].sort();
+      let { data: conversation, error } = await supabase
+        .from("direct_conversations")
+        .select("id")
+        .eq("user_one", userOne)
+        .eq("user_two", userTwo)
+        .maybeSingle();
+      if (error) throw error;
+      if (!conversation) {
+        const created = await supabase
+          .from("direct_conversations")
+          .insert({ user_one: userOne, user_two: userTwo })
+          .select("id")
+          .single();
+        if (created.error && created.error.code !== "23505") throw created.error;
+        if (created.data) conversation = created.data;
+        else {
+          const retry = await supabase.from("direct_conversations").select("id")
+            .eq("user_one", userOne).eq("user_two", userTwo).single();
+          if (retry.error) throw retry.error;
+          conversation = retry.data;
+        }
+      }
+      setDirectConversationId(conversation.id);
+      const { data, error: messagesError } = await supabase
+        .from("direct_messages")
+        .select("id,conversation_id,sender_id,body,created_at")
+        .eq("conversation_id", conversation.id)
+        .order("created_at", { ascending: true })
+        .limit(100);
+      if (messagesError) throw messagesError;
+      setDirectMessages((data ?? []) as DirectMessage[]);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "باز کردن گفت‌وگوی خصوصی ناموفق بود.");
+    } finally {
+      setDirectBusy(false);
+    }
+  }
+
+  async function sendDirectMessage(e: FormEvent) {
+    e.preventDefault();
+    if (!supabase || !user || !directConversationId || !directDraft.trim()) return;
+    const body = directDraft.trim();
+    setDirectDraft("");
+    const { data, error } = await supabase.from("direct_messages")
+      .insert({ conversation_id: directConversationId, sender_id: user.id, body })
+      .select("id,conversation_id,sender_id,body,created_at")
+      .single();
+    if (error) setNotice(error.message);
+    else if (data) setDirectMessages((old) => old.some((item) => item.id === data.id) ? old : [...old, data as DirectMessage]);
+  }
+
+  useEffect(() => {
+    if (!supabase || !directConversationId) return;
+    const channel = supabase.channel(`direct-chat:${directConversationId}`)
+      .on("postgres_changes", {
+        event: "INSERT", schema: "public", table: "direct_messages",
+        filter: `conversation_id=eq.${directConversationId}`,
+      }, (payload) => {
+        const incoming = payload.new as DirectMessage;
+        setDirectMessages((old) => old.some((item) => item.id === incoming.id) ? old : [...old, incoming].slice(-100));
+      }).subscribe();
+    return () => { void supabase?.removeChannel(channel); };
+  }, [directConversationId]);
+
   async function uploadMedia(e: FormEvent) {
     e.preventDefault();
     if (!supabase || !user || !selectedFile || !uploadTitle.trim()) return;
@@ -290,9 +368,16 @@ export default function Home() {
           </section>
           {user && <section className="online-card">
             <div className="online-card-head"><div><p className="eyebrow">COMMUNITY</p><h3>افراد آنلاین</h3></div><span className="online-count">{onlineUsers.length.toLocaleString("fa-IR")}</span></div>
-            {onlineUsers.length ? <div className="online-list">{onlineUsers.map((person) => <div className="online-person" key={person.user_id}><span className="online-dot" /><span>{person.display_name || "کاربر"}</span>{person.user_id === user.id && <small>شما</small>}</div>)}</div> : <p className="muted">در حال دریافت وضعیت کاربران...</p>}
+            {onlineUsers.length ? <div className="online-list">{onlineUsers.map((person) => <button type="button" className={`online-person online-person-button ${selectedPeer?.user_id === person.user_id ? "selected" : ""}`} key={person.user_id} onClick={() => void openDirectChat(person)} disabled={person.user_id === user.id}><span className="online-dot" /><span>{person.display_name || "کاربر"}</span>{person.user_id === user.id ? <small>شما</small> : <small>گفت‌وگو</small>}</button>)}</div> : <p className="muted">در حال دریافت وضعیت کاربران...</p>}
           </section>}
-                    {user && <AdminVoiceCall userId={user.id} isAdmin={isAdmin} />}
+          {user && selectedPeer && <section className="direct-chat-card">
+            <div className="direct-chat-head"><div><p className="eyebrow">PRIVATE MESSAGE</p><h3>{selectedPeer.display_name}</h3></div><button type="button" className="direct-close" onClick={() => { setSelectedPeer(null); setDirectConversationId(null); setDirectMessages([]); }}>×</button></div>
+            <div className="direct-messages">
+              {directBusy ? <p className="muted">در حال باز کردن گفت‌وگو...</p> : directMessages.length ? directMessages.map((item) => <div className={`direct-message ${item.sender_id === user.id ? "mine" : ""}`} key={item.id}><p>{item.body}</p><time>{new Date(item.created_at).toLocaleTimeString("fa-IR",{hour:"2-digit",minute:"2-digit"})}</time></div>) : <p className="muted">اولین پیام را ارسال کن.</p>}
+            </div>
+            <form className="direct-chat-form" onSubmit={sendDirectMessage}><input value={directDraft} onChange={(e) => setDirectDraft(e.target.value)} placeholder="پیام خصوصی..." maxLength={2000} disabled={directBusy || !directConversationId}/><button className="gold-button" disabled={directBusy || !directConversationId || !directDraft.trim()}>ارسال</button></form>
+          </section>}
+          {user && <AdminVoiceCall userId={user.id} isAdmin={isAdmin} />}
           <section className="quote-card"><span>“</span><p>آزادی، صدای روحی است که مرز نمی‌شناسد.</p><small>— KINGDOMFREEDOM</small></section>
           <section className="stats-card"><div><b>{media.filter(m => m.review_status === "approved").length.toLocaleString("fa-IR")}</b><span>آثار منتشرشده</span></div><div><b>{messages.length.toLocaleString("fa-IR")}</b><span>پیام‌های گفت‌وگو</span></div></section>
         </aside>
