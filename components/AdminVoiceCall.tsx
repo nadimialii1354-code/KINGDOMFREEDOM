@@ -53,7 +53,15 @@ export default function AdminVoiceCall({ userId, isAdmin }: { userId: string; is
   const startPeer = useCallback(async (channel: RealtimeChannel, id: string) => {
     const pc = new RTCPeerConnection({ iceServers: [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun1.l.google.com:19302" }] });
     pcRef.current = pc;
-    const local = await navigator.mediaDevices.getUserMedia({ audio: true, video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 24, max: 30 } } });
+    let local: MediaStream;
+    let videoAvailable = true;
+    try {
+      local = await navigator.mediaDevices.getUserMedia({ audio: true, video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 24, max: 30 } } });
+    } catch {
+      videoAvailable = false;
+      local = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+      setStatus("دوربین در دسترس نیست؛ تماس صوتی برقرار می‌شود.");
+    }
     localRef.current = local;
     if (localVideoRef.current) { localVideoRef.current.srcObject = local; void localVideoRef.current.play().catch(() => undefined); }
     local.getTracks().forEach((track) => pc.addTrack(track, local));
@@ -67,7 +75,7 @@ export default function AdminVoiceCall({ userId, isAdmin }: { userId: string; is
       if (event.candidate) void channel.send({ type: "broadcast", event: "signal", payload: { type: "ice", callId: id, candidate: event.candidate.toJSON() } });
     };
     pc.onconnectionstatechange = () => {
-      if (pc.connectionState === "connected") { setActive(true); setStatus("تماس تصویری برقرار است."); }
+      if (pc.connectionState === "connected") { setActive(true); setStatus(videoAvailable ? "تماس تصویری برقرار است." : "تماس صوتی برقرار است؛ دوربین در دسترس نیست."); }
       if (pc.connectionState === "failed" || pc.connectionState === "disconnected") setStatus("اتصال ناپایدار شد؛ ممکن است شبکه یا فایروال مانع تماس باشد.");
     };
     return pc;
