@@ -140,10 +140,8 @@ export default function DirectVoiceCall({ userId, peerId, peerName }: { userId: 
     const next = !muted; localRef.current?.getAudioTracks().forEach(t => { t.enabled = !next; }); setMuted(next);
   }
 
-  return <div className="direct-call-wrap">
+  return <div className="direct-call-wrap direct-call-inbox-only">
     <audio ref={audioRef} autoPlay />
-    <span className="direct-call-home-label">{peerId ? "تماس صوتی با " + peerName : "برای تماس، یک عضو را از فهرست افراد آنلاین انتخاب کن."}</span>
-    {!callId && <button type="button" className="direct-call-button" onClick={() => void startCall()} disabled={busy || !peerId || peerId === userId} title="تماس صوتی"><span aria-hidden="true">☎</span><span className="direct-call-label">تماس صوتی</span></button>}
     {incoming && !callId && <div className="direct-call-alert"><b>تماس صوتی ورودی</b><span>یک کاربر می‌خواهد با شما صحبت کند.</span><div><button className="approve" onClick={() => void answerCall()} disabled={busy}>پاسخ</button><button className="reject" onClick={() => void rejectCall()} disabled={busy}>رد</button></div></div>}
     {callId && <div className="direct-call-active"><span>● {status || "تماس برقرار است"}</span><button className="outline" onClick={toggleMute}>{muted ? "روشن‌کردن صدا" : "بی‌صدا"}</button><button className="reject" onClick={() => void endCall()}>پایان تماس</button></div>}
     {status && !callId && !incoming && <span className="direct-call-status">{status}</span>}
