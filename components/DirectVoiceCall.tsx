@@ -73,6 +73,12 @@ export default function DirectVoiceCall({ userId, peerId, peerName }: { userId: 
   }, [cleanup]);
 
   useEffect(() => {
+    const trigger = () => { if (peerId && peerId !== userId) void startCall(); };
+    window.addEventListener("kingdom:start-direct-call", trigger);
+    return () => window.removeEventListener("kingdom:start-direct-call", trigger);
+  }, [peerId, userId, startCall]);
+
+  useEffect(() => {
     if (!supabase) return;
     let channel: RealtimeChannel | null = null; let cancelled = false;
     void (async () => {
