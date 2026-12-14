@@ -166,3 +166,5 @@
 .direct-call-wrap:has(.direct-call-alert){position:fixed;top:14px;right:14px;z-index:1200}
 .direct-call-wrap:has(.direct-call-alert) .direct-call-alert{position:relative;top:auto;right:auto;width:min(300px,calc(100vw - 28px))}
 @media(max-width:600px){.live-alert{margin:8px 0;padding:12px;align-items:flex-start}.live-alert-actions{flex-direction:column-reverse}.live-alert-actions button{white-space:nowrap}.account .outline.small{padding:7px 8px;font-size:10px}}
+
+.voice-call-card:has(.incoming-call){position:fixed;top:14px;left:14px;z-index:1200;width:min(340px,calc(100vw - 28px));box-shadow:0 14px 40px rgba(0,0,0,.65);border-color:var(--gold)}
