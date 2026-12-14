@@ -136,3 +136,5 @@
 .direct-call-active>span{font-size:11px;color:#a8e0b4}
 .direct-call-status{position:absolute;top:calc(100% + 5px);right:0;white-space:nowrap;background:#19170f;border:1px solid var(--line);padding:7px 10px;border-radius:7px;color:#d8c99f;font-size:10px;z-index:2}
 @media(max-width:600px){.direct-chat-head-actions{gap:7px}.direct-call-button{padding:8px 9px}.direct-call-label{font-size:10px}.direct-call-active{gap:5px}.direct-call-active button{padding:7px 9px;font-size:10px}}
+
+.admin-subheading{font-size:15px;color:#e6d2a2;font-weight:600;margin:24px 0 8px;padding-bottom:8px;border-bottom:1px solid rgba(213,180,106,.18)}
