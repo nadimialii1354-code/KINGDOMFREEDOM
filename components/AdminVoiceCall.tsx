@@ -264,9 +264,10 @@ export default function AdminVoiceCall({ userId, isAdmin, peerId = "", peerName 
   if (!userId) return null;
   return (
     <section className="voice-call-card" aria-live="polite">
-      <div className="voice-call-head"><span className="voice-call-icon">▣</span><div><b>تماس تصویری</b><small>{isAdmin ? "تماس با اعضای سایت و دریافت تماس ورودی" : "تماس تصویری با اعضای آنلاین"}</small></div></div>
+      <div className="voice-call-head"><span className="voice-call-icon">▣</span><div><b>تماس تصویری</b><small>{"تماس تصویری مستقیم با هر عضو آنلاین"}</small></div></div>
       {peerId && !callId && <button className="gold-button full" onClick={callPeer} disabled={busy || peerId === userId}>{busy ? "در حال اتصال..." : "تماس تصویری با " + peerName}</button>}
-      {!isAdmin && !peerId && !callId && <button className="outline full" onClick={callAdmin} disabled={busy}>{busy ? "در حال اتصال..." : "تماس تصویری با ادمین"}</button>}
+      {!peerId && !callId && !isAdmin && <button className="outline full" onClick={callAdmin} disabled={busy}>{busy ? "در حال اتصال..." : "تماس تصویری با ادمین"}</button>}
+      {!peerId && !callId && isAdmin && <p className="muted">برای تماس تصویری، یک عضو را از فهرست افراد آنلاین انتخاب کن.</p>}
       {incoming && !callId && <div className="incoming-call"><b>تماس ورودی</b><small>یک کاربر درخواست تماس داده است.</small><div className="call-actions"><button className="approve" onClick={acceptCall} disabled={busy}>پاسخ دادن</button><button className="reject" onClick={rejectCall} disabled={busy}>رد تماس</button></div></div>}
       {callId && <><div className="video-call-stage" ref={videoStageRef}><button type="button" className="fullscreen-video-button" onClick={toggleFullscreen} aria-label={isFullscreen ? "خروج از تمام صفحه" : "نمایش تمام صفحه"}>{isFullscreen ? "⤢ خروج از تمام‌صفحه" : "⛶ تمام‌صفحه"}</button><div className="video-call-grid"><div className="video-tile remote"><video ref={remoteVideoRef} autoPlay playsInline /><span>تصویر طرف مقابل</span></div><div className="video-tile self"><video ref={localVideoRef} autoPlay playsInline muted /><span>تصویر شما {cameraOff ? "· دوربین خاموش" : ""}</span></div></div></div><div className="call-actions"><button className="outline" onClick={toggleMute}>{muted ? "فعال‌کردن میکروفون" : "بی‌صدا کردن"}</button><button className="outline" onClick={toggleCamera}>{cameraOff ? "روشن‌کردن دوربین" : "خاموش‌کردن دوربین"}</button><button className="reject" onClick={() => void endCall()}>پایان تماس</button></div></>}
       {status && <p className="voice-call-status">{status}</p>}
