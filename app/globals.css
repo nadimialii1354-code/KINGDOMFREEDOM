@@ -80,3 +80,42 @@
 .direct-chat-form{display:flex;gap:7px;margin-top:12px}
 .direct-chat-form input{min-width:0;flex:1;background:#090909;border:1px solid #302b20;color:var(--text);border-radius:3px;padding:10px;font-size:11px}
 .direct-chat-form .gold-button{padding:9px 12px}
+
+
+
+/* Private chat: expanded, polished modal layout */
+.direct-chat-card{
+  position:fixed;z-index:1000;top:50%;left:50%;transform:translate(-50%,-50%);
+  width:min(760px,calc(100vw - 40px));height:min(780px,calc(100dvh - 48px));
+  display:flex;flex-direction:column;gap:0;padding:26px 28px;
+  background:linear-gradient(145deg,#171510 0%,#0d0d0c 65%,#17130d 100%);
+  border:1px solid rgba(213,180,106,.55);border-radius:16px;
+  box-shadow:0 24px 90px rgba(0,0,0,.82),0 0 0 100vmax rgba(0,0,0,.68),inset 0 1px rgba(255,255,255,.035);
+}
+.direct-chat-head{flex-shrink:0;display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;padding-bottom:16px;border-bottom:1px solid rgba(213,180,106,.2)}
+.direct-chat-head .eyebrow{font-size:10px;letter-spacing:2px;color:var(--gold);margin:0 0 7px}
+.direct-chat-head h3{font-size:23px;font-weight:600;color:#f5ead2;margin:0}
+.direct-close{width:40px;height:40px;display:grid;place-items:center;border:1px solid rgba(213,180,106,.3);border-radius:50%;background:rgba(213,180,106,.08);color:var(--gold);font-size:27px;cursor:pointer;transition:background .2s,transform .2s}
+.direct-close:hover{background:rgba(213,180,106,.2);transform:rotate(90deg)}
+.direct-messages{flex:1;min-height:250px;height:auto;overflow:auto;display:flex;flex-direction:column;gap:14px;padding:18px 8px;scrollbar-width:thin;scrollbar-color:#80683d #14120e}
+.direct-messages>.muted{text-align:center;margin:auto;font-size:14px}
+.direct-message{max-width:min(78%,560px);align-self:flex-start;background:linear-gradient(135deg,#29251c,#211e17);border:1px solid rgba(213,180,106,.2);border-radius:15px 15px 15px 4px;padding:13px 17px;box-shadow:0 5px 16px rgba(0,0,0,.18)}
+.direct-message.mine{align-self:flex-end;background:linear-gradient(135deg,#49391e,#302719);border-color:rgba(213,180,106,.38);border-radius:15px 15px 4px 15px}
+.direct-message p{font-size:15px;line-height:1.95;margin:0;white-space:pre-wrap;overflow-wrap:anywhere;color:#f0e7d6}
+.direct-message time{display:block;color:#b6a37e;font-size:11px;margin-top:7px;text-align:left}
+.direct-chat-form{flex-shrink:0;display:flex;gap:10px;margin-top:16px;padding-top:16px;border-top:1px solid rgba(213,180,106,.2)}
+.direct-chat-form input{min-width:0;flex:1;background:#090909;border:1px solid rgba(213,180,106,.32);color:var(--text);border-radius:9px;padding:15px 17px;font-size:15px;outline:none}
+.direct-chat-form input:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(213,180,106,.1)}
+.direct-chat-form input::placeholder{color:#918675}
+.direct-chat-form .gold-button{min-width:100px;padding:12px 22px;border-radius:9px;font-size:14px}
+@media(max-width:600px){
+ .direct-chat-card{width:calc(100vw - 20px);height:calc(100dvh - 24px);max-height:900px;padding:18px 14px;border-radius:13px}
+ .direct-chat-head{margin-bottom:10px;padding-bottom:12px}
+ .direct-chat-head h3{font-size:20px}
+ .direct-messages{padding:12px 3px;gap:11px}
+ .direct-message{max-width:88%;padding:11px 13px}
+ .direct-message p{font-size:14px}
+ .direct-chat-form{gap:7px;margin-top:10px;padding-top:12px}
+ .direct-chat-form input{font-size:14px;padding:13px 11px}
+ .direct-chat-form .gold-button{min-width:72px;padding:10px 12px;font-size:13px}
+}
