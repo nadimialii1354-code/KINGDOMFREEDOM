@@ -175,6 +175,12 @@ export default function AdminVoiceCall({ userId, isAdmin, peerId = "", peerName 
     if (channelRef.current && supabase) void supabase.removeChannel(channelRef.current);
   }, []);
 
+  useEffect(() => {
+    const startFromPrivateChat = () => { void callPeer(); };
+    window.addEventListener("kingdom:start-direct-video-call", startFromPrivateChat);
+    return () => window.removeEventListener("kingdom:start-direct-video-call", startFromPrivateChat);
+  }, [peerId, peerName, busy]);
+
   async function callPeer() {
     if (!supabase || busy || !peerId || peerId === userId) return;
     setBusy(true); setStatus("در حال تماس تصویری با " + peerName + "...");
