@@ -37,6 +37,11 @@ export default function DirectVoiceCall({ userId, peerId, peerName }: { userId: 
 
   const joinRoom = useCallback(async (id: string, caller: boolean) => {
     if (!supabase) throw new Error("اتصال برقرار نیست.");
+    const pc = new RTCPeerConnection({ iceServers: [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun1.l.google.com:19302" }] });
+    pcRef.current = pc;
+    // Request microphone access before joining the private signaling room.
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+    localRef.current = stream; stream.getTracks().forEach(track => pc.addTrack(track, stream));
     await supabase.realtime.setAuth();
     const channel = supabase.channel("call:" + id, { config: { private: true } });
     channelRef.current = channel;
@@ -61,11 +66,7 @@ export default function DirectVoiceCall({ userId, peerId, peerName }: { userId: 
       } catch (e) { setStatus(e instanceof Error ? e.message : "خطا در اتصال تماس."); }
     });
     const ready = await new Promise<boolean>(resolve => channel.subscribe(s => { if (s === "SUBSCRIBED") resolve(true); if (s === "CHANNEL_ERROR" || s === "TIMED_OUT") resolve(false); }));
-    if (!ready) throw new Error("اتصال امن تماس برقرار نشد.");
-    const pc = new RTCPeerConnection({ iceServers: [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun1.l.google.com:19302" }] });
-    pcRef.current = pc;
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
-    localRef.current = stream; stream.getTracks().forEach(track => pc.addTrack(track, stream));
+    if (!ready) throw new Error("اتصال امن تماس برقرار نشد. دسترسی کانال تماس رد شد یا ارتباط قطع است.");
     pc.ontrack = event => { if (audioRef.current) { audioRef.current.srcObject = event.streams[0] ?? new MediaStream([event.track]); void audioRef.current.play().catch(() => setStatus("برای شنیدن صدا روی پخش بزن.")); } };
     pc.onicecandidate = event => { if (event.candidate) void channel.send({ type: "broadcast", event: "signal", payload: { type: "ice", callId: id, candidate: event.candidate.toJSON() } }); };
     pc.onconnectionstatechange = () => { if (pc.connectionState === "connected") setStatus("تماس صوتی برقرار است."); if (pc.connectionState === "failed" || pc.connectionState === "disconnected") setStatus("اتصال ناپایدار شد."); };
@@ -144,7 +145,11 @@ export default function DirectVoiceCall({ userId, peerId, peerName }: { userId: 
       callIdRef.current = id; setCallId(id);
       await channel.send({ type: "broadcast", event: "signal", payload: { type: "accepted", callId: id } });
       setIncoming(null); setStatus("در حال اتصال تماس...");
-    } catch (e) { await cleanup(); setStatus(e instanceof Error ? e.message : "پاسخ دادن ممکن نشد."); }
+    } catch (e) {
+      await cleanup();
+      setIncoming(null);
+      setStatus(e instanceof Error ? e.message : "پاسخ دادن ممکن نشد.");
+    }
     finally { setBusy(false); }
   }
 
