@@ -3,8 +3,7 @@
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
-import AdminVoiceCall from "@/components/AdminVoiceCall";
-import DirectVoiceCall from "@/components/DirectVoiceCall";
+import CallSystem from "@/components/CallSystem";
 
 type Media = {
   id: string;
@@ -492,7 +491,7 @@ export default function Home() {
 
       <section className="content-grid">
         <div className="main-column">
-          {user && <div className="member-call-controls"><AdminVoiceCall userId={user.id} isAdmin={isAdmin} peerId={selectedPeer?.user_id ?? ""} peerName={selectedPeer?.display_name ?? "عضو انتخاب‌شده"} /></div>}
+          {user && <div className="member-call-controls"><CallSystem userId={user.id} isAdmin={isAdmin} peerId={selectedPeer?.user_id ?? ""} peerName={selectedPeer?.display_name ?? "عضو انتخاب‌شده"} /></div>}
           {tab === "music" || tab === "movies" ? <>
             <div className="section-heading"><div><p className="eyebrow">THE COLLECTION</p><h2>{tab === "music" ? "آوای آزادی" : "قاب آزادی"}</h2></div><span className="muted">{visibleMedia.length} اثر</span></div>
             {visibleMedia.length === 0 ? <div className="empty"><span className="empty-icon">✧</span><h3>هنوز اثری منتشر نشده</h3><p>اولین کسی باش که اثری به این مجموعه اضافه می‌کند.</p>{user && <button className="gold-button" onClick={() => setTab("upload")}>آپلود اثر</button>}</div> :
@@ -554,7 +553,7 @@ export default function Home() {
         </aside>
       </section>
 
-      {user && <DirectVoiceCall userId={user.id} peerId={selectedPeer?.user_id ?? ""} peerName={selectedPeer?.display_name ?? "کاربر"} />}
+      
       {notice && <div className="toast" role="status"><span>{notice}</span><button onClick={() => setNotice("")}>×</button></div>}
       <footer><a className="brand footer-brand" href="#"><span className="crown">♛</span><span>KINGDOM<span className="gold">FREEDOM</span></span></a><span>© {new Date().getFullYear()} KINGDOMFREEDOM — ساخته‌شده برای آزادی</span><span>FA / EN</span></footer>
     </main>
