@@ -3,6 +3,7 @@
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
+import AdminVoiceCall from "@/components/AdminVoiceCall";
 
 type Media = {
   id: string;
@@ -254,6 +255,7 @@ export default function Home() {
                 <button type="button" className="switch-auth" onClick={() => setAuthMode(authMode === "signin" ? "signup" : "signin")}>{authMode === "signin" ? "حساب نداری؟ عضویت" : "قبلاً عضو شدی؟ ورود"}</button>
               </form>}
           </section>
+          {user && <AdminVoiceCall userId={user.id} isAdmin={isAdmin} />}
           <section className="quote-card"><span>“</span><p>آزادی، صدای روحی است که مرز نمی‌شناسد.</p><small>— KINGDOMFREEDOM</small></section>
           <section className="stats-card"><div><b>{media.filter(m => m.review_status === "approved").length.toLocaleString("fa-IR")}</b><span>آثار منتشرشده</span></div><div><b>{messages.length.toLocaleString("fa-IR")}</b><span>پیام‌های گفت‌وگو</span></div></section>
         </aside>
