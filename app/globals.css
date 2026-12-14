@@ -5,50 +5,6 @@
 @media(max-width:720px){.site-shell{padding:0 18px}.topbar{height:auto;min-height:80px;flex-wrap:wrap;padding:14px 0}.nav{order:3;width:100%;overflow:auto;justify-content:flex-start}.nav button{white-space:nowrap}.account{margin-right:auto}.hero{min-height:420px}.hero-copy{padding:65px 0 80px}.hero-mark{position:absolute;left:-100px;opacity:.22;transform:scale(.8)}.hero h1{font-size:45px}.hero-text{font-size:12px}.content-grid{grid-template-columns:1fr;padding:35px 0 45px}.side-column{display:grid;grid-template-columns:1fr 1fr}.auth-card{grid-column:1/-1}.media-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.media-art{height:130px}.media-info{padding:11px}.media-info h3{font-size:12px}.quote-card{padding:15px}.stats-card{padding:15px}footer{flex-wrap:wrap;padding:20px 0;justify-content:center;text-align:center}footer>*{width:100%;justify-content:center}.footer-brand{justify-content:center}}
 @media(max-width:430px){.media-grid{grid-template-columns:1fr}.media-art{height:180px}.side-column{grid-template-columns:1fr}.auth-card{grid-column:auto}.hero-actions{flex-wrap:wrap}.hero h1{font-size:39px}}
 
-
-.voice-call-card{border:1px solid rgba(212,175,55,.35);background:linear-gradient(145deg,rgba(212,175,55,.09),rgba(12,12,12,.96));padding:22px;margin:0 0 22px;border-radius:14px;box-shadow:0 12px 36px rgba(0,0,0,.22)}
-.voice-call-head{display:flex;align-items:center;gap:12px;margin-bottom:18px}
-.voice-call-head>div{display:flex;flex-direction:column;gap:4px}
-.voice-call-head b{color:#f5d77a;font-size:16px}
-.voice-call-head small,.incoming-call small{color:#aaa;font-size:12px}
-.voice-call-icon{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:rgba(212,175,55,.16);color:#f5d77a;font-size:22px}
-.voice-call-status{font-size:12px;color:#d7c58b;margin:12px 0 0;line-height:1.8}
-.incoming-call{display:flex;flex-direction:column;gap:8px;padding:14px;background:rgba(255,255,255,.04);border-radius:10px}
-.incoming-call>b{color:#f5d77a}
-.call-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
-.call-actions button{padding:9px 14px;border-radius:8px;cursor:pointer}
-.voice-call-card audio{display:none}
-
-.video-call-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
-.video-tile{position:relative;overflow:hidden;aspect-ratio:4/3;background:#050505;border:1px solid rgba(212,175,55,.28);border-radius:10px}
-.video-tile video{width:100%;height:100%;object-fit:cover;display:block}
-.video-tile.self video{transform:scaleX(-1)}
-.video-tile span{position:absolute;right:8px;bottom:7px;padding:4px 7px;background:rgba(0,0,0,.65);color:#f5d77a;border-radius:4px;font-size:10px}
-@media(max-width:430px){.video-call-grid{gap:6px}.video-tile span{font-size:9px;right:5px;bottom:5px}}
-
-
-.video-call-stage{position:relative}
-.fullscreen-video-button{position:absolute;z-index:2;top:10px;left:10px;border:1px solid rgba(245,215,122,.55);border-radius:7px;background:rgba(0,0,0,.78);color:#f5d77a;padding:8px 12px;font-size:11px;cursor:pointer}
-.fullscreen-video-button:hover{background:rgba(35,29,14,.96)}
-.video-call-stage:fullscreen{width:100vw;height:100vh;padding:56px 3vw 3vh;background:#050505;display:flex;align-items:center;justify-content:center}
-.video-call-stage:fullscreen .video-call-grid{width:100%;height:100%;max-height:100%;gap:16px;margin:0;align-items:center}
-.video-call-stage:fullscreen .video-tile{height:100%;max-height:calc(100vh - 90px);aspect-ratio:auto}
-.video-call-stage:fullscreen .video-tile video{object-fit:contain}
-.video-call-stage:fullscreen .fullscreen-video-button{top:12px;left:16px}
-@media(max-width:600px){.video-call-stage:fullscreen{padding:58px 10px 12px}.video-call-stage:fullscreen .video-call-grid{gap:7px}.video-call-stage:fullscreen .video-tile{max-height:calc(100vh - 90px)}}
-
-
-/* Fullscreen call: remote participant fills the screen, self-view floats above it */
-.video-call-stage:fullscreen{display:block;padding:0;overflow:hidden}
-.video-call-stage:fullscreen .video-call-grid{display:block;position:absolute;inset:0;width:100%;height:100%;margin:0}
-.video-call-stage:fullscreen .video-tile.remote{position:absolute;inset:0;width:100%;height:100%;max-height:none;aspect-ratio:auto;border:0;border-radius:0;background:#000}
-.video-call-stage:fullscreen .video-tile.remote video{width:100%;height:100%;object-fit:contain}
-.video-call-stage:fullscreen .video-tile.self{position:absolute;z-index:3;right:22px;bottom:22px;width:clamp(110px,22vw,280px);height:auto;aspect-ratio:4/3;max-height:none;border:2px solid #d5b46a;border-radius:12px;box-shadow:0 5px 24px rgba(0,0,0,.65)}
-.video-call-stage:fullscreen .video-tile.self video{width:100%;height:100%;object-fit:cover}
-.video-call-stage:fullscreen .video-tile span{z-index:2}
-.video-call-stage:fullscreen .fullscreen-video-button{z-index:5}
-@media(max-width:600px){
- .video-call-stage:fullscreen .video-tile.self{right:12px;bottom:14px;width:clamp(100px,30vw,160px);border-radius:9px}
 }
 
 
@@ -119,18 +75,6 @@
  .direct-chat-form input{font-size:14px;padding:13px 11px}
  .direct-chat-form .gold-button{min-width:72px;padding:10px 12px;font-size:13px}
 }
-
-/* Direct one-to-one voice call controls */
-.direct-call-wrap{flex-wrap:wrap;border:1px solid rgba(112,185,132,.32);background:rgba(64,133,82,.07);border-radius:10px;padding:10px 12px;min-height:48px}
-.direct-call-home-label{font-size:11px;color:#d9c99f;margin-left:5px}
-.direct-chat-head-actions{display:flex;align-items:center;gap:12px}
-.direct-call-wrap{display:flex;align-items:center;gap:8px;position:relative}
-.direct-call-inbox-only{position:fixed;right:12px;bottom:12px;z-index:1200;border:0;background:transparent;padding:0;min-height:0;pointer-events:none}
-.direct-call-inbox-only .direct-call-alert,.direct-call-inbox-only .direct-call-active,.direct-call-inbox-only .direct-call-status{pointer-events:auto}
-.direct-call-button{display:inline-flex;align-items:center;gap:7px;border:1px solid rgba(112,185,132,.5);background:rgba(64,133,82,.13);color:#a8e0b4;border-radius:9px;padding:9px 13px;font-size:12px;font-weight:600;white-space:nowrap}
-.direct-call-button:hover{background:rgba(64,133,82,.24)}
-.direct-call-button:disabled{opacity:.55;cursor:not-allowed}
-.direct-call-button>span:first-child{font-size:19px;line-height:1}
 .direct-call-alert{position:absolute;z-index:1100;top:calc(100% + 10px);right:0;width:260px;padding:15px;background:#19170f;border:1px solid var(--gold);border-radius:12px;box-shadow:0 12px 35px #000;display:flex;flex-direction:column;gap:9px}
 .direct-call-alert b{color:var(--gold2);font-size:14px}
 .direct-call-alert>span{font-size:12px;color:#c8c0af}
@@ -169,6 +113,3 @@
 .live-alert-actions button:last-child{font-size:18px;padding:4px 9px}
 .direct-call-wrap:has(.direct-call-alert){position:fixed;top:14px;right:14px;z-index:1200}
 .direct-call-wrap:has(.direct-call-alert) .direct-call-alert{position:relative;top:auto;right:auto;width:min(300px,calc(100vw - 28px))}
-@media(max-width:600px){.live-alert{margin:8px 0;padding:12px;align-items:flex-start}.live-alert-actions{flex-direction:column-reverse}.live-alert-actions button{white-space:nowrap}.account .outline.small{padding:7px 8px;font-size:10px}}
-
-.voice-call-card:has(.incoming-call){position:fixed;top:14px;left:14px;z-index:1200;width:min(340px,calc(100vw - 28px));box-shadow:0 14px 40px rgba(0,0,0,.65);border-color:var(--gold)}
