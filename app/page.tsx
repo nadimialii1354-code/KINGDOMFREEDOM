@@ -52,6 +52,13 @@ export default function Home() {
 
   const user = session?.user ?? null;
 
+  useEffect(() => {
+    if (user && profile && profile.approval_status !== "approved" && !isAdmin) {
+      void supabase?.auth.signOut();
+      setNotice(profile.approval_status === "rejected" ? "درخواست عضویتت توسط مدیر تأیید نشده است." : "حسابت هنوز در انتظار تأیید مدیر است.");
+    }
+  }, [user?.id, profile?.approval_status, isAdmin]);
+
   const loadMedia = useCallback(async () => {
     const client = supabase;
     if (!client) return;
