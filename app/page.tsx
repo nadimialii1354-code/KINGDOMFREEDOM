@@ -18,7 +18,8 @@ type Media = {
   signedUrl?: string;
 };
 type Message = { id: string; user_id: string; body: string; created_at: string };
-type Profile = { display_name: string; avatar_url: string | null };
+type Profile = { display_name: string; avatar_url: string | null; approval_status: "pending" | "approved" | "rejected" };
+type MembershipRequest = { id: string; email: string; display_name: string; status: "pending" | "approved" | "rejected"; created_at: string };
 type OnlinePresence = { user_id: string; display_name: string };
 type DirectMessage = { id: string; conversation_id: string; sender_id: string; body: string; created_at: string };
 
@@ -26,6 +27,7 @@ export default function Home() {
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [pendingMembers, setPendingMembers] = useState<MembershipRequest[]>([]);
   const [tab, setTab] = useState<"music" | "movies" | "chat" | "upload" | "admin">("music");
   const [media, setMedia] = useState<Media[]>([]);
   const [messages, setMessages] = useState<Message[]>([]);
@@ -96,12 +98,23 @@ export default function Home() {
   const refreshUser = useCallback(async (current: User | null) => {
     if (!supabase || !current) { setProfile(null); setIsAdmin(false); return; }
     const [{ data: p }, { data: admin }] = await Promise.all([
-      supabase.from("profiles").select("display_name,avatar_url").eq("id", current.id).maybeSingle(),
+      supabase.from("profiles").select("display_name,avatar_url,approval_status").eq("id", current.id).maybeSingle(),
       supabase.rpc("is_admin")
     ]);
     setProfile(p as Profile | null);
     setIsAdmin(admin === true);
   }, []);
+
+  const loadPendingMembers = useCallback(async () => {
+    if (!supabase || !isAdmin) return;
+    const { data, error } = await supabase.from("membership_requests").select("id,email,display_name,status,created_at").eq("status", "pending").order("created_at", { ascending: true });
+    if (error) { setNotice(error.message); return; }
+    setPendingMembers((data ?? []) as MembershipRequest[]);
+  }, [isAdmin]);
+
+  useEffect(() => {
+    if (isAdmin) void loadPendingMembers();
+  }, [isAdmin, loadPendingMembers]);
 
   useEffect(() => {
     if (!supabase) return;
@@ -166,11 +179,19 @@ export default function Home() {
       if (authMode === "signup") {
         const { data, error } = await supabase.auth.signUp({ email, password, options: { data: { display_name: displayName || "Member" } } });
         if (error) throw error;
-        if (data.session) setNotice("حساب ساخته شد و وارد شدی.");
-        else setNotice("ثبت‌نام انجام شد؛ ایمیلت را برای تأیید بررسی کن.");
+        if (data.session) await supabase.auth.signOut();
+        setNotice("درخواست عضویتت برای مدیر ارسال شد. بعد از تأیید مدیر می‌توانی وارد سایت شوی.");
       } else {
-        const { error } = await supabase.auth.signInWithPassword({ email, password });
+        const { data, error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
+        const { data: memberProfile, error: profileError } = await supabase.from("profiles").select("approval_status").eq("id", data.user.id).maybeSingle();
+        if (profileError) throw profileError;
+        if (memberProfile?.approval_status !== "approved") {
+          await supabase.auth.signOut();
+          setNotice(memberProfile?.approval_status === "rejected" ? "درخواست عضویتت توسط مدیر تأیید نشده است." : "حسابت هنوز در انتظار تأیید مدیر است.");
+          setPassword("");
+          return;
+        }
         setNotice("با موفقیت وارد شدی.");
       }
       setPassword("");
@@ -290,6 +311,16 @@ export default function Home() {
     finally { setBusy(false); }
   }
 
+  async function reviewMembership(item: MembershipRequest, status: "approved" | "rejected") {
+    if (!supabase || !isAdmin) return;
+    const { error: profileError } = await supabase.from("profiles").update({ approval_status: status }).eq("id", item.id);
+    if (profileError) { setNotice(profileError.message); return; }
+    const { error } = await supabase.from("membership_requests").update({ status, reviewed_at: new Date().toISOString() }).eq("id", item.id);
+    if (error) { setNotice(error.message); return; }
+    setNotice(status === "approved" ? "عضویت کاربر تأیید شد." : "درخواست عضویت رد شد.");
+    await loadPendingMembers();
+  }
+
   async function reviewMedia(item: Media, status: "approved" | "rejected") {
     if (!supabase || !isAdmin) return;
     const { error } = await supabase.from("media").update({ review_status: status }).eq("id", item.id);
@@ -350,7 +381,7 @@ export default function Home() {
             <button className="gold-button" disabled={busy || !selectedFile}>{busy ? "در حال ارسال..." : "ارسال برای بررسی"}</button>
           </form></section>}
 
-          {tab === "admin" && isAdmin && <section className="form-panel"><p className="eyebrow">CONTROL ROOM</p><h2>پنل مدیریت محتوا</h2><p className="muted">محتوای ارسال‌شده را بررسی و منتشر کن.</p><div className="admin-list">{media.filter(m => m.review_status === "pending").map(item => <div className="admin-item" key={item.id}><div><b>{item.title}</b><small>{item.media_type === "audio" ? "صوتی" : "ویدیویی"} · {item.owner_id.slice(0,8)}</small></div><div className="admin-actions"><button className="approve" onClick={() => reviewMedia(item,"approved")}>تأیید</button><button className="reject" onClick={() => reviewMedia(item,"rejected")}>رد</button></div></div>)}{media.every(m => m.review_status !== "pending") && <p className="muted">موردی برای بررسی وجود ندارد.</p>}</div></section>}
+          {tab === "admin" && isAdmin && <section className="form-panel"><p className="eyebrow">CONTROL ROOM</p><h2>پنل مدیریت</h2><p className="muted">درخواست عضویت و محتوای ارسال‌شده را بررسی کن.</p><h3 className="admin-subheading">درخواست‌های عضویت ({pendingMembers.length})</h3><div className="admin-list">{pendingMembers.map(item => <div className="admin-item" key={item.id}><div><b>{item.display_name}</b><small>{item.email} · {new Date(item.created_at).toLocaleDateString("fa-IR")}</small></div><div className="admin-actions"><button className="approve" onClick={() => void reviewMembership(item,"approved")}>تأیید عضویت</button><button className="reject" onClick={() => void reviewMembership(item,"rejected")}>رد</button></div></div>)}{pendingMembers.length === 0 && <p className="muted">درخواست عضویت جدیدی وجود ندارد.</p>}</div><h3 className="admin-subheading">بررسی محتوا</h3><div className="admin-list">{media.filter(m => m.review_status === "pending").map(item => <div className="admin-item" key={item.id}><div><b>{item.title}</b><small>{item.media_type === "audio" ? "صوتی" : "ویدیویی"} · {item.owner_id.slice(0,8)}</small></div><div className="admin-actions"><button className="approve" onClick={() => reviewMedia(item,"approved")}>تأیید</button><button className="reject" onClick={() => reviewMedia(item,"rejected")}>رد</button></div></div>)}{media.every(m => m.review_status !== "pending") && <p className="muted">موردی برای بررسی وجود ندارد.</p>}</div></section>}
         </div>
 
         <aside className="side-column">
