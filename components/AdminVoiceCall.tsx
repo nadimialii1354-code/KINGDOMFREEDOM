@@ -70,6 +70,7 @@ export default function AdminVoiceCall({ userId, isAdmin }: { userId: string; is
 
   const joinRoom = useCallback(async (id: string, caller: boolean) => {
     if (!supabase) throw new Error("اتصال Supabase در دسترس نیست.");
+    await supabase.realtime.setAuth();
     const channel = supabase.channel("call:" + id, { config: { private: true } });
     channelRef.current = channel;
     channel.on("broadcast", { event: "signal" }, async ({ payload }) => {
@@ -113,14 +114,20 @@ export default function AdminVoiceCall({ userId, isAdmin }: { userId: string; is
 
   useEffect(() => {
     if (!supabase || !isAdmin) return;
-    const inbox = supabase.channel("admin:call-inbox", { config: { private: true } })
-      .on("broadcast", { event: "incoming_call" }, ({ payload }) => {
-        const item = payload as Incoming;
-        setIncoming(item);
-        setStatus("تماس ورودی جدید داری.");
-        try { if ("Notification" in window && Notification.permission === "granted") new Notification("تماس صوتی جدید", { body: "یک کاربر با شما تماس گرفته است." }); } catch {}
-      }).subscribe();
-    return () => { void supabase?.removeChannel(inbox); };
+    let inbox: RealtimeChannel | null = null;
+    let cancelled = false;
+    void (async () => {
+      await supabase.realtime.setAuth();
+      if (cancelled) return;
+      inbox = supabase.channel("admin:call-inbox", { config: { private: true } })
+        .on("broadcast", { event: "incoming_call" }, ({ payload }) => {
+          const item = payload as Incoming;
+          setIncoming(item);
+          setStatus("تماس ورودی جدید داری.");
+          try { if ("Notification" in window && Notification.permission === "granted") new Notification("تماس صوتی جدید", { body: "یک کاربر با شما تماس گرفته است." }); } catch {}
+        }).subscribe();
+    })().catch((error) => setStatus(error instanceof Error ? error.message : "اتصال دریافت تماس ناموفق بود."));
+    return () => { cancelled = true; if (inbox) void supabase?.removeChannel(inbox); };
   }, [isAdmin]);
 
   useEffect(() => () => {
@@ -134,13 +141,13 @@ export default function AdminVoiceCall({ userId, isAdmin }: { userId: string; is
     setBusy(true); setStatus("در حال تماس گرفتن با ادمین...");
     try {
       const { data, error } = await supabase.from("call_sessions").insert({ caller_id: userId }).select("id").single();
-      if (error) throw error;
+      if (error) throw new Error(error.message);
       callIdRef.current = data.id; setCallId(data.id);
       await joinRoom(data.id, true);
       setStatus("در حال زنگ زدن به ادمین؛ لطفاً منتظر بمان...");
     } catch (error) {
       await cleanup();
-      setStatus(error instanceof Error ? error.message : "شروع تماس ناموفق بود.");
+      setStatus(error instanceof Error ? error.message : (typeof error === "object" && error !== null && "message" in error ? String(error.message) : JSON.stringify(error)));
     } finally { setBusy(false); }
   }
 
