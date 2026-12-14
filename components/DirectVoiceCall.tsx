@@ -142,6 +142,7 @@ export default function DirectVoiceCall({ userId, peerId, peerName }: { userId: 
 
   return <div className="direct-call-wrap">
     <audio ref={audioRef} autoPlay />
+    {peerId && <span className="direct-call-home-label">تماس صوتی با عضو انتخاب‌شده</span>}
     {peerId && !callId && <button type="button" className="direct-call-button" onClick={() => void startCall()} disabled={busy || peerId === userId} title="تماس صوتی"><span aria-hidden="true">☎</span><span className="direct-call-label">تماس صوتی</span></button>}
     {incoming && !callId && <div className="direct-call-alert"><b>تماس صوتی ورودی</b><span>یک کاربر می‌خواهد با شما صحبت کند.</span><div><button className="approve" onClick={() => void answerCall()} disabled={busy}>پاسخ</button><button className="reject" onClick={() => void rejectCall()} disabled={busy}>رد</button></div></div>}
     {callId && <div className="direct-call-active"><span>● {status || "تماس برقرار است"}</span><button className="outline" onClick={toggleMute}>{muted ? "روشن‌کردن صدا" : "بی‌صدا"}</button><button className="reject" onClick={() => void endCall()}>پایان تماس</button></div>}
