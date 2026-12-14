@@ -23,6 +23,7 @@ type MembershipRequest = { id: string; email: string; display_name: string; stat
 type MemberNotification = { id: string; title: string; body: string; notification_type: "membership_approved" | "membership_rejected"; is_read: boolean; created_at: string };
 type OnlinePresence = { user_id: string; display_name: string };
 type DirectMessage = { id: string; conversation_id: string; sender_id: string; body: string; created_at: string };
+type LiveAlert = { id: string; kind: "direct" | "community"; senderId: string; senderName: string; body: string };
 
 export default function Home() {
   const [session, setSession] = useState<Session | null>(null);
@@ -51,8 +52,47 @@ export default function Home() {
   const [uploadDescription, setUploadDescription] = useState("");
   const [uploadType, setUploadType] = useState<"audio" | "video">("audio");
   const chatEnd = useRef<HTMLDivElement>(null);
+  const alertAudioRef = useRef<AudioContext | null>(null);
+  const [liveAlert, setLiveAlert] = useState<LiveAlert | null>(null);
 
   const user = session?.user ?? null;
+
+  const playNotificationSound = useCallback(() => {
+    try {
+      const AudioContextClass = window.AudioContext;
+      if (!AudioContextClass) return;
+      const context = alertAudioRef.current ?? (alertAudioRef.current = new AudioContextClass());
+      if (context.state === "suspended") void context.resume();
+      const now = context.currentTime;
+      [880, 660].forEach((frequency, index) => {
+        const oscillator = context.createOscillator(); const gain = context.createGain();
+        oscillator.type = "sine"; oscillator.frequency.value = frequency;
+        gain.gain.setValueAtTime(0.0001, now + index * 0.2);
+        gain.gain.exponentialRampToValueAtTime(0.16, now + index * 0.2 + 0.025);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + index * 0.2 + 0.16);
+        oscillator.connect(gain); gain.connect(context.destination);
+        oscillator.start(now + index * 0.2); oscillator.stop(now + index * 0.2 + 0.17);
+      });
+    } catch (error) { console.warn("Notification sound could not play:", error); }
+  }, []);
+
+  const announceIncoming = useCallback((alert: LiveAlert) => {
+    setLiveAlert(alert); playNotificationSound();
+    try {
+      if ("Notification" in window && Notification.permission === "granted") {
+        new Notification(alert.kind === "direct" ? "پیام خصوصی جدید" : "پیام جدید در گفت‌وگو", { body: alert.senderName + ": " + alert.body, tag: alert.id });
+      }
+    } catch {}
+  }, [playNotificationSound]);
+
+  async function enableBrowserNotifications() {
+    try {
+      if ("Notification" in window) await Notification.requestPermission();
+      const context = alertAudioRef.current ?? (alertAudioRef.current = new AudioContext());
+      await context.resume(); playNotificationSound();
+      setNotice("صدای هشدار فعال شد. اگر اجازه اعلان مرورگر را هم داده باشی، اعلان سیستمی نمایش داده می‌شود.");
+    } catch { setNotice("مرورگر اجازه فعال‌سازی صدا یا اعلان را نداد."); }
+  }
 
   useEffect(() => {
     if (user && profile && profile.approval_status !== "approved" && !isAdmin) {
@@ -148,6 +188,24 @@ export default function Home() {
     return () => { void supabase?.removeChannel(channel); };
   }, [user?.id, loadNotifications]);
 
+  useEffect(() => {
+    if (!supabase || !user) { setLiveAlert(null); return; }
+    const directChannel = supabase.channel("incoming-direct-messages:" + user.id)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "direct_messages" }, (payload) => {
+        const incoming = payload.new as DirectMessage;
+        if (incoming.sender_id === user.id) return;
+        const sender = onlineUsers.find((person) => person.user_id === incoming.sender_id);
+        announceIncoming({ id: incoming.id, kind: "direct", senderId: incoming.sender_id, senderName: sender?.display_name || "عضو KINGDOMFREEDOM", body: incoming.body });
+      }).subscribe();
+    const communityChannel = supabase.channel("incoming-community-messages:" + user.id)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "chat_messages" }, (payload) => {
+        const incoming = payload.new as Message;
+        if (incoming.user_id === user.id) return;
+        const sender = onlineUsers.find((person) => person.user_id === incoming.user_id);
+        announceIncoming({ id: incoming.id, kind: "community", senderId: incoming.user_id, senderName: sender?.display_name || "عضو جامعه", body: incoming.body });
+      }).subscribe();
+    return () => { void supabase?.removeChannel(directChannel); void supabase?.removeChannel(communityChannel); };
+  }, [user?.id, onlineUsers, announceIncoming]);
   async function markNotificationRead(item: MemberNotification) {
     if (!supabase || !user || item.is_read) return;
     const { error } = await supabase.from("member_notifications")
@@ -403,10 +461,23 @@ export default function Home() {
           {isAdmin && <button className={tab === "admin" ? "active" : ""} onClick={() => setTab("admin")}>مدیریت</button>}
         </nav>
         <div className="account">
-          {user ? <><span className="user-label">{profile?.display_name || user.email}</span><button className="outline small" onClick={signOut}>خروج</button></> : <button className="gold-button small" onClick={() => document.getElementById("auth")?.scrollIntoView({ behavior: "smooth" })}>ورود / عضویت</button>}
+          {user ? <><span className="user-label">{profile?.display_name || user.email}</span><button className="outline small" onClick={enableBrowserNotifications}>فعال‌سازی اعلان</button><button className="outline small" onClick={signOut}>خروج</button></> : <button className="gold-button small" onClick={() => document.getElementById("auth")?.scrollIntoView({ behavior: "smooth" })}>ورود / عضویت</button>}
         </div>
       </header>
 
+      {user && liveAlert && <section className="live-alert" role="alert" aria-live="assertive">
+        <div><b>{liveAlert.kind === "direct" ? "پیام خصوصی جدید" : "پیام جدید در گفت‌وگوی عمومی"}</b><p>{liveAlert.senderName}: {liveAlert.body}</p></div>
+        <div className="live-alert-actions">
+          <button onClick={() => {
+            if (liveAlert.kind === "direct") {
+              const peer = onlineUsers.find((person) => person.user_id === liveAlert.senderId) || { user_id: liveAlert.senderId, display_name: liveAlert.senderName };
+              void openDirectChat(peer);
+            } else setTab("chat");
+            setLiveAlert(null);
+          }}>{liveAlert.kind === "direct" ? "باز کردن پیام" : "رفتن به گفت‌وگو"}</button>
+          <button aria-label="بستن اعلان" onClick={() => setLiveAlert(null)}>×</button>
+        </div>
+      </section>}
       <section className="hero">
         <div className="hero-glow" />
         <div className="hero-copy">
@@ -471,13 +542,13 @@ export default function Home() {
             {onlineUsers.length ? <div className="online-list">{onlineUsers.map((person) => <button type="button" className={`online-person online-person-button ${selectedPeer?.user_id === person.user_id ? "selected" : ""}`} key={person.user_id} onClick={() => void openDirectChat(person)} disabled={person.user_id === user.id}><span className="online-dot" /><span>{person.display_name || "کاربر"}</span>{person.user_id === user.id ? <small>شما</small> : <small>گفت‌وگو</small>}</button>)}</div> : <p className="muted">در حال دریافت وضعیت کاربران...</p>}
           </section>}
           {user && selectedPeer && <section className="direct-chat-card">
-            <div className="direct-chat-head"><div><p className="eyebrow">PRIVATE MESSAGE</p><h3>{selectedPeer.display_name}</h3></div><div className="direct-chat-head-actions"><DirectVoiceCall userId={user.id} peerId={selectedPeer.user_id} peerName={selectedPeer.display_name} /><button type="button" className="direct-close" onClick={() => { setSelectedPeer(null); setDirectConversationId(null); setDirectMessages([]); }}>×</button></div></div>
+            <div className="direct-chat-head"><div><p className="eyebrow">PRIVATE MESSAGE</p><h3>{selectedPeer.display_name}</h3></div><div className="direct-chat-head-actions"><button type="button" className="direct-close" onClick={() => { setSelectedPeer(null); setDirectConversationId(null); setDirectMessages([]); }}>×</button></div></div>
             <div className="direct-messages">
               {directBusy ? <p className="muted">در حال باز کردن گفت‌وگو...</p> : directMessages.length ? directMessages.map((item) => <div className={`direct-message ${item.sender_id === user.id ? "mine" : ""}`} key={item.id}><p>{item.body}</p><time>{new Date(item.created_at).toLocaleTimeString("fa-IR",{hour:"2-digit",minute:"2-digit"})}</time></div>) : <p className="muted">اولین پیام را ارسال کن.</p>}
             </div>
             <form className="direct-chat-form" onSubmit={sendDirectMessage}><input value={directDraft} onChange={(e) => setDirectDraft(e.target.value)} placeholder="پیام خصوصی..." maxLength={2000} disabled={directBusy || !directConversationId}/><button className="gold-button" disabled={directBusy || !directConversationId || !directDraft.trim()}>ارسال</button></form>
           </section>}
-          {user && <AdminVoiceCall userId={user.id} isAdmin={isAdmin} />}
+          {user && <><DirectVoiceCall userId={user.id} peerId={selectedPeer?.user_id ?? ""} peerName={selectedPeer?.display_name ?? "کاربر"} /><AdminVoiceCall userId={user.id} isAdmin={isAdmin} /></>}
           <section className="quote-card"><span>“</span><p>آزادی، صدای روحی است که مرز نمی‌شناسد.</p><small>— KINGDOMFREEDOM</small></section>
           <section className="stats-card"><div><b>{media.filter(m => m.review_status === "approved").length.toLocaleString("fa-IR")}</b><span>آثار منتشرشده</span></div><div><b>{messages.length.toLocaleString("fa-IR")}</b><span>پیام‌های گفت‌وگو</span></div></section>
         </aside>
