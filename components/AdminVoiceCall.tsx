@@ -20,6 +20,7 @@ export default function AdminVoiceCall({ userId, isAdmin }: { userId: string; is
   const localRef = useRef<MediaStream | null>(null);
   const remoteVideoRef = useRef<HTMLVideoElement | null>(null);
   const localVideoRef = useRef<HTMLVideoElement | null>(null);
+  const remoteStreamRef = useRef<MediaStream | null>(null);
   const pendingIceRef = useRef<RTCIceCandidateInit[]>([]);
   const callIdRef = useRef<string | null>(null);
 
@@ -31,6 +32,7 @@ export default function AdminVoiceCall({ userId, isAdmin }: { userId: string; is
     if (channelRef.current && supabase) await supabase.removeChannel(channelRef.current);
     channelRef.current = null;
     if (remoteVideoRef.current) remoteVideoRef.current.srcObject = null;
+    remoteStreamRef.current = null;
     callIdRef.current = null;
     setCallId(null);
     setActive(false);
@@ -67,7 +69,8 @@ export default function AdminVoiceCall({ userId, isAdmin }: { userId: string; is
     local.getTracks().forEach((track) => pc.addTrack(track, local));
     pc.ontrack = (event) => {
       if (remoteVideoRef.current) {
-        remoteVideoRef.current.srcObject = event.streams[0] ?? new MediaStream([event.track]);
+        remoteStreamRef.current = event.streams[0] ?? new MediaStream([event.track]);
+        remoteVideoRef.current.srcObject = remoteStreamRef.current;
         void remoteVideoRef.current.play().catch(() => setStatus("برای نمایش تصویر و صدا، یک بار روی پخش ویدیو بزن."));
       }
     };
@@ -142,6 +145,18 @@ export default function AdminVoiceCall({ userId, isAdmin }: { userId: string; is
     })().catch((error) => setStatus(error instanceof Error ? error.message : "اتصال دریافت تماس ناموفق بود."));
     return () => { cancelled = true; if (inbox) void supabase?.removeChannel(inbox); };
   }, [isAdmin]);
+
+  useEffect(() => {
+    if (!callId) return;
+    if (localVideoRef.current && localRef.current) {
+      localVideoRef.current.srcObject = localRef.current;
+      void localVideoRef.current.play().catch(() => undefined);
+    }
+    if (remoteVideoRef.current && remoteStreamRef.current) {
+      remoteVideoRef.current.srcObject = remoteStreamRef.current;
+      void remoteVideoRef.current.play().catch(() => undefined);
+    }
+  }, [callId, active]);
 
   useEffect(() => () => {
     pcRef.current?.close();
