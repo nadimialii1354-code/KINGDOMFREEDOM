@@ -61,3 +61,22 @@
 .online-person{display:flex;align-items:center;gap:9px;color:#d8d1c2;font-size:12px}
 .online-person small{margin-right:auto;color:var(--gold);font-size:10px}
 .online-dot{width:8px;height:8px;border-radius:50%;background:#70bd85;box-shadow:0 0 9px rgba(112,189,133,.55);flex-shrink:0}
+
+
+.online-person-button{width:100%;border:0;background:transparent;text-align:right;padding:2px 0;cursor:pointer}
+.online-person-button:hover,.online-person-button.selected{color:var(--gold2)}
+.online-person-button:disabled{cursor:default;opacity:.75}
+.direct-chat-card{border:1px solid var(--line);background:var(--panel);padding:18px;border-radius:4px}
+.direct-chat-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.direct-chat-head .eyebrow{font-size:8px;margin:0 0 4px}
+.direct-chat-head h3{font-size:16px;font-weight:500;margin:0}
+.direct-close{background:transparent;border:0;color:var(--gold);font-size:24px;line-height:1}
+.direct-messages{height:230px;overflow:auto;display:flex;flex-direction:column;gap:9px;padding:8px 2px}
+.direct-messages>.muted{text-align:center;margin:auto}
+.direct-message{max-width:88%;align-self:flex-start;background:#211e17;border:1px solid rgba(213,180,106,.12);border-radius:9px 9px 9px 2px;padding:8px 11px}
+.direct-message.mine{align-self:flex-end;background:#302719;border-radius:9px 9px 2px 9px}
+.direct-message p{font-size:12px;line-height:1.8;margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.direct-message time{display:block;color:var(--muted);font-size:9px;margin-top:4px}
+.direct-chat-form{display:flex;gap:7px;margin-top:12px}
+.direct-chat-form input{min-width:0;flex:1;background:#090909;border:1px solid #302b20;color:var(--text);border-radius:3px;padding:10px;font-size:11px}
+.direct-chat-form .gold-button{padding:9px 12px}
