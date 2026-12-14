@@ -5,9 +5,6 @@
 @media(max-width:720px){.site-shell{padding:0 18px}.topbar{height:auto;min-height:80px;flex-wrap:wrap;padding:14px 0}.nav{order:3;width:100%;overflow:auto;justify-content:flex-start}.nav button{white-space:nowrap}.account{margin-right:auto}.hero{min-height:420px}.hero-copy{padding:65px 0 80px}.hero-mark{position:absolute;left:-100px;opacity:.22;transform:scale(.8)}.hero h1{font-size:45px}.hero-text{font-size:12px}.content-grid{grid-template-columns:1fr;padding:35px 0 45px}.side-column{display:grid;grid-template-columns:1fr 1fr}.auth-card{grid-column:1/-1}.media-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.media-art{height:130px}.media-info{padding:11px}.media-info h3{font-size:12px}.quote-card{padding:15px}.stats-card{padding:15px}footer{flex-wrap:wrap;padding:20px 0;justify-content:center;text-align:center}footer>*{width:100%;justify-content:center}.footer-brand{justify-content:center}}
 @media(max-width:430px){.media-grid{grid-template-columns:1fr}.media-art{height:180px}.side-column{grid-template-columns:1fr}.auth-card{grid-column:auto}.hero-actions{flex-wrap:wrap}.hero h1{font-size:39px}}
 
-}
-
-
 .online-card{border:1px solid var(--line);background:var(--panel);padding:20px 22px;border-radius:4px}
 .online-card-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
 .online-card-head .eyebrow{margin:0 0 5px;font-size:8px}
@@ -75,15 +72,6 @@
  .direct-chat-form input{font-size:14px;padding:13px 11px}
  .direct-chat-form .gold-button{min-width:72px;padding:10px 12px;font-size:13px}
 }
-.direct-call-alert{position:absolute;z-index:1100;top:calc(100% + 10px);right:0;width:260px;padding:15px;background:#19170f;border:1px solid var(--gold);border-radius:12px;box-shadow:0 12px 35px #000;display:flex;flex-direction:column;gap:9px}
-.direct-call-alert b{color:var(--gold2);font-size:14px}
-.direct-call-alert>span{font-size:12px;color:#c8c0af}
-.direct-call-alert>div{display:flex;gap:8px}
-.direct-call-alert button,.direct-call-active button{border:0;border-radius:7px;padding:8px 13px;font-size:12px}
-.direct-call-active{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.direct-call-active>span{font-size:11px;color:#a8e0b4}
-.direct-call-status{position:absolute;top:calc(100% + 5px);right:0;white-space:nowrap;background:#19170f;border:1px solid var(--line);padding:7px 10px;border-radius:7px;color:#d8c99f;font-size:10px;z-index:2}
-@media(max-width:600px){.direct-chat-head-actions{gap:7px}.direct-call-button{padding:8px 9px}.direct-call-label{font-size:10px}.direct-call-active{gap:5px}.direct-call-active button{padding:7px 9px;font-size:10px}}
 
 .admin-subheading{font-size:15px;color:#e6d2a2;font-weight:600;margin:24px 0 8px;padding-bottom:8px;border-bottom:1px solid rgba(213,180,106,.18)}
 
@@ -111,5 +99,3 @@
 .live-alert-actions{display:flex;align-items:center;gap:8px;flex-shrink:0}
 .live-alert-actions button{border:1px solid rgba(213,180,106,.45);background:rgba(213,180,106,.1);color:var(--gold2);padding:8px 11px;border-radius:4px;font-size:11px}
 .live-alert-actions button:last-child{font-size:18px;padding:4px 9px}
-.direct-call-wrap:has(.direct-call-alert){position:fixed;top:14px;right:14px;z-index:1200}
-.direct-call-wrap:has(.direct-call-alert) .direct-call-alert{position:relative;top:auto;right:auto;width:min(300px,calc(100vw - 28px))}
