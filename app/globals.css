@@ -117,3 +117,22 @@
 .voice-call-action:disabled{opacity:.5}
 .voice-call-hint{font-size:11px;color:#777165;text-align:center;line-height:1.9}
 @media(max-width:480px){.voice-call-card{min-height:480px;padding:35px 20px 28px}.voice-call-avatar{width:104px;height:104px}.voice-call-actions{gap:17px}}
+
+
+/* WhatsApp-inspired private video calling */
+.direct-video-call-start{background:rgba(213,180,106,.16)}
+.video-call-overlay{position:fixed;inset:0;z-index:1100;background:#050505;display:grid;place-items:center;overflow:hidden}
+.video-call-stage{position:relative;width:100%;height:100%;min-height:100dvh;background:#080808;overflow:hidden}
+.video-call-remote{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#111}
+.video-call-self{position:absolute;z-index:3;right:clamp(14px,3vw,34px);top:clamp(64px,9vh,90px);width:clamp(105px,22vw,190px);aspect-ratio:3/4;object-fit:cover;background:#242424;border:1px solid rgba(255,255,255,.55);border-radius:18px;box-shadow:0 8px 30px rgba(0,0,0,.45);transform:scaleX(-1)}
+.video-call-top{position:absolute;z-index:4;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:calc(16px + env(safe-area-inset-top)) 20px 20px;background:linear-gradient(180deg,rgba(0,0,0,.65),transparent);color:#fff;font-size:12px;gap:12px}
+.video-call-brand{font:10px Georgia,serif;letter-spacing:3px;color:#e3c27b;direction:ltr}
+.video-call-bottom{position:absolute;z-index:4;left:0;right:0;bottom:0;padding:60px 18px calc(30px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:26px;background:linear-gradient(0deg,rgba(0,0,0,.88),transparent);color:#fff}
+.video-call-peer-name{font-size:14px;text-align:center;text-shadow:0 1px 5px #000}
+.video-call-stage .voice-call-actions{gap:clamp(14px,4vw,28px)}
+.video-call-stage .voice-call-action{width:58px;height:58px}
+.video-call-incoming{position:absolute;z-index:2;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:rgba(0,0,0,.72);color:#fff;text-align:center}
+.video-call-avatar{width:112px;height:112px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(145deg,#3b3424,#17140e);border:1px solid rgba(213,180,106,.45);color:#e3c27b;font-size:46px;box-shadow:0 0 0 12px rgba(213,180,106,.035)}
+.video-call-incoming h2{margin:12px 0 0;font-size:24px}
+.video-call-incoming p{margin:0;color:#d0c9b9;font-size:13px}
+@media(max-width:480px){.video-call-self{top:calc(68px + env(safe-area-inset-top));width:112px;border-radius:13px}.video-call-bottom{padding-bottom:calc(28px + env(safe-area-inset-bottom))}}
