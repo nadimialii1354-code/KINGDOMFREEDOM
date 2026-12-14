@@ -1,0 +1,266 @@
+"use client";
+
+import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { Session, User } from "@supabase/supabase-js";
+import { supabase } from "@/lib/supabase";
+
+type Media = {
+  id: string;
+  owner_id: string;
+  title: string;
+  description: string | null;
+  media_type: "audio" | "video";
+  storage_path: string;
+  review_status: "pending" | "approved" | "rejected";
+  created_at: string;
+  signedUrl?: string;
+};
+type Message = { id: string; user_id: string; body: string; created_at: string };
+type Profile = { display_name: string; avatar_url: string | null };
+
+export default function Home() {
+  const [session, setSession] = useState<Session | null>(null);
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [tab, setTab] = useState<"music" | "movies" | "chat" | "upload" | "admin">("music");
+  const [media, setMedia] = useState<Media[]>([]);
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [message, setMessage] = useState("");
+  const [authMode, setAuthMode] = useState<"signin" | "signup">("signin");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [displayName, setDisplayName] = useState("");
+  const [notice, setNotice] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [uploadTitle, setUploadTitle] = useState("");
+  const [uploadDescription, setUploadDescription] = useState("");
+  const [uploadType, setUploadType] = useState<"audio" | "video">("audio");
+  const chatEnd = useRef<HTMLDivElement>(null);
+
+  const user = session?.user ?? null;
+
+  const loadMedia = useCallback(async () => {
+    const client = supabase;
+    if (!client) return;
+
+    const { data, error } = await client
+      .from("media")
+      .select("id,owner_id,title,description,media_type,storage_path,review_status,created_at")
+      .order("created_at", { ascending: false })
+      .limit(60);
+
+    if (error) {
+      setNotice(error.message);
+      return;
+    }
+
+    const rows = (data ?? []) as Media[];
+    const withUrls = await Promise.all(
+      rows.map(async (item) => {
+        const { data: signed, error: signedError } = await client.storage
+          .from("kingdom-media")
+          .createSignedUrl(item.storage_path, 3600);
+
+        if (signedError) {
+          console.error("Could not create media URL:", signedError.message);
+        }
+
+        return {
+          ...item,
+          signedUrl: signed?.signedUrl,
+        };
+      })
+    );
+
+    setMedia(withUrls);
+  }, []);
+
+  const loadMessages = useCallback(async () => {
+    if (!supabase) return;
+    const { data, error } = await supabase.from("chat_messages").select("id,user_id,body,created_at").order("created_at", { ascending: true }).limit(100);
+    if (error) { setNotice(error.message); return; }
+    setMessages((data ?? []) as Message[]);
+  }, []);
+
+  const refreshUser = useCallback(async (current: User | null) => {
+    if (!supabase || !current) { setProfile(null); setIsAdmin(false); return; }
+    const [{ data: p }, { data: admin }] = await Promise.all([
+      supabase.from("profiles").select("display_name,avatar_url").eq("id", current.id).maybeSingle(),
+      supabase.rpc("is_admin")
+    ]);
+    setProfile(p as Profile | null);
+    setIsAdmin(admin === true);
+  }, []);
+
+  useEffect(() => {
+    if (!supabase) return;
+    supabase.auth.getSession().then(({ data }) => {
+      setSession(data.session);
+      refreshUser(data.session?.user ?? null);
+    });
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, next) => {
+      setSession(next);
+      refreshUser(next?.user ?? null);
+    });
+    loadMedia();
+    loadMessages();
+    const channel = supabase.channel("kingdom-chat-live")
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "chat_messages" }, (payload) => {
+        const incoming = payload.new as Message;
+        setMessages((old) => old.some((m) => m.id === incoming.id) ? old : [...old, incoming].slice(-100));
+      }).subscribe();
+    return () => { listener.subscription.unsubscribe(); supabase?.removeChannel(channel); };
+  }, [loadMedia, loadMessages, refreshUser]);
+
+  useEffect(() => { chatEnd.current?.scrollIntoView({ behavior: "smooth" }); }, [messages]);
+
+  const visibleMedia = useMemo(() => media.filter((m) => m.media_type === (tab === "movies" ? "video" : "audio")), [media, tab]);
+
+  async function handleAuth(e: FormEvent) {
+    e.preventDefault();
+    if (!supabase) return;
+    setBusy(true); setNotice("");
+    try {
+      if (authMode === "signup") {
+        const { data, error } = await supabase.auth.signUp({ email, password, options: { data: { display_name: displayName || "Member" } } });
+        if (error) throw error;
+        if (data.session) setNotice("حساب ساخته شد و وارد شدی.");
+        else setNotice("ثبت‌نام انجام شد؛ ایمیلت را برای تأیید بررسی کن.");
+      } else {
+        const { error } = await supabase.auth.signInWithPassword({ email, password });
+        if (error) throw error;
+        setNotice("با موفقیت وارد شدی.");
+      }
+      setPassword("");
+    } catch (err) { setNotice(err instanceof Error ? err.message : "خطا در ورود"); }
+    finally { setBusy(false); }
+  }
+
+  async function signOut() {
+    if (!supabase) return;
+    await supabase.auth.signOut();
+    setNotice("از حساب خارج شدی.");
+  }
+
+  async function sendMessage(e: FormEvent) {
+    e.preventDefault();
+    if (!supabase || !user || !message.trim()) return;
+    const body = message.trim();
+    setMessage("");
+    const { error } = await supabase.from("chat_messages").insert({ user_id: user.id, body });
+    if (error) setNotice(error.message);
+    else await loadMessages();
+  }
+
+  async function uploadMedia(e: FormEvent) {
+    e.preventDefault();
+    if (!supabase || !user || !selectedFile || !uploadTitle.trim()) return;
+    setBusy(true); setNotice("");
+    try {
+      const safeName = selectedFile.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+      const path = `${user.id}/${crypto.randomUUID()}-${safeName}`;
+      const { error: storageError } = await supabase.storage.from("kingdom-media").upload(path, selectedFile, { contentType: selectedFile.type, upsert: false });
+      if (storageError) throw storageError;
+      const { error: rowError } = await supabase.from("media").insert({
+        owner_id: user.id, title: uploadTitle.trim(), description: uploadDescription.trim() || null,
+        media_type: uploadType, storage_path: path, mime_type: selectedFile.type, file_size_bytes: selectedFile.size
+      });
+      if (rowError) {
+        await supabase.storage.from("kingdom-media").remove([path]);
+        throw rowError;
+      }
+      setNotice("فایل با موفقیت ارسال شد و پس از تأیید مدیر منتشر می‌شود.");
+      setSelectedFile(null); setUploadTitle(""); setUploadDescription("");
+      await loadMedia();
+    } catch (err) { setNotice(err instanceof Error ? err.message : "آپلود ناموفق بود"); }
+    finally { setBusy(false); }
+  }
+
+  async function reviewMedia(item: Media, status: "approved" | "rejected") {
+    if (!supabase || !isAdmin) return;
+    const { error } = await supabase.from("media").update({ review_status: status }).eq("id", item.id);
+    if (error) setNotice(error.message);
+    else { setNotice(status === "approved" ? "محتوا منتشر شد." : "محتوا رد شد."); await loadMedia(); }
+  }
+
+  if (!supabase) return <main className="setup">تنظیمات اتصال Supabase پیدا نشد. فایل .env.local را بررسی کن.</main>;
+
+  return (
+    <main className="site-shell">
+      <header className="topbar">
+        <a className="brand" href="#"><span className="crown">♛</span><span>KINGDOM<span className="gold">FREEDOM</span><small>سلطنت آزادی</small></span></a>
+        <nav className="nav">
+          <button className={tab === "music" ? "active" : ""} onClick={() => setTab("music")}>موسیقی</button>
+          <button className={tab === "movies" ? "active" : ""} onClick={() => setTab("movies")}>فیلم و ویدیو</button>
+          <button className={tab === "chat" ? "active" : ""} onClick={() => setTab("chat")}>گفت‌وگو</button>
+          {user && <button className={tab === "upload" ? "active" : ""} onClick={() => setTab("upload")}>آپلود</button>}
+          {isAdmin && <button className={tab === "admin" ? "active" : ""} onClick={() => setTab("admin")}>مدیریت</button>}
+        </nav>
+        <div className="account">
+          {user ? <><span className="user-label">{profile?.display_name || user.email}</span><button className="outline small" onClick={signOut}>خروج</button></> : <button className="gold-button small" onClick={() => document.getElementById("auth")?.scrollIntoView({ behavior: "smooth" })}>ورود / عضویت</button>}
+        </div>
+      </header>
+
+      <section className="hero">
+        <div className="hero-glow" />
+        <div className="hero-copy">
+          <p className="eyebrow">A WORLD WITHOUT BORDERS</p>
+          <h1>آزادی را <span>زندگی کن.</span></h1>
+          <p className="hero-text">خانه‌ای جهانی برای موسیقی، فیلم و ارتباط انسان‌ها؛ جایی برای کشف، شنیدن و به اشتراک گذاشتن.</p>
+          <div className="hero-actions"><button className="gold-button" onClick={() => setTab("music")}>کشف آثار <span>←</span></button><button className="outline" onClick={() => setTab("chat")}>ورود به گفت‌وگو</button></div>
+        </div>
+        <div className="hero-mark"><div className="ring ring-one" /><div className="ring ring-two" /><div className="mark-crown">♛</div><div className="mark-text">KINGDOM<br/><b>FREEDOM</b></div></div>
+        <div className="hero-bottom"><span>01 / DISCOVER</span><span>موسیقی · تصویر · جامعه</span></div>
+      </section>
+
+      <section className="content-grid">
+        <div className="main-column">
+          {tab === "music" || tab === "movies" ? <>
+            <div className="section-heading"><div><p className="eyebrow">THE COLLECTION</p><h2>{tab === "music" ? "آوای آزادی" : "قاب آزادی"}</h2></div><span className="muted">{visibleMedia.length} اثر</span></div>
+            {visibleMedia.length === 0 ? <div className="empty"><span className="empty-icon">✧</span><h3>هنوز اثری منتشر نشده</h3><p>اولین کسی باش که اثری به این مجموعه اضافه می‌کند.</p>{user && <button className="gold-button" onClick={() => setTab("upload")}>آپلود اثر</button>}</div> :
+              <div className="media-grid">{visibleMedia.map((item) => <article className="media-card" key={item.id}>
+                <div className="media-art">{item.signedUrl && item.media_type === "video" ? <video src={item.signedUrl} controls preload="metadata" /> : item.signedUrl && item.media_type === "audio" ? <div className="audio-art"><span>♫</span><audio src={item.signedUrl} controls preload="metadata" /></div> : <span>✧</span>}</div>
+                <div className="media-info"><div><h3>{item.title}</h3><p>{item.description || (item.media_type === "audio" ? "موسیقی" : "ویدیو")}</p></div>{item.review_status === "pending" && <span className="pending">در انتظار تأیید</span>}</div>
+              </article>)}</div>}
+          </> : null}
+
+          {tab === "chat" && <section className="chat-panel"><div className="section-heading"><div><p className="eyebrow">THE COMMUNITY</p><h2>گفت‌وگوی آزاد</h2></div><span className="live"><i /> LIVE</span></div><div className="messages">{messages.map((m) => <div className={`message ${m.user_id === user?.id ? "mine" : ""}`} key={m.id}><span className="avatar">{m.user_id === user?.id ? "ش" : "♙"}</span><div className="bubble"><p>{m.body}</p><time>{new Date(m.created_at).toLocaleTimeString("fa-IR", { hour: "2-digit", minute: "2-digit" })}</time></div></div>)}<div ref={chatEnd} /></div>
+            {user ? <form className="chat-form" onSubmit={sendMessage}><input value={message} onChange={(e) => setMessage(e.target.value)} placeholder="پیامت را بنویس..." maxLength={2000}/><button className="gold-button" disabled={!message.trim()}>ارسال</button></form> : <p className="login-hint">برای ارسال پیام، ابتدا وارد حساب کاربری شو.</p>}
+          </section>}
+
+          {tab === "upload" && <section className="form-panel"><p className="eyebrow">SHARE YOUR WORK</p><h2>اثرت را به اشتراک بگذار</h2><p className="muted">آثار پس از بررسی مدیر در سایت عمومی نمایش داده می‌شوند.</p><form onSubmit={uploadMedia} className="stack-form">
+            <label>نوع محتوا<select value={uploadType} onChange={(e) => setUploadType(e.target.value as "audio" | "video")}><option value="audio">موسیقی / فایل صوتی</option><option value="video">فیلم / ویدیو</option></select></label>
+            <label>عنوان اثر<input value={uploadTitle} onChange={(e) => setUploadTitle(e.target.value)} required maxLength={160} placeholder="عنوان اثر"/></label>
+            <label>توضیحات<textarea value={uploadDescription} onChange={(e) => setUploadDescription(e.target.value)} rows={3} placeholder="درباره این اثر..."/></label>
+            <label className="file-pick">انتخاب فایل<input type="file" accept={uploadType === "audio" ? "audio/*" : "video/mp4,video/webm,video/quicktime"} onChange={(e) => setSelectedFile(e.target.files?.[0] ?? null)} required/><span>{selectedFile ? selectedFile.name : "برای انتخاب فایل کلیک کن"}</span></label>
+            <button className="gold-button" disabled={busy || !selectedFile}>{busy ? "در حال ارسال..." : "ارسال برای بررسی"}</button>
+          </form></section>}
+
+          {tab === "admin" && isAdmin && <section className="form-panel"><p className="eyebrow">CONTROL ROOM</p><h2>پنل مدیریت محتوا</h2><p className="muted">محتوای ارسال‌شده را بررسی و منتشر کن.</p><div className="admin-list">{media.filter(m => m.review_status === "pending").map(item => <div className="admin-item" key={item.id}><div><b>{item.title}</b><small>{item.media_type === "audio" ? "صوتی" : "ویدیویی"} · {item.owner_id.slice(0,8)}</small></div><div className="admin-actions"><button className="approve" onClick={() => reviewMedia(item,"approved")}>تأیید</button><button className="reject" onClick={() => reviewMedia(item,"rejected")}>رد</button></div></div>)}{media.every(m => m.review_status !== "pending") && <p className="muted">موردی برای بررسی وجود ندارد.</p>}</div></section>}
+        </div>
+
+        <aside className="side-column">
+          <section className="auth-card" id="auth">
+            <div className="auth-emblem">♛</div>
+            <p className="eyebrow">YOUR KINGDOM AWAITS</p>
+            <h2>{user ? "خوش آمدی" : authMode === "signin" ? "به جمع ما بپیوند" : "ساخت حساب کاربری"}</h2>
+            {user ? <><p className="muted">{profile?.display_name || user.email}</p><button className="outline full" onClick={signOut}>خروج از حساب</button></> :
+              <form className="stack-form" onSubmit={handleAuth}>
+                {authMode === "signup" && <label>نام نمایشی<input value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder="نام شما" maxLength={60}/></label>}
+                <label>ایمیل<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required placeholder="name@example.com"/></label>
+                <label>رمز عبور<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={8} placeholder="حداقل ۸ کاراکتر"/></label>
+                <button className="gold-button full" disabled={busy}>{busy ? "لطفاً صبر کن..." : authMode === "signin" ? "ورود به حساب" : "ایجاد حساب"}</button>
+                <button type="button" className="switch-auth" onClick={() => setAuthMode(authMode === "signin" ? "signup" : "signin")}>{authMode === "signin" ? "حساب نداری؟ عضویت" : "قبلاً عضو شدی؟ ورود"}</button>
+              </form>}
+          </section>
+          <section className="quote-card"><span>“</span><p>آزادی، صدای روحی است که مرز نمی‌شناسد.</p><small>— KINGDOMFREEDOM</small></section>
+          <section className="stats-card"><div><b>{media.filter(m => m.review_status === "approved").length.toLocaleString("fa-IR")}</b><span>آثار منتشرشده</span></div><div><b>{messages.length.toLocaleString("fa-IR")}</b><span>پیام‌های گفت‌وگو</span></div></section>
+        </aside>
+      </section>
+
+      {notice && <div className="toast" role="status"><span>{notice}</span><button onClick={() => setNotice("")}>×</button></div>}
+      <footer><a className="brand footer-brand" href="#"><span className="crown">♛</span><span>KINGDOM<span className="gold">FREEDOM</span></span></a><span>© {new Date().getFullYear()} KINGDOMFREEDOM — ساخته‌شده برای آزادی</span><span>FA / EN</span></footer>
+    </main>
+  );
+}
