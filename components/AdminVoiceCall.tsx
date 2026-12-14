@@ -7,7 +7,7 @@ import { supabase } from "@/lib/supabase";
 type Signal = { type: string; callId?: string; description?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit; callerId?: string };
 type Incoming = { call_id: string; caller_id: string; created_at: string };
 
-export default function AdminVoiceCall({ userId, isAdmin }: { userId: string; isAdmin: boolean }) {
+export default function AdminVoiceCall({ userId, isAdmin, peerId = "", peerName = "عضو انتخاب‌شده" }: { userId: string; isAdmin: boolean; peerId?: string; peerName?: string }) {
   const [incoming, setIncoming] = useState<Incoming | null>(null);
   const [status, setStatus] = useState("");
   const [active, setActive] = useState(false);
@@ -131,29 +131,31 @@ export default function AdminVoiceCall({ userId, isAdmin }: { userId: string; is
   }, [cleanup, startPeer]);
 
   useEffect(() => {
-    if (!supabase || !isAdmin) return;
+    if (!supabase) return;
     let inbox: RealtimeChannel | null = null;
+    let userInbox: RealtimeChannel | null = null;
     let cancelled = false;
+    const announce = (item: Incoming) => {
+      setIncoming(item); setStatus("تماس تصویری ورودی داری.");
+      try {
+        if ("Notification" in window && Notification.permission === "granted") new Notification("تماس تصویری ورودی", { body: "یک عضو KINGDOMFREEDOM با شما تماس گرفته است.", tag: item.call_id });
+        const context = new AudioContext(); const oscillator = context.createOscillator(); const gain = context.createGain();
+        oscillator.type = "sine"; oscillator.frequency.value = 740; gain.gain.value = 0.12;
+        oscillator.connect(gain); gain.connect(context.destination);
+        if (context.state === "suspended") void context.resume();
+        oscillator.start(); oscillator.stop(context.currentTime + 0.55); oscillator.onended = () => { void context.close(); };
+      } catch {}
+    };
     void (async () => {
       await supabase.realtime.setAuth();
       if (cancelled) return;
-      inbox = supabase.channel("admin:call-inbox", { config: { private: true } })
-        .on("broadcast", { event: "incoming_call" }, ({ payload }) => {
-          const item = payload as Incoming;
-          setIncoming(item);
-          setStatus("تماس ورودی جدید داری.");
-          try {
-            if ("Notification" in window && Notification.permission === "granted") new Notification("تماس صوتی جدید", { body: "یک کاربر با شما تماس گرفته است.", tag: item.call_id });
-            const context = new AudioContext(); const oscillator = context.createOscillator(); const gain = context.createGain();
-            oscillator.type = "sine"; oscillator.frequency.value = 740; gain.gain.value = 0.12;
-            oscillator.connect(gain); gain.connect(context.destination);
-            if (context.state === "suspended") void context.resume();
-            oscillator.start(); oscillator.stop(context.currentTime + 0.55); oscillator.onended = () => { void context.close(); };
-          } catch {}
-        }).subscribe();
+      userInbox = supabase.channel("user:" + userId, { config: { private: true } })
+        .on("broadcast", { event: "incoming_direct_video_call" }, ({ payload }) => announce(payload as Incoming)).subscribe();
+      if (isAdmin) inbox = supabase.channel("admin:call-inbox", { config: { private: true } })
+        .on("broadcast", { event: "incoming_call" }, ({ payload }) => announce(payload as Incoming)).subscribe();
     })().catch((error) => setStatus(error instanceof Error ? error.message : "اتصال دریافت تماس ناموفق بود."));
-    return () => { cancelled = true; if (inbox) void supabase?.removeChannel(inbox); };
-  }, [isAdmin]);
+    return () => { cancelled = true; if (inbox) void supabase?.removeChannel(inbox); if (userInbox) void supabase?.removeChannel(userInbox); };
+  }, [isAdmin, userId]);
 
   useEffect(() => {
     if (!callId) return;
@@ -173,6 +175,23 @@ export default function AdminVoiceCall({ userId, isAdmin }: { userId: string; is
     if (channelRef.current && supabase) void supabase.removeChannel(channelRef.current);
   }, []);
 
+  async function callPeer() {
+    if (!supabase || busy || !peerId || peerId === userId) return;
+    setBusy(true); setStatus("در حال تماس تصویری با " + peerName + "...");
+    try {
+      const { data, error } = await supabase.from("call_sessions").insert({ caller_id: userId, callee_id: peerId }).select("id").single();
+      if (error) throw new Error(error.message);
+      const { error: notifyError } = await supabase.channel("user:" + peerId, { config: { private: true } }).send({ type: "broadcast", event: "incoming_direct_video_call", payload: { call_id: data.id, caller_id: userId, callee_id: peerId } });
+      if (notifyError) throw notifyError;
+      callIdRef.current = data.id; setCallId(data.id);
+      await joinRoom(data.id, true);
+      setStatus("در حال زنگ زدن به " + peerName + "...");
+    } catch (error) {
+      await cleanup();
+      setStatus(error instanceof Error ? error.message : (typeof error === "object" && error !== null && "message" in error ? String(error.message) : JSON.stringify(error)));
+    } finally { setBusy(false); }
+  }
+
   async function callAdmin() {
     if (!supabase || busy || isAdmin) return;
     setBusy(true); setStatus("در حال تماس گرفتن با ادمین...");
@@ -182,10 +201,8 @@ export default function AdminVoiceCall({ userId, isAdmin }: { userId: string; is
       callIdRef.current = data.id; setCallId(data.id);
       await joinRoom(data.id, true);
       setStatus("در حال زنگ زدن به ادمین؛ لطفاً منتظر بمان...");
-    } catch (error) {
-      await cleanup();
-      setStatus(error instanceof Error ? error.message : (typeof error === "object" && error !== null && "message" in error ? String(error.message) : JSON.stringify(error)));
-    } finally { setBusy(false); }
+    } catch (error) { await cleanup(); setStatus(error instanceof Error ? error.message : "شروع تماس ناموفق بود."); }
+    finally { setBusy(false); }
   }
 
   async function acceptCall() {
@@ -243,9 +260,10 @@ export default function AdminVoiceCall({ userId, isAdmin }: { userId: string; is
   if (!userId) return null;
   return (
     <section className="voice-call-card" aria-live="polite">
-      <div className="voice-call-head"><span className="voice-call-icon">▣</span><div><b>تماس تصویری با ادمین</b><small>{isAdmin ? "دریافت تماس تصویری کاربران" : "ارتباط تصویری مستقیم با مدیریت سایت"}</small></div></div>
-      {!isAdmin && !callId && <button className="gold-button full" onClick={callAdmin} disabled={busy}>{busy ? "در حال اتصال..." : "تماس تصویری با ادمین"}</button>}
-      {isAdmin && incoming && !callId && <div className="incoming-call"><b>تماس ورودی</b><small>یک کاربر درخواست تماس داده است.</small><div className="call-actions"><button className="approve" onClick={acceptCall} disabled={busy}>پاسخ دادن</button><button className="reject" onClick={rejectCall} disabled={busy}>رد تماس</button></div></div>}
+      <div className="voice-call-head"><span className="voice-call-icon">▣</span><div><b>تماس تصویری</b><small>{isAdmin ? "تماس با اعضای سایت و دریافت تماس ورودی" : "تماس تصویری با اعضای آنلاین"}</small></div></div>
+      {peerId && !callId && <button className="gold-button full" onClick={callPeer} disabled={busy || peerId === userId}>{busy ? "در حال اتصال..." : "تماس تصویری با " + peerName}</button>}
+      {!isAdmin && !peerId && !callId && <button className="outline full" onClick={callAdmin} disabled={busy}>{busy ? "در حال اتصال..." : "تماس تصویری با ادمین"}</button>}
+      {incoming && !callId && <div className="incoming-call"><b>تماس ورودی</b><small>یک کاربر درخواست تماس داده است.</small><div className="call-actions"><button className="approve" onClick={acceptCall} disabled={busy}>پاسخ دادن</button><button className="reject" onClick={rejectCall} disabled={busy}>رد تماس</button></div></div>}
       {callId && <><div className="video-call-stage" ref={videoStageRef}><button type="button" className="fullscreen-video-button" onClick={toggleFullscreen} aria-label={isFullscreen ? "خروج از تمام صفحه" : "نمایش تمام صفحه"}>{isFullscreen ? "⤢ خروج از تمام‌صفحه" : "⛶ تمام‌صفحه"}</button><div className="video-call-grid"><div className="video-tile remote"><video ref={remoteVideoRef} autoPlay playsInline /><span>تصویر طرف مقابل</span></div><div className="video-tile self"><video ref={localVideoRef} autoPlay playsInline muted /><span>تصویر شما {cameraOff ? "· دوربین خاموش" : ""}</span></div></div></div><div className="call-actions"><button className="outline" onClick={toggleMute}>{muted ? "فعال‌کردن میکروفون" : "بی‌صدا کردن"}</button><button className="outline" onClick={toggleCamera}>{cameraOff ? "روشن‌کردن دوربین" : "خاموش‌کردن دوربین"}</button><button className="reject" onClick={() => void endCall()}>پایان تماس</button></div></>}
       {status && <p className="voice-call-status">{status}</p>}
 
