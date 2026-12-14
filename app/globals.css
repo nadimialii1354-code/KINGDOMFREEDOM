@@ -138,3 +138,19 @@
 @media(max-width:600px){.direct-chat-head-actions{gap:7px}.direct-call-button{padding:8px 9px}.direct-call-label{font-size:10px}.direct-call-active{gap:5px}.direct-call-active button{padding:7px 9px;font-size:10px}}
 
 .admin-subheading{font-size:15px;color:#e6d2a2;font-weight:600;margin:24px 0 8px;padding-bottom:8px;border-bottom:1px solid rgba(213,180,106,.18)}
+
+
+/* Membership decision notifications */
+.notifications-card{border:1px solid rgba(213,180,106,.28);background:linear-gradient(145deg,#171510,#0d0d0c);padding:18px 20px;border-radius:5px}
+.notifications-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:13px}
+.notifications-heading .eyebrow{font-size:8px;margin:0 0 5px;color:var(--gold)}
+.notifications-heading h3{font-size:17px;font-weight:600;color:#eee5d2;margin:0}
+.notifications-heading>span{font-size:10px;color:var(--gold2);white-space:nowrap}
+.notifications-list{display:flex;flex-direction:column;gap:10px;max-height:300px;overflow:auto}
+.notification-item{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:12px;border:1px solid rgba(213,180,106,.14);border-radius:4px;background:rgba(255,255,255,.018)}
+.notification-item.unread{border-color:rgba(213,180,106,.45);background:rgba(213,180,106,.07)}
+.notification-item b{display:block;color:#f0dfbd;font-size:12px;margin-bottom:5px}
+.notification-item p{font-size:11px;line-height:1.9;color:#c9c0af;margin:0;overflow-wrap:anywhere}
+.notification-item time{display:block;font-size:9px;color:#92866f;margin-top:6px}
+.notification-item button{flex-shrink:0;border:1px solid rgba(213,180,106,.35);background:transparent;color:var(--gold2);border-radius:4px;padding:6px 9px;font-size:10px;cursor:pointer}
+.notification-item button:hover{background:rgba(213,180,106,.12)}
