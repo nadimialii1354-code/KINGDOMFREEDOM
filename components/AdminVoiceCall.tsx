@@ -142,7 +142,14 @@ export default function AdminVoiceCall({ userId, isAdmin }: { userId: string; is
           const item = payload as Incoming;
           setIncoming(item);
           setStatus("تماس ورودی جدید داری.");
-          try { if ("Notification" in window && Notification.permission === "granted") new Notification("تماس صوتی جدید", { body: "یک کاربر با شما تماس گرفته است." }); } catch {}
+          try {
+            if ("Notification" in window && Notification.permission === "granted") new Notification("تماس صوتی جدید", { body: "یک کاربر با شما تماس گرفته است.", tag: item.call_id });
+            const context = new AudioContext(); const oscillator = context.createOscillator(); const gain = context.createGain();
+            oscillator.type = "sine"; oscillator.frequency.value = 740; gain.gain.value = 0.12;
+            oscillator.connect(gain); gain.connect(context.destination);
+            if (context.state === "suspended") void context.resume();
+            oscillator.start(); oscillator.stop(context.currentTime + 0.55); oscillator.onended = () => { void context.close(); };
+          } catch {}
         }).subscribe();
     })().catch((error) => setStatus(error instanceof Error ? error.message : "اتصال دریافت تماس ناموفق بود."));
     return () => { cancelled = true; if (inbox) void supabase?.removeChannel(inbox); };
