@@ -492,6 +492,7 @@ export default function Home() {
 
       <section className="content-grid">
         <div className="main-column">
+          {user && <div className="member-call-controls"><DirectVoiceCall userId={user.id} peerId={selectedPeer?.user_id ?? ""} peerName={selectedPeer?.display_name ?? "کاربر"} /><AdminVoiceCall userId={user.id} isAdmin={isAdmin} peerId={selectedPeer?.user_id ?? ""} peerName={selectedPeer?.display_name ?? "عضو انتخاب‌شده"} /></div>}
           {tab === "music" || tab === "movies" ? <>
             <div className="section-heading"><div><p className="eyebrow">THE COLLECTION</p><h2>{tab === "music" ? "آوای آزادی" : "قاب آزادی"}</h2></div><span className="muted">{visibleMedia.length} اثر</span></div>
             {visibleMedia.length === 0 ? <div className="empty"><span className="empty-icon">✧</span><h3>هنوز اثری منتشر نشده</h3><p>اولین کسی باش که اثری به این مجموعه اضافه می‌کند.</p>{user && <button className="gold-button" onClick={() => setTab("upload")}>آپلود اثر</button>}</div> :
@@ -548,7 +549,6 @@ export default function Home() {
             </div>
             <form className="direct-chat-form" onSubmit={sendDirectMessage}><input value={directDraft} onChange={(e) => setDirectDraft(e.target.value)} placeholder="پیام خصوصی..." maxLength={2000} disabled={directBusy || !directConversationId}/><button className="gold-button" disabled={directBusy || !directConversationId || !directDraft.trim()}>ارسال</button></form>
           </section>}
-          {user && <><DirectVoiceCall userId={user.id} peerId={selectedPeer?.user_id ?? ""} peerName={selectedPeer?.display_name ?? "کاربر"} /><AdminVoiceCall userId={user.id} isAdmin={isAdmin} peerId={selectedPeer?.user_id ?? ""} peerName={selectedPeer?.display_name ?? "عضو انتخاب‌شده"} /></>}
           <section className="quote-card"><span>“</span><p>آزادی، صدای روحی است که مرز نمی‌شناسد.</p><small>— KINGDOMFREEDOM</small></section>
           <section className="stats-card"><div><b>{media.filter(m => m.review_status === "approved").length.toLocaleString("fa-IR")}</b><span>آثار منتشرشده</span></div><div><b>{messages.length.toLocaleString("fa-IR")}</b><span>پیام‌های گفت‌وگو</span></div></section>
         </aside>
