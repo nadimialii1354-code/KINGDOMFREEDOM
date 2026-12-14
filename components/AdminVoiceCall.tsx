@@ -175,14 +175,11 @@ export default function AdminVoiceCall({ userId, isAdmin, peerId = "", peerName 
     if (channelRef.current && supabase) void supabase.removeChannel(channelRef.current);
   }, []);
 
-  useEffect(() => {
-    const startFromPrivateChat = () => { void callPeer(); };
-    window.addEventListener("kingdom:start-direct-video-call", startFromPrivateChat);
-    return () => window.removeEventListener("kingdom:start-direct-video-call", startFromPrivateChat);
-  }, [peerId, peerName, busy]);
-
-  async function callPeer() {
-    if (!supabase || busy || !peerId || peerId === userId) return;
+  const callPeer = useCallback(async () => {
+    if (!supabase) { setStatus("اتصال سایت برقرار نیست."); return; }
+    if (busy) { setStatus("درخواست قبلی در حال انجام است."); return; }
+    if (!peerId) { setStatus("ابتدا گفت‌وگوی عضو موردنظر را باز کن."); return; }
+    if (peerId === userId) { setStatus("امکان تماس با حساب خودت وجود ندارد."); return; }
     setBusy(true); setStatus("در حال تماس تصویری با " + peerName + "...");
     try {
       const { data, error } = await supabase.from("call_sessions").insert({ caller_id: userId, callee_id: peerId }).select("id").single();
@@ -200,7 +197,13 @@ export default function AdminVoiceCall({ userId, isAdmin, peerId = "", peerName 
       await cleanup();
       setStatus(error instanceof Error ? error.message : (typeof error === "object" && error !== null && "message" in error ? String(error.message) : JSON.stringify(error)));
     } finally { setBusy(false); }
-  }
+  }, [busy, peerId, peerName, userId, joinRoom, cleanup]);
+
+  useEffect(() => {
+    const startFromPrivateChat = () => { void callPeer(); };
+    window.addEventListener("kingdom:start-direct-video-call", startFromPrivateChat);
+    return () => window.removeEventListener("kingdom:start-direct-video-call", startFromPrivateChat);
+  }, [callPeer]);
 
   async function callAdmin() {
     if (!supabase || busy || isAdmin) return;
