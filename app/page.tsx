@@ -3,7 +3,8 @@
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
-import CallSystem from "@/components/CallSystem";
+import AdminVoiceCall from "@/components/AdminVoiceCall";
+import DirectVoiceCall from "@/components/DirectVoiceCall";
 
 type Media = {
   id: string;
@@ -491,7 +492,8 @@ export default function Home() {
 
       <section className="content-grid">
         <div className="main-column">
-          {user && <div className="member-call-controls"><CallSystem userId={user.id} isAdmin={isAdmin} peerId={selectedPeer?.user_id ?? ""} peerName={selectedPeer?.display_name ?? "عضو انتخاب‌شده"} /></div>}
+          {user && <div className="member-call-controls"><AdminVoiceCall userId={user.id} isAdmin={isAdmin} peerId={selectedPeer?.user_id ?? ""} peerName={selectedPeer?.display_name ?? "عضو انتخاب‌شده"} /></div>}
+          {user && <DirectVoiceCall userId={user.id} peerId={selectedPeer?.user_id ?? ""} peerName={selectedPeer?.display_name ?? "کاربر"} />}
           {tab === "music" || tab === "movies" ? <>
             <div className="section-heading"><div><p className="eyebrow">THE COLLECTION</p><h2>{tab === "music" ? "آوای آزادی" : "قاب آزادی"}</h2></div><span className="muted">{visibleMedia.length} اثر</span></div>
             {visibleMedia.length === 0 ? <div className="empty"><span className="empty-icon">✧</span><h3>هنوز اثری منتشر نشده</h3><p>اولین کسی باش که اثری به این مجموعه اضافه می‌کند.</p>{user && <button className="gold-button" onClick={() => setTab("upload")}>آپلود اثر</button>}</div> :
@@ -542,7 +544,7 @@ export default function Home() {
             {onlineUsers.length ? <div className="online-list">{onlineUsers.map((person) => <button type="button" className={`online-person online-person-button ${selectedPeer?.user_id === person.user_id ? "selected" : ""}`} key={person.user_id} onClick={() => void openDirectChat(person)} disabled={person.user_id === user.id}><span className="online-dot" /><span>{person.display_name || "کاربر"}</span>{person.user_id === user.id ? <small>شما</small> : <small>گفت‌وگو</small>}</button>)}</div> : <p className="muted">در حال دریافت وضعیت کاربران...</p>}
           </section>}
           {user && selectedPeer && <section className="direct-chat-card">
-            <div className="direct-chat-head"><div><p className="eyebrow">PRIVATE MESSAGE</p><h3>{selectedPeer.display_name}</h3></div><div className="direct-chat-head-actions"><button type="button" className="direct-call-button" onClick={() => { setNotice("دکمه تماس اجرا شد؛ در حال ارسال درخواست تماس..."); window.dispatchEvent(new CustomEvent("kingdom:start-direct-call",{detail:{peerId:selectedPeer.user_id,peerName:selectedPeer.display_name||"عضو"}})); }} title="تماس صوتی با این عضو"><span aria-hidden="true">☎</span><span className="direct-call-label">تماس صوتی</span></button><button type="button" className="direct-call-button" onClick={() => { setNotice("درخواست تماس تصویری در حال ارسال است..."); window.dispatchEvent(new CustomEvent("kingdom:start-direct-video-call",{detail:{peerId:selectedPeer.user_id,peerName:selectedPeer.display_name||"عضو"}})); }} title="تماس تصویری با این عضو"><span aria-hidden="true">▣</span><span className="direct-call-label">تماس تصویری</span></button><button type="button" className="direct-close" onClick={() => { setSelectedPeer(null); setDirectConversationId(null); setDirectMessages([]); }}>×</button></div></div>
+            <div className="direct-chat-head"><div><p className="eyebrow">PRIVATE MESSAGE</p><h3>{selectedPeer.display_name}</h3></div><div className="direct-chat-head-actions"><button type="button" className="direct-call-button" onClick={() => window.dispatchEvent(new Event("kingdom:start-direct-call"))} title="تماس صوتی با این عضو"><span aria-hidden="true">☎</span><span className="direct-call-label">تماس صوتی</span></button><button type="button" className="direct-close" onClick={() => { setSelectedPeer(null); setDirectConversationId(null); setDirectMessages([]); }}>×</button></div></div>
             <div className="direct-messages">
               {directBusy ? <p className="muted">در حال باز کردن گفت‌وگو...</p> : directMessages.length ? directMessages.map((item) => <div className={`direct-message ${item.sender_id === user.id ? "mine" : ""}`} key={item.id}><p>{item.body}</p><time>{new Date(item.created_at).toLocaleTimeString("fa-IR",{hour:"2-digit",minute:"2-digit"})}</time></div>) : <p className="muted">اولین پیام را ارسال کن.</p>}
             </div>
