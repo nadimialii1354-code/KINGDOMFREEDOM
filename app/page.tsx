@@ -18,6 +18,7 @@ type Media = {
 };
 type Message = { id: string; user_id: string; body: string; created_at: string };
 type Profile = { display_name: string; avatar_url: string | null };
+type OnlinePresence = { user_id: string; display_name: string };
 
 export default function Home() {
   const [session, setSession] = useState<Session | null>(null);
@@ -26,6 +27,7 @@ export default function Home() {
   const [tab, setTab] = useState<"music" | "movies" | "chat" | "upload" | "admin">("music");
   const [media, setMedia] = useState<Media[]>([]);
   const [messages, setMessages] = useState<Message[]>([]);
+  const [onlineUsers, setOnlineUsers] = useState<OnlinePresence[]>([]);
   const [message, setMessage] = useState("");
   const [authMode, setAuthMode] = useState<"signin" | "signup">("signin");
   const [email, setEmail] = useState("");
@@ -113,6 +115,37 @@ export default function Home() {
       }).subscribe();
     return () => { listener.subscription.unsubscribe(); supabase?.removeChannel(channel); };
   }, [loadMedia, loadMessages, refreshUser]);
+
+  useEffect(() => {
+    if (!supabase || !user) { setOnlineUsers([]); return; }
+
+    const channel = supabase.channel("kingdom-online-users", {
+      config: { presence: { key: user.id } },
+    });
+
+    channel
+      .on("presence", { event: "sync" }, () => {
+        const state = channel.presenceState() as Record<string, OnlinePresence[]>;
+        const uniqueUsers = new Map<string, OnlinePresence>();
+        Object.values(state).flat().forEach((entry) => {
+          if (entry.user_id) uniqueUsers.set(entry.user_id, entry);
+        });
+        setOnlineUsers(Array.from(uniqueUsers.values()));
+      })
+      .subscribe(async (status) => {
+        if (status === "SUBSCRIBED") {
+          await channel.track({
+            user_id: user.id,
+            display_name: profile?.display_name || user.email?.split("@")[0] || "کاربر",
+          });
+        }
+      });
+
+    return () => {
+      void supabase?.removeChannel(channel);
+      setOnlineUsers([]);
+    };
+  }, [user?.id, user?.email, profile?.display_name]);
 
   useEffect(() => { chatEnd.current?.scrollIntoView({ behavior: "smooth" }); }, [messages]);
 
@@ -255,7 +288,11 @@ export default function Home() {
                 <button type="button" className="switch-auth" onClick={() => setAuthMode(authMode === "signin" ? "signup" : "signin")}>{authMode === "signin" ? "حساب نداری؟ عضویت" : "قبلاً عضو شدی؟ ورود"}</button>
               </form>}
           </section>
-          {user && <AdminVoiceCall userId={user.id} isAdmin={isAdmin} />}
+          {user && <section className="online-card">
+            <div className="online-card-head"><div><p className="eyebrow">COMMUNITY</p><h3>افراد آنلاین</h3></div><span className="online-count">{onlineUsers.length.toLocaleString("fa-IR")}</span></div>
+            {onlineUsers.length ? <div className="online-list">{onlineUsers.map((person) => <div className="online-person" key={person.user_id}><span className="online-dot" /><span>{person.display_name || "کاربر"}</span>{person.user_id === user.id && <small>شما</small>}</div>)}</div> : <p className="muted">در حال دریافت وضعیت کاربران...</p>}
+          </section>}
+                    {user && <AdminVoiceCall userId={user.id} isAdmin={isAdmin} />}
           <section className="quote-card"><span>“</span><p>آزادی، صدای روحی است که مرز نمی‌شناسد.</p><small>— KINGDOMFREEDOM</small></section>
           <section className="stats-card"><div><b>{media.filter(m => m.review_status === "approved").length.toLocaleString("fa-IR")}</b><span>آثار منتشرشده</span></div><div><b>{messages.length.toLocaleString("fa-IR")}</b><span>پیام‌های گفت‌وگو</span></div></section>
         </aside>
