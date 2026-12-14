@@ -125,6 +125,8 @@
 .direct-call-home-label{font-size:11px;color:#d9c99f;margin-left:5px}
 .direct-chat-head-actions{display:flex;align-items:center;gap:12px}
 .direct-call-wrap{display:flex;align-items:center;gap:8px;position:relative}
+.direct-call-inbox-only{position:fixed;right:12px;bottom:12px;z-index:1200;border:0;background:transparent;padding:0;min-height:0;pointer-events:none}
+.direct-call-inbox-only .direct-call-alert,.direct-call-inbox-only .direct-call-active,.direct-call-inbox-only .direct-call-status{pointer-events:auto}
 .direct-call-button{display:inline-flex;align-items:center;gap:7px;border:1px solid rgba(112,185,132,.5);background:rgba(64,133,82,.13);color:#a8e0b4;border-radius:9px;padding:9px 13px;font-size:12px;font-weight:600;white-space:nowrap}
 .direct-call-button:hover{background:rgba(64,133,82,.24)}
 .direct-call-button:disabled{opacity:.55;cursor:not-allowed}
