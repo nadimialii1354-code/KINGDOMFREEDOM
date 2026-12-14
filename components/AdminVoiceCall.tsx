@@ -13,11 +13,13 @@ export default function AdminVoiceCall({ userId, isAdmin }: { userId: string; is
   const [active, setActive] = useState(false);
   const [callId, setCallId] = useState<string | null>(null);
   const [muted, setMuted] = useState(false);
+  const [cameraOff, setCameraOff] = useState(false);
   const [busy, setBusy] = useState(false);
   const pcRef = useRef<RTCPeerConnection | null>(null);
   const channelRef = useRef<RealtimeChannel | null>(null);
   const localRef = useRef<MediaStream | null>(null);
-  const remoteAudioRef = useRef<HTMLAudioElement | null>(null);
+  const remoteVideoRef = useRef<HTMLVideoElement | null>(null);
+  const localVideoRef = useRef<HTMLVideoElement | null>(null);
   const pendingIceRef = useRef<RTCIceCandidateInit[]>([]);
   const callIdRef = useRef<string | null>(null);
 
@@ -28,11 +30,13 @@ export default function AdminVoiceCall({ userId, isAdmin }: { userId: string; is
     localRef.current = null;
     if (channelRef.current && supabase) await supabase.removeChannel(channelRef.current);
     channelRef.current = null;
-    if (remoteAudioRef.current) remoteAudioRef.current.srcObject = null;
+    if (remoteVideoRef.current) remoteVideoRef.current.srcObject = null;
     callIdRef.current = null;
     setCallId(null);
     setActive(false);
     setMuted(false);
+    setCameraOff(false);
+    if (localVideoRef.current) localVideoRef.current.srcObject = null;
     setBusy(false);
   }, []);
 
@@ -43,26 +47,27 @@ export default function AdminVoiceCall({ userId, isAdmin }: { userId: string; is
     }
     if (supabase && id) await supabase.from("call_sessions").update({ status: "ended", updated_at: new Date().toISOString() }).eq("id", id);
     await cleanup();
-    setStatus("تماس پایان یافت.");
+    setStatus("تماس تصویری پایان یافت.");
   }, [cleanup]);
 
   const startPeer = useCallback(async (channel: RealtimeChannel, id: string) => {
     const pc = new RTCPeerConnection({ iceServers: [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun1.l.google.com:19302" }] });
     pcRef.current = pc;
-    const local = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+    const local = await navigator.mediaDevices.getUserMedia({ audio: true, video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 24, max: 30 } } });
     localRef.current = local;
+    if (localVideoRef.current) { localVideoRef.current.srcObject = local; void localVideoRef.current.play().catch(() => undefined); }
     local.getTracks().forEach((track) => pc.addTrack(track, local));
     pc.ontrack = (event) => {
-      if (remoteAudioRef.current) {
-        remoteAudioRef.current.srcObject = event.streams[0];
-        void remoteAudioRef.current.play().catch(() => setStatus("برای شنیدن صدا، یک بار روی پخش صدا بزن."));
+      if (remoteVideoRef.current) {
+        remoteVideoRef.current.srcObject = event.streams[0] ?? new MediaStream([event.track]);
+        void remoteVideoRef.current.play().catch(() => setStatus("برای نمایش تصویر و صدا، یک بار روی پخش ویدیو بزن."));
       }
     };
     pc.onicecandidate = (event) => {
       if (event.candidate) void channel.send({ type: "broadcast", event: "signal", payload: { type: "ice", callId: id, candidate: event.candidate.toJSON() } });
     };
     pc.onconnectionstatechange = () => {
-      if (pc.connectionState === "connected") { setActive(true); setStatus("تماس صوتی برقرار است."); }
+      if (pc.connectionState === "connected") { setActive(true); setStatus("تماس تصویری برقرار است."); }
       if (pc.connectionState === "failed" || pc.connectionState === "disconnected") setStatus("اتصال ناپایدار شد؛ ممکن است شبکه یا فایروال مانع تماس باشد.");
     };
     return pc;
@@ -153,7 +158,7 @@ export default function AdminVoiceCall({ userId, isAdmin }: { userId: string; is
 
   async function acceptCall() {
     if (!supabase || !incoming || busy) return;
-    setBusy(true); setStatus("در حال آماده‌سازی میکروفون...");
+    setBusy(true); setStatus("در حال آماده‌سازی دوربین و میکروفون...");
     try {
       const id = incoming.call_id;
       const { channel } = await joinRoom(id, false);
@@ -180,15 +185,21 @@ export default function AdminVoiceCall({ userId, isAdmin }: { userId: string; is
     setMuted(next);
   }
 
+  function toggleCamera() {
+    const next = !cameraOff;
+    localRef.current?.getVideoTracks().forEach((track) => { track.enabled = !next; });
+    setCameraOff(next);
+  }
+
   if (!userId) return null;
   return (
     <section className="voice-call-card" aria-live="polite">
-      <div className="voice-call-head"><span className="voice-call-icon">☎</span><div><b>تماس صوتی با ادمین</b><small>{isAdmin ? "دریافت تماس کاربران" : "ارتباط مستقیم با مدیریت سایت"}</small></div></div>
-      {!isAdmin && !callId && <button className="gold-button full" onClick={callAdmin} disabled={busy}>{busy ? "در حال اتصال..." : "تماس با ادمین"}</button>}
+      <div className="voice-call-head"><span className="voice-call-icon">▣</span><div><b>تماس تصویری با ادمین</b><small>{isAdmin ? "دریافت تماس تصویری کاربران" : "ارتباط تصویری مستقیم با مدیریت سایت"}</small></div></div>
+      {!isAdmin && !callId && <button className="gold-button full" onClick={callAdmin} disabled={busy}>{busy ? "در حال اتصال..." : "تماس تصویری با ادمین"}</button>}
       {isAdmin && incoming && !callId && <div className="incoming-call"><b>تماس ورودی</b><small>یک کاربر درخواست تماس داده است.</small><div className="call-actions"><button className="approve" onClick={acceptCall} disabled={busy}>پاسخ دادن</button><button className="reject" onClick={rejectCall} disabled={busy}>رد تماس</button></div></div>}
-      {callId && <div className="call-actions"><button className="outline" onClick={toggleMute}>{muted ? "فعال‌کردن میکروفون" : "بی‌صدا کردن"}</button><button className="reject" onClick={() => void endCall()}>پایان تماس</button></div>}
+      {callId && <><div className="video-call-grid"><div className="video-tile"><video ref={remoteVideoRef} autoPlay playsInline /><span>تصویر طرف مقابل</span></div><div className="video-tile self"><video ref={localVideoRef} autoPlay playsInline muted /><span>تصویر شما {cameraOff ? "· دوربین خاموش" : ""}</span></div></div><div className="call-actions"><button className="outline" onClick={toggleMute}>{muted ? "فعال‌کردن میکروفون" : "بی‌صدا کردن"}</button><button className="outline" onClick={toggleCamera}>{cameraOff ? "روشن‌کردن دوربین" : "خاموش‌کردن دوربین"}</button><button className="reject" onClick={() => void endCall()}>پایان تماس</button></div></>}
       {status && <p className="voice-call-status">{status}</p>}
-      <audio ref={remoteAudioRef} autoPlay playsInline />
+
     </section>
   );
 }
