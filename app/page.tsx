@@ -20,6 +20,7 @@ type Media = {
 type Message = { id: string; user_id: string; body: string; created_at: string };
 type Profile = { display_name: string; avatar_url: string | null; approval_status: "pending" | "approved" | "rejected" };
 type MembershipRequest = { id: string; email: string; display_name: string; status: "pending" | "approved" | "rejected"; created_at: string };
+type MemberNotification = { id: string; title: string; body: string; notification_type: "membership_approved" | "membership_rejected"; is_read: boolean; created_at: string };
 type OnlinePresence = { user_id: string; display_name: string };
 type DirectMessage = { id: string; conversation_id: string; sender_id: string; body: string; created_at: string };
 
@@ -28,6 +29,7 @@ export default function Home() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
   const [pendingMembers, setPendingMembers] = useState<MembershipRequest[]>([]);
+  const [notifications, setNotifications] = useState<MemberNotification[]>([]);
   const [tab, setTab] = useState<"music" | "movies" | "chat" | "upload" | "admin">("music");
   const [media, setMedia] = useState<Media[]>([]);
   const [messages, setMessages] = useState<Message[]>([]);
@@ -123,6 +125,37 @@ export default function Home() {
     if (isAdmin) void loadPendingMembers();
   }, [isAdmin, loadPendingMembers]);
 
+  const loadNotifications = useCallback(async () => {
+    if (!supabase || !user) { setNotifications([]); return; }
+    const { data, error } = await supabase.from("member_notifications")
+      .select("id,title,body,notification_type,is_read,created_at")
+      .eq("user_id", user.id).order("created_at", { ascending: false }).limit(20);
+    if (error) { setNotice(error.message); return; }
+    setNotifications((data ?? []) as MemberNotification[]);
+  }, [user?.id]);
+
+  useEffect(() => {
+    if (!supabase || !user) { setNotifications([]); return; }
+    void loadNotifications();
+    const channel = supabase.channel(`member-notifications:${user.id}`)
+      .on("postgres_changes", {
+        event: "INSERT", schema: "public", table: "member_notifications",
+        filter: `user_id=eq.${user.id}`,
+      }, (payload) => {
+        const incoming = payload.new as MemberNotification;
+        setNotifications((old) => old.some((item) => item.id === incoming.id) ? old : [incoming, ...old].slice(0, 20));
+      }).subscribe();
+    return () => { void supabase?.removeChannel(channel); };
+  }, [user?.id, loadNotifications]);
+
+  async function markNotificationRead(item: MemberNotification) {
+    if (!supabase || !user || item.is_read) return;
+    const { error } = await supabase.from("member_notifications")
+      .update({ is_read: true }).eq("id", item.id).eq("user_id", user.id);
+    if (error) { setNotice(error.message); return; }
+    setNotifications((old) => old.map((n) => n.id === item.id ? { ...n, is_read: true } : n));
+  }
+
   useEffect(() => {
     if (!supabase) return;
     supabase.auth.getSession().then(({ data }) => {
@@ -194,8 +227,18 @@ export default function Home() {
         const { data: memberProfile, error: profileError } = await supabase.from("profiles").select("approval_status").eq("id", data.user.id).maybeSingle();
         if (profileError) throw profileError;
         if (memberProfile?.approval_status !== "approved") {
+          let decisionMessage = memberProfile?.approval_status === "rejected" ? "درخواست عضویتت توسط مدیر تأیید نشده است." : "حسابت هنوز در انتظار تأیید مدیر است.";
+          if (memberProfile?.approval_status === "rejected") {
+            const { data: latestNotice } = await supabase.from("member_notifications")
+              .select("id,body").eq("user_id", data.user.id).eq("is_read", false)
+              .order("created_at", { ascending: false }).limit(1).maybeSingle();
+            if (latestNotice) {
+              decisionMessage = latestNotice.body;
+              await supabase.from("member_notifications").update({ is_read: true }).eq("id", latestNotice.id);
+            }
+          }
           await supabase.auth.signOut();
-          setNotice(memberProfile?.approval_status === "rejected" ? "درخواست عضویتت توسط مدیر تأیید نشده است." : "حسابت هنوز در انتظار تأیید مدیر است.");
+          setNotice(decisionMessage);
           setPassword("");
           return;
         }
@@ -324,7 +367,18 @@ export default function Home() {
     if (profileError) { setNotice(profileError.message); return; }
     const { error } = await supabase.from("membership_requests").update({ status, reviewed_at: new Date().toISOString() }).eq("id", item.id);
     if (error) { setNotice(error.message); return; }
-    setNotice(status === "approved" ? "عضویت کاربر تأیید شد." : "درخواست عضویت رد شد.");
+    const approved = status === "approved";
+    const { error: notificationError } = await supabase.from("member_notifications").insert({
+      user_id: item.id,
+      title: approved ? "عضویت شما تأیید شد" : "نتیجه درخواست عضویت",
+      body: approved
+        ? "خبر خوب! مدیر عضویت شما در KINGDOMFREEDOM را تأیید کرد. اکنون می‌توانید وارد سایت شوید."
+        : "درخواست عضویت شما در KINGDOMFREEDOM توسط مدیر رد شد. برای اطلاعات بیشتر با مدیر سایت تماس بگیرید.",
+      notification_type: approved ? "membership_approved" : "membership_rejected",
+    });
+    setNotice(notificationError
+      ? (approved ? "عضویت تأیید شد، اما ارسال اعلان ناموفق بود: " : "درخواست رد شد، اما ارسال اعلان ناموفق بود: ") + notificationError.message
+      : approved ? "عضویت تأیید شد و اعلان برای کاربر ثبت شد." : "درخواست رد شد و اعلان برای کاربر ثبت شد.");
     await loadPendingMembers();
   }
 
@@ -405,6 +459,13 @@ export default function Home() {
                 <button type="button" className="switch-auth" onClick={() => setAuthMode(authMode === "signin" ? "signup" : "signin")}>{authMode === "signin" ? "حساب نداری؟ عضویت" : "قبلاً عضو شدی؟ ورود"}</button>
               </form>}
           </section>
+          {user && notifications.length > 0 && <section className="notifications-card">
+            <div className="notifications-heading"><div><p className="eyebrow">YOUR UPDATES</p><h3>اعلان‌ها</h3></div><span>{notifications.filter((n) => !n.is_read).length.toLocaleString("fa-IR")} خوانده‌نشده</span></div>
+            <div className="notifications-list">{notifications.map((item) => <article className={`notification-item ${item.is_read ? "read" : "unread"}`} key={item.id}>
+              <div><b>{item.title}</b><p>{item.body}</p><time>{new Date(item.created_at).toLocaleDateString("fa-IR")}</time></div>
+              {!item.is_read && <button type="button" onClick={() => void markNotificationRead(item)}>خواندم</button>}
+            </article>)}</div>
+          </section>}
           {user && <section className="online-card">
             <div className="online-card-head"><div><p className="eyebrow">COMMUNITY</p><h3>افراد آنلاین</h3></div><span className="online-count">{onlineUsers.length.toLocaleString("fa-IR")}</span></div>
             {onlineUsers.length ? <div className="online-list">{onlineUsers.map((person) => <button type="button" className={`online-person online-person-button ${selectedPeer?.user_id === person.user_id ? "selected" : ""}`} key={person.user_id} onClick={() => void openDirectChat(person)} disabled={person.user_id === user.id}><span className="online-dot" /><span>{person.display_name || "کاربر"}</span>{person.user_id === user.id ? <small>شما</small> : <small>گفت‌وگو</small>}</button>)}</div> : <p className="muted">در حال دریافت وضعیت کاربران...</p>}
