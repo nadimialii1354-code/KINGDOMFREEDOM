@@ -422,11 +422,24 @@ export default function Home() {
     if (!supabase || !user) { setCallInvites([]); return; }
     void loadCallInvites();
     const channel = supabase.channel("video-call-invites:" + user.id)
-      .on("postgres_changes", { event: "*", schema: "public", table: "call_participants", filter: `user_id=eq.${user.id}` }, () => {
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "call_participants", filter: `user_id=eq.${user.id}` }, (payload) => {
+        const incoming = payload.new as { user_id: string; status: string };
+        if (incoming.user_id === user.id && incoming.status === "invited") {
+          playNotificationSound();
+          setNotice("یک دعوت تماس تصویری جدید دریافت کردی.");
+          try {
+            if ("Notification" in window && Notification.permission === "granted") {
+              new Notification("تماس تصویری ورودی", { body: "یکی از اعضای KINGDOMFREEDOM تو را به تماس دعوت کرده است." });
+            }
+          } catch {}
+        }
+        void loadCallInvites();
+      })
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "call_participants", filter: `user_id=eq.${user.id}` }, () => {
         void loadCallInvites();
       }).subscribe();
     return () => { void supabase?.removeChannel(channel); };
-  }, [user?.id, loadCallInvites]);
+  }, [user?.id, loadCallInvites, playNotificationSound]);
 
   async function startVideoCall() {
     if (!supabase || !user || !session?.access_token) {
