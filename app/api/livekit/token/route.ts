@@ -1,34 +1,23 @@
-import { createHmac } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { AccessToken } from "livekit-server-sdk";
 
 export const runtime = "nodejs";
 
-function encode(value: unknown) {
-  return Buffer.from(JSON.stringify(value)).toString("base64url");
-}
-
-function createParticipantToken(apiKey: string, apiSecret: string, userId: string, displayName: string, roomName: string) {
-  const now = Math.floor(Date.now() / 1000);
-  const header = encode({ alg: "HS256", typ: "JWT" });
-  const payload = encode({
-    iss: apiKey,
-    sub: userId,
+async function createParticipantToken(apiKey: string, apiSecret: string, userId: string, displayName: string, roomName: string) {
+  const accessToken = new AccessToken(apiKey, apiSecret, {
+    identity: userId,
     name: displayName,
-    nbf: now - 5,
-    iat: now,
-    exp: now + 60 * 60,
-    video: {
-      roomJoin: true,
-      room: roomName,
-      canPublish: true,
-      canSubscribe: true,
-      canPublishData: true,
-    },
+    ttl: "1h",
   });
-  const unsigned = `${header}.${payload}`;
-  const signature = createHmac("sha256", apiSecret).update(unsigned).digest("base64url");
-  return `${unsigned}.${signature}`;
+  accessToken.addGrant({
+    roomJoin: true,
+    room: roomName,
+    canPublish: true,
+    canSubscribe: true,
+    canPublishData: true,
+  });
+  return accessToken.toJwt();
 }
 
 export async function POST(request: NextRequest) {
@@ -80,7 +69,7 @@ export async function POST(request: NextRequest) {
 
     const { data: profile } = await supabase.from("profiles").select("display_name").eq("id", authData.user.id).maybeSingle();
     const displayName = profile?.display_name || authData.user.email?.split("@")[0] || "عضو KINGDOMFREEDOM";
-    const token = createParticipantToken(livekitKey, livekitSecret, authData.user.id, displayName, call.room_name);
+    const token = await createParticipantToken(livekitKey, livekitSecret, authData.user.id, displayName, call.room_name);
     return NextResponse.json({ serverUrl: livekitUrl, token });
   } catch (error) {
     console.error("LiveKit token error:", error);
