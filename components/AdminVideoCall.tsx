@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
 
-type IncomingAdminCall = { call_id: string; caller_id: string; created_at?: string };
+type IncomingAdminCall = { call_id: string; caller_id: string; callee_id: string; caller_name?: string };
 type Signal = { type: "accepted" | "offer" | "answer" | "ice" | "hangup" | "rejected"; callId: string; description?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit };
 
 export default function AdminVideoCall({ userId, isAdmin }: { userId: string; isAdmin: boolean }) {
@@ -118,11 +118,28 @@ export default function AdminVideoCall({ userId, isAdmin }: { userId: string; is
     if (!supabase || isAdmin || busy || active) return;
     setBusy(true); setActive(true); setPeerName("مدیر KINGDOMFREEDOM"); setStatus("در حال آماده‌سازی دوربین و میکروفون...");
     try {
+      const { data: adminId, error: adminError } = await supabase.rpc("get_admin_user_id");
+      if (adminError) throw adminError;
+      if (!adminId) throw new Error("مدیر سایت پیدا نشد.");
       const { data, error } = await supabase.from("call_sessions")
-        .insert({ caller_id: userId }).select("id").single();
+        .insert({ caller_id: userId, callee_id: adminId }).select("id").single();
       if (error) throw error;
       callIdRef.current = data.id;
       await joinCall(data.id, true);
+
+      const inbox = supabase.channel("user:" + adminId, { config: { private: true } });
+      const subscribed = await new Promise<boolean>(resolve => inbox.subscribe(state => {
+        if (state === "SUBSCRIBED") resolve(true);
+        if (state === "CHANNEL_ERROR" || state === "TIMED_OUT") resolve(false);
+      }));
+      if (!subscribed) throw new Error("اتصال به صندوق تماس مدیر برقرار نشد.");
+      const sent = await inbox.send({
+        type: "broadcast",
+        event: "incoming_direct_video_call",
+        payload: { call_id: data.id, caller_id: userId, callee_id: adminId }
+      });
+      await supabase.removeChannel(inbox);
+      if (sent !== "ok") throw new Error("اعلان تماس تصویری به مدیر نرسید.");
       setStatus("در حال زنگ زدن به مدیر...");
     } catch (error) {
       await cleanup(); setStatus(error instanceof Error ? error.message : "شروع تماس تصویری ناموفق بود.");
@@ -142,15 +159,15 @@ export default function AdminVideoCall({ userId, isAdmin }: { userId: string; is
     void (async () => {
       await supabase.realtime.setAuth();
       if (cancelled) return;
-      inbox = supabase.channel("admin:call-inbox", { config: { private: true } })
-        .on("broadcast", { event: "incoming_call" }, async ({ payload }) => {
+      inbox = supabase.channel("user:" + userId, { config: { private: true } })
+        .on("broadcast", { event: "incoming_direct_video_call" }, async ({ payload }) => {
           const call = payload as IncomingAdminCall;
-          if (!call.call_id || !call.caller_id || callIdRef.current) return;
-          setIncoming(call); setPeerName("عضو KINGDOMFREEDOM"); setStatus("تماس تصویری ورودی");
+          if (call.callee_id !== userId || !call.call_id || !call.caller_id || call.caller_id === userId || callIdRef.current) return;
+          setIncoming(call); setPeerName(call.caller_name || "عضو KINGDOMFREEDOM"); setStatus("تماس تصویری ورودی");
           const { data } = await supabase.from("profiles").select("display_name").eq("id", call.caller_id).maybeSingle();
           if (data?.display_name) setPeerName(data.display_name);
           if ("Notification" in window && Notification.permission === "granted") {
-            try { new Notification("تماس تصویری ورودی", { body: "یک عضو با شما تماس تصویری می‌گیرد.", tag: call.call_id }); } catch {}
+            try { new Notification("تماس تصویری ورودی", { body: (data?.display_name || "یک عضو") + " با شما تماس تصویری می‌گیرد.", tag: call.call_id }); } catch {}
           }
         }).subscribe();
     })().catch(error => setStatus(error instanceof Error ? error.message : "دریافت تماس تصویری ممکن نشد."));
