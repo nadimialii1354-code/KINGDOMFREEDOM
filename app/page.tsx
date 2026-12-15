@@ -475,7 +475,10 @@ export default function Home() {
       setActiveCallId(created.id);
       setNotice(callType === "direct" ? "تماس دونفره ایجاد شد؛ منتظر پاسخ عضو بمان." : "اتاق تماس گروهی ایجاد شد و دعوت‌نامه‌ها ارسال شدند.");
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : "ساخت تماس تصویری ناموفق بود.");
+      const errorMessage = error && typeof error === "object" && "message" in error && typeof error.message === "string"
+        ? error.message
+        : error instanceof Error ? error.message : "ساخت تماس تصویری ناموفق بود.";
+      setNotice(errorMessage);
     } finally {
       setCallBusy(false);
     }
