@@ -4,7 +4,7 @@ import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "re
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
 import DirectVoiceCall from "@/components/DirectVoiceCall";
-import DirectVideoCall from "@/components/DirectVideoCall";
+import AdminVideoCall from "@/components/AdminVideoCall";
 
 type Media = {
   id: string;
@@ -484,7 +484,7 @@ export default function Home() {
           <p className="eyebrow">A WORLD WITHOUT BORDERS</p>
           <h1>آزادی را <span>زندگی کن.</span></h1>
           <p className="hero-text">خانه‌ای جهانی برای موسیقی، فیلم و ارتباط انسان‌ها؛ جایی برای کشف، شنیدن و به اشتراک گذاشتن.</p>
-          <div className="hero-actions"><button className="gold-button" onClick={() => setTab("music")}>کشف آثار <span>←</span></button><button className="outline" onClick={() => setTab("chat")}>ورود به گفت‌وگو</button></div>
+          <div className="hero-actions"><button className="gold-button" onClick={() => setTab("music")}>کشف آثار <span>←</span></button><button className="outline" onClick={() => setTab("chat")}>ورود به گفت‌وگو</button>{user && !isAdmin && <button className="outline admin-video-call-home" onClick={() => window.dispatchEvent(new Event("kingdom:start-admin-video-call"))}>▣ تماس تصویری با مدیر</button>}</div>
         </div>
         <div className="hero-mark"><div className="ring ring-one" /><div className="ring ring-two" /><div className="mark-crown">♛</div><div className="mark-text">KINGDOM<br/><b>FREEDOM</b></div></div>
         <div className="hero-bottom"><span>01 / DISCOVER</span><span>موسیقی · تصویر · جامعه</span></div>
@@ -542,7 +542,7 @@ export default function Home() {
             {onlineUsers.length ? <div className="online-list">{onlineUsers.map((person) => <button type="button" className={`online-person online-person-button ${selectedPeer?.user_id === person.user_id ? "selected" : ""}`} key={person.user_id} onClick={() => void openDirectChat(person)} disabled={person.user_id === user.id}><span className="online-dot" /><span>{person.display_name || "کاربر"}</span>{person.user_id === user.id ? <small>شما</small> : <small>گفت‌وگو</small>}</button>)}</div> : <p className="muted">در حال دریافت وضعیت کاربران...</p>}
           </section>}
           {user && selectedPeer && <section className="direct-chat-card">
-            <div className="direct-chat-head"><div><p className="eyebrow">PRIVATE MESSAGE</p><h3>{selectedPeer.display_name}</h3></div><div className="direct-chat-head-actions"><button type="button" className="direct-call-start" onClick={() => window.dispatchEvent(new CustomEvent("kingdom:start-direct-call", { detail: { peerId: selectedPeer.user_id, peerName: selectedPeer.display_name } }))} aria-label="تماس صوتی">☎ تماس صوتی</button><button type="button" className="direct-call-start direct-video-call-start" onClick={() => window.dispatchEvent(new CustomEvent("kingdom:start-direct-video-call", { detail: { peerId: selectedPeer.user_id, peerName: selectedPeer.display_name } }))} aria-label="تماس تصویری">▣ تماس تصویری</button><button type="button" className="direct-close" onClick={() => { setSelectedPeer(null); setDirectConversationId(null); setDirectMessages([]); }}>×</button></div></div>
+            <div className="direct-chat-head"><div><p className="eyebrow">PRIVATE MESSAGE</p><h3>{selectedPeer.display_name}</h3></div><div className="direct-chat-head-actions"><button type="button" className="direct-call-start" onClick={() => window.dispatchEvent(new CustomEvent("kingdom:start-direct-call", { detail: { peerId: selectedPeer.user_id, peerName: selectedPeer.display_name } }))} aria-label="تماس صوتی">☎ تماس صوتی</button><button type="button" className="direct-close" onClick={() => { setSelectedPeer(null); setDirectConversationId(null); setDirectMessages([]); }}>×</button></div></div>
             <div className="direct-messages">
               {directBusy ? <p className="muted">در حال باز کردن گفت‌وگو...</p> : directMessages.length ? directMessages.map((item) => <div className={`direct-message ${item.sender_id === user.id ? "mine" : ""}`} key={item.id}><p>{item.body}</p><time>{new Date(item.created_at).toLocaleTimeString("fa-IR",{hour:"2-digit",minute:"2-digit"})}</time></div>) : <p className="muted">اولین پیام را ارسال کن.</p>}
             </div>
@@ -555,7 +555,7 @@ export default function Home() {
 
       
       {user && <DirectVoiceCall userId={user.id} />}
-      {user && <DirectVideoCall userId={user.id} />}
+      {user && <AdminVideoCall userId={user.id} isAdmin={isAdmin} />}
       {notice && <div className="toast" role="status"><span>{notice}</span><button onClick={() => setNotice("")}>×</button></div>}
       <footer><a className="brand footer-brand" href="#"><span className="crown">♛</span><span>KINGDOM<span className="gold">FREEDOM</span></span></a><span>© {new Date().getFullYear()} KINGDOMFREEDOM — ساخته‌شده برای آزادی</span><span>FA / EN</span></footer>
     </main>

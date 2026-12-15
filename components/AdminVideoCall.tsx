@@ -4,15 +4,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
 
-type IncomingVideoCall = { call_id: string; caller_id: string; callee_id: string; caller_name?: string };
-type VideoSignal = { type: "accepted" | "offer" | "answer" | "ice" | "hangup" | "rejected"; callId: string; description?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit };
-type StartVideoCall = { peerId: string; peerName: string };
+type IncomingAdminCall = { call_id: string; caller_id: string; callee_id: string; caller_name?: string };
+type Signal = { type: "accepted" | "offer" | "answer" | "ice" | "hangup" | "rejected"; callId: string; description?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit };
 
-export default function DirectVideoCall({ userId }: { userId: string }) {
-  const [incoming, setIncoming] = useState<IncomingVideoCall | null>(null);
+export default function AdminVideoCall({ userId, isAdmin }: { userId: string; isAdmin: boolean }) {
+  const [incoming, setIncoming] = useState<IncomingAdminCall | null>(null);
   const [active, setActive] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [peerName, setPeerName] = useState("");
+  const [peerName, setPeerName] = useState("مدیر KINGDOMFREEDOM");
   const [status, setStatus] = useState("");
   const [muted, setMuted] = useState(false);
   const [cameraOff, setCameraOff] = useState(false);
@@ -20,7 +19,6 @@ export default function DirectVideoCall({ userId }: { userId: string }) {
   const pcRef = useRef<RTCPeerConnection | null>(null);
   const channelRef = useRef<RealtimeChannel | null>(null);
   const localStreamRef = useRef<MediaStream | null>(null);
-  const remoteStreamRef = useRef<MediaStream | null>(null);
   const localVideoRef = useRef<HTMLVideoElement | null>(null);
   const remoteVideoRef = useRef<HTMLVideoElement | null>(null);
   const callIdRef = useRef<string | null>(null);
@@ -32,7 +30,6 @@ export default function DirectVideoCall({ userId }: { userId: string }) {
     timerRef.current = null;
     pcRef.current?.close(); pcRef.current = null;
     localStreamRef.current?.getTracks().forEach(track => track.stop()); localStreamRef.current = null;
-    remoteStreamRef.current = null;
     if (localVideoRef.current) localVideoRef.current.srcObject = null;
     if (remoteVideoRef.current) remoteVideoRef.current.srcObject = null;
     if (channelRef.current && supabase) await supabase.removeChannel(channelRef.current);
@@ -40,7 +37,7 @@ export default function DirectVideoCall({ userId }: { userId: string }) {
     setIncoming(null); setActive(false); setBusy(false); setMuted(false); setCameraOff(false); setSeconds(0);
   }, []);
 
-  const sendSignal = useCallback(async (type: VideoSignal["type"], callId: string, extra: Partial<VideoSignal> = {}) => {
+  const sendSignal = useCallback(async (type: Signal["type"], callId: string, extra: Partial<Signal> = {}) => {
     if (!channelRef.current) return;
     await channelRef.current.send({ type: "broadcast", event: "signal", payload: { type, callId, ...extra } });
   }, []);
@@ -51,7 +48,7 @@ export default function DirectVideoCall({ userId }: { userId: string }) {
     const channel = supabase.channel("call:" + callId, { config: { private: true } });
     channelRef.current = channel;
     channel.on("broadcast", { event: "signal" }, async ({ payload }) => {
-      const signal = payload as VideoSignal;
+      const signal = payload as Signal;
       const pc = pcRef.current;
       if (!pc || signal.callId !== callId) return;
       try {
@@ -72,7 +69,7 @@ export default function DirectVideoCall({ userId }: { userId: string }) {
           if (pc.remoteDescription) await pc.addIceCandidate(signal.candidate);
           else pendingIceRef.current.push(signal.candidate);
         } else if (signal.type === "rejected") {
-          await cleanup(); setStatus("تماس توسط طرف مقابل رد شد.");
+          await cleanup(); setStatus("مدیر تماس را رد کرد.");
         } else if (signal.type === "hangup") {
           await cleanup(); setStatus("تماس پایان یافت.");
         }
@@ -83,7 +80,6 @@ export default function DirectVideoCall({ userId }: { userId: string }) {
       if (state === "CHANNEL_ERROR" || state === "TIMED_OUT") resolve(false);
     }));
     if (!subscribed) throw new Error("اتصال امن تماس تصویری برقرار نشد.");
-
     const pc = new RTCPeerConnection({ iceServers: [
       { urls: "stun:stun.l.google.com:19302" },
       { urls: "stun:stun1.l.google.com:19302" }
@@ -101,7 +97,6 @@ export default function DirectVideoCall({ userId }: { userId: string }) {
     }
     pc.ontrack = event => {
       const remote = event.streams[0] ?? new MediaStream([event.track]);
-      remoteStreamRef.current = remote;
       if (remoteVideoRef.current) {
         remoteVideoRef.current.srcObject = remote;
         void remoteVideoRef.current.play().catch(() => setStatus("برای نمایش تصویر، صفحه را لمس کن."));
@@ -119,61 +114,65 @@ export default function DirectVideoCall({ userId }: { userId: string }) {
     };
   }, [cleanup, sendSignal]);
 
-  const startCall = useCallback(async ({ peerId, peerName: name }: StartVideoCall) => {
-    if (!supabase || busy || active || !peerId || peerId === userId) return;
-    setBusy(true); setActive(true); setPeerName(name || "عضو KINGDOMFREEDOM"); setStatus("در حال آماده‌سازی دوربین و میکروفون...");
+  const startCall = useCallback(async () => {
+    if (!supabase || isAdmin || busy || active) return;
+    setBusy(true); setActive(true); setPeerName("مدیر KINGDOMFREEDOM"); setStatus("در حال آماده‌سازی دوربین و میکروفون...");
     try {
-      const { data, error } = await supabase.from("call_sessions").insert({ caller_id: userId, callee_id: peerId }).select("id").single();
+      const { data: adminId, error: adminError } = await supabase.rpc("get_admin_user_id");
+      if (adminError) throw adminError;
+      if (!adminId) throw new Error("مدیر سایت پیدا نشد.");
+      const { data, error } = await supabase.from("call_sessions")
+        .insert({ caller_id: userId, callee_id: adminId }).select("id").single();
       if (error) throw error;
       callIdRef.current = data.id;
       await joinCall(data.id, true);
-      const inbox = supabase.channel("user:" + peerId, { config: { private: true } });
+
+      const inbox = supabase.channel("user:" + adminId, { config: { private: true } });
       const subscribed = await new Promise<boolean>(resolve => inbox.subscribe(state => {
         if (state === "SUBSCRIBED") resolve(true);
         if (state === "CHANNEL_ERROR" || state === "TIMED_OUT") resolve(false);
       }));
-      if (!subscribed) throw new Error("ارسال اعلان تماس ممکن نشد.");
+      if (!subscribed) throw new Error("اتصال به صندوق تماس مدیر برقرار نشد.");
       const sent = await inbox.send({
-        type: "broadcast", event: "incoming_direct_video_call",
-        payload: { call_id: data.id, caller_id: userId, callee_id: peerId, caller_name: name }
+        type: "broadcast",
+        event: "incoming_direct_video_call",
+        payload: { call_id: data.id, caller_id: userId, callee_id: adminId }
       });
       await supabase.removeChannel(inbox);
-      if (sent !== "ok") throw new Error("اعلان تماس تصویری به طرف مقابل نرسید.");
-      setStatus("در حال زنگ خوردن...");
+      if (sent !== "ok") throw new Error("اعلان تماس تصویری به مدیر نرسید.");
+      setStatus("در حال زنگ زدن به مدیر...");
     } catch (error) {
       await cleanup(); setStatus(error instanceof Error ? error.message : "شروع تماس تصویری ناموفق بود.");
     } finally { setBusy(false); }
-  }, [active, busy, cleanup, joinCall, userId]);
+  }, [active, busy, cleanup, isAdmin, joinCall, userId]);
 
   useEffect(() => {
-    const listener = (event: Event) => {
-      const detail = (event as CustomEvent<StartVideoCall>).detail;
-      if (detail) void startCall(detail);
-    };
-    window.addEventListener("kingdom:start-direct-video-call", listener);
-    return () => window.removeEventListener("kingdom:start-direct-video-call", listener);
+    const listener = () => { void startCall(); };
+    window.addEventListener("kingdom:start-admin-video-call", listener);
+    return () => window.removeEventListener("kingdom:start-admin-video-call", listener);
   }, [startCall]);
 
   useEffect(() => {
-    if (!supabase) return;
+    if (!supabase || !isAdmin) return;
     let inbox: RealtimeChannel | null = null;
     let cancelled = false;
     void (async () => {
       await supabase.realtime.setAuth();
       if (cancelled) return;
       inbox = supabase.channel("user:" + userId, { config: { private: true } })
-        .on("broadcast", { event: "incoming_direct_video_call" }, ({ payload }) => {
-          const call = payload as IncomingVideoCall;
-          if (call.callee_id === userId && call.caller_id !== userId && !callIdRef.current) {
-            setIncoming(call); setPeerName(call.caller_name || "عضو KINGDOMFREEDOM"); setStatus("تماس تصویری ورودی");
-            if ("Notification" in window && Notification.permission === "granted") {
-              try { new Notification("تماس تصویری ورودی", { body: (call.caller_name || "یک عضو") + " با شما تماس تصویری می‌گیرد.", tag: call.call_id }); } catch {}
-            }
+        .on("broadcast", { event: "incoming_direct_video_call" }, async ({ payload }) => {
+          const call = payload as IncomingAdminCall;
+          if (call.callee_id !== userId || !call.call_id || !call.caller_id || call.caller_id === userId || callIdRef.current) return;
+          setIncoming(call); setPeerName(call.caller_name || "عضو KINGDOMFREEDOM"); setStatus("تماس تصویری ورودی");
+          const { data } = await supabase.from("profiles").select("display_name").eq("id", call.caller_id).maybeSingle();
+          if (data?.display_name) setPeerName(data.display_name);
+          if ("Notification" in window && Notification.permission === "granted") {
+            try { new Notification("تماس تصویری ورودی", { body: (data?.display_name || "یک عضو") + " با شما تماس تصویری می‌گیرد.", tag: call.call_id }); } catch {}
           }
         }).subscribe();
     })().catch(error => setStatus(error instanceof Error ? error.message : "دریافت تماس تصویری ممکن نشد."));
     return () => { cancelled = true; if (inbox && supabase) void supabase.removeChannel(inbox); };
-  }, [userId]);
+  }, [isAdmin]);
 
   useEffect(() => () => {
     pcRef.current?.close();
@@ -183,7 +182,7 @@ export default function DirectVideoCall({ userId }: { userId: string }) {
   }, []);
 
   const answerCall = async () => {
-    if (!supabase || !incoming || busy) return;
+    if (!supabase || !isAdmin || !incoming || busy) return;
     setBusy(true); setActive(true);
     try {
       const call = incoming;
@@ -199,7 +198,7 @@ export default function DirectVideoCall({ userId }: { userId: string }) {
   };
 
   const rejectCall = async () => {
-    if (!supabase || !incoming) return;
+    if (!supabase || !isAdmin || !incoming) return;
     try {
       await supabase.realtime.setAuth();
       const channel = supabase.channel("call:" + incoming.call_id, { config: { private: true } });
@@ -230,12 +229,12 @@ export default function DirectVideoCall({ userId }: { userId: string }) {
   };
   const formattedTime = `${Math.floor(seconds / 60).toString().padStart(2, "0")}:${(seconds % 60).toString().padStart(2, "0")}`;
 
-  return <>{(incoming || active) && <div className="video-call-overlay" role="dialog" aria-modal="true" aria-label="تماس تصویری">
+  return <>{(incoming || active) && <div className="video-call-overlay" role="dialog" aria-modal="true" aria-label="تماس تصویری با مدیر">
     <section className="video-call-stage">
       <video ref={remoteVideoRef} className="video-call-remote" autoPlay playsInline />
       <video ref={localVideoRef} className="video-call-self" autoPlay playsInline muted />
       <div className="video-call-top"><span className="video-call-brand">KINGDOMFREEDOM</span><span>{active && seconds > 0 ? formattedTime : status}</span></div>
-      {incoming && <div className="video-call-incoming"><div className="video-call-avatar">♛</div><h2>{peerName}</h2><p>تماس تصویری ورودی</p></div>}
+      {incoming && <div className="video-call-incoming"><div className="video-call-avatar">♛</div><h2>{peerName}</h2><p>درخواست تماس تصویری با مدیر</p></div>}
       <div className="video-call-bottom">
         {!incoming && <div className="video-call-peer-name">{peerName} · {active && seconds > 0 ? formattedTime : status}</div>}
         <div className="voice-call-actions">
