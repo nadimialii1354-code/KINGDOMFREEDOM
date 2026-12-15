@@ -3,6 +3,7 @@
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
+import LiveKitCallRoom from "@/components/LiveKitCallRoom";
 
 type Media = {
   id: string;
@@ -22,6 +23,7 @@ type MemberNotification = { id: string; title: string; body: string; notificatio
 type OnlinePresence = { user_id: string; display_name: string };
 type DirectMessage = { id: string; conversation_id: string; sender_id: string; body: string; created_at: string };
 type LiveAlert = { id: string; kind: "direct" | "community"; senderId: string; senderName: string; body: string };
+type CallInvite = { id: string; call_session_id: string; invited_by: string; status: "invited" | "accepted" | "declined" | "left"; call_type: "direct" | "group"; caller_id: string; created_at: string };
 
 export default function Home() {
   const [session, setSession] = useState<Session | null>(null);
@@ -29,7 +31,7 @@ export default function Home() {
   const [isAdmin, setIsAdmin] = useState(false);
   const [pendingMembers, setPendingMembers] = useState<MembershipRequest[]>([]);
   const [notifications, setNotifications] = useState<MemberNotification[]>([]);
-  const [tab, setTab] = useState<"music" | "movies" | "chat" | "upload" | "admin">("music");
+  const [tab, setTab] = useState<"music" | "movies" | "chat" | "upload" | "admin" | "calls">("music");
   const [media, setMedia] = useState<Media[]>([]);
   const [messages, setMessages] = useState<Message[]>([]);
   const [onlineUsers, setOnlineUsers] = useState<OnlinePresence[]>([]);
@@ -52,6 +54,10 @@ export default function Home() {
   const chatEnd = useRef<HTMLDivElement>(null);
   const alertAudioRef = useRef<AudioContext | null>(null);
   const [liveAlert, setLiveAlert] = useState<LiveAlert | null>(null);
+  const [callInvites, setCallInvites] = useState<CallInvite[]>([]);
+  const [selectedCallUsers, setSelectedCallUsers] = useState<string[]>([]);
+  const [activeCallId, setActiveCallId] = useState<string | null>(null);
+  const [callBusy, setCallBusy] = useState(false);
 
   const user = session?.user ?? null;
 
@@ -393,6 +399,117 @@ export default function Home() {
     return () => { void supabase?.removeChannel(channel); };
   }, [directConversationId]);
 
+  const loadCallInvites = useCallback(async () => {
+    if (!supabase || !user) { setCallInvites([]); return; }
+    const { data: invitations, error } = await supabase.from("call_participants")
+      .select("id,call_session_id,invited_by,status,created_at")
+      .eq("user_id", user.id).eq("status", "invited")
+      .order("created_at", { ascending: false }).limit(20);
+    if (error) { setNotice(error.message); return; }
+    if (!invitations?.length) { setCallInvites([]); return; }
+    const ids = invitations.map((item) => item.call_session_id);
+    const { data: sessions, error: sessionsError } = await supabase.from("call_sessions")
+      .select("id,call_type,caller_id,status,created_at").in("id", ids);
+    if (sessionsError) { setNotice(sessionsError.message); return; }
+    const byId = new Map((sessions ?? []).filter((item) => item.status !== "ended" && item.status !== "cancelled").map((item) => [item.id, item]));
+    setCallInvites(invitations.flatMap((item) => {
+      const call = byId.get(item.call_session_id);
+      return call ? [{ ...item, call_type: call.call_type as "direct" | "group", caller_id: call.caller_id, created_at: item.created_at }] : [];
+    }) as CallInvite[]);
+  }, [user?.id]);
+
+  useEffect(() => {
+    if (!supabase || !user) { setCallInvites([]); return; }
+    void loadCallInvites();
+    const channel = supabase.channel("video-call-invites:" + user.id)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "call_participants", filter: `user_id=eq.${user.id}` }, (payload) => {
+        const incoming = payload.new as { user_id: string; status: string };
+        if (incoming.user_id === user.id && incoming.status === "invited") {
+          playNotificationSound();
+          setNotice("یک دعوت تماس تصویری جدید دریافت کردی.");
+          try {
+            if ("Notification" in window && Notification.permission === "granted") {
+              new Notification("تماس تصویری ورودی", { body: "یکی از اعضای KINGDOMFREEDOM تو را به تماس دعوت کرده است." });
+            }
+          } catch {}
+        }
+        void loadCallInvites();
+      })
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "call_participants", filter: `user_id=eq.${user.id}` }, () => {
+        void loadCallInvites();
+      }).subscribe();
+    return () => { void supabase?.removeChannel(channel); };
+  }, [user?.id, loadCallInvites, playNotificationSound]);
+
+  async function startVideoCall() {
+    if (!supabase || !user || !session?.access_token) {
+      setNotice("برای تماس تصویری ابتدا وارد حساب کاربری شو.");
+      return;
+    }
+    const invitees = onlineUsers.filter((person) => selectedCallUsers.includes(person.user_id) && person.user_id !== user.id);
+    if (!invitees.length) {
+      setNotice("حداقل یک عضو آنلاین را برای تماس انتخاب کن.");
+      return;
+    }
+    setCallBusy(true);
+    try {
+      const callType = invitees.length === 1 ? "direct" : "group";
+      const { data: created, error: createError } = await supabase.from("call_sessions").insert({
+        caller_id: user.id,
+        callee_id: invitees.length === 1 ? invitees[0].user_id : null,
+        status: "ringing",
+        room_name: "kf-" + crypto.randomUUID(),
+        call_type: callType,
+      }).select("id").single();
+      if (createError) throw createError;
+      const participants = [
+        { call_session_id: created.id, user_id: user.id, invited_by: user.id, status: "accepted" },
+        ...invitees.map((person) => ({ call_session_id: created.id, user_id: person.user_id, invited_by: user.id, status: "invited" })),
+      ];
+      const { error: inviteError } = await supabase.from("call_participants").insert(participants);
+      if (inviteError) {
+        await supabase.from("call_sessions").delete().eq("id", created.id);
+        throw inviteError;
+      }
+      setSelectedCallUsers([]);
+      setActiveCallId(created.id);
+      setNotice(callType === "direct" ? "تماس دونفره ایجاد شد؛ منتظر پاسخ عضو بمان." : "اتاق تماس گروهی ایجاد شد و دعوت‌نامه‌ها ارسال شدند.");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "ساخت تماس تصویری ناموفق بود.");
+    } finally {
+      setCallBusy(false);
+    }
+  }
+
+  async function acceptVideoCall(invite: CallInvite) {
+    if (!supabase || !user) return;
+    const { error } = await supabase.from("call_participants").update({ status: "accepted" })
+      .eq("call_session_id", invite.call_session_id).eq("user_id", user.id);
+    if (error) { setNotice(error.message); return; }
+    setActiveCallId(invite.call_session_id);
+    setNotice("به تماس پیوستی.");
+    await loadCallInvites();
+  }
+
+  async function declineVideoCall(invite: CallInvite) {
+    if (!supabase || !user) return;
+    const { error } = await supabase.from("call_participants").update({ status: "declined" })
+      .eq("call_session_id", invite.call_session_id).eq("user_id", user.id);
+    if (error) setNotice(error.message);
+    else { setNotice("دعوت تماس رد شد."); await loadCallInvites(); }
+  }
+
+  async function leaveVideoCall() {
+    if (!supabase || !user || !activeCallId) { setActiveCallId(null); return; }
+    const callId = activeCallId;
+    await supabase.from("call_participants").update({ status: "left" })
+      .eq("call_session_id", callId).eq("user_id", user.id);
+    await supabase.from("call_sessions").update({ status: "ended" })
+      .eq("id", callId).eq("caller_id", user.id);
+    setActiveCallId(null);
+    await loadCallInvites();
+  }
+
   async function uploadMedia(e: FormEvent) {
     e.preventDefault();
     if (!supabase || !user || !selectedFile || !uploadTitle.trim()) return;
@@ -455,6 +572,7 @@ export default function Home() {
           <button className={tab === "music" ? "active" : ""} onClick={() => setTab("music")}>موسیقی</button>
           <button className={tab === "movies" ? "active" : ""} onClick={() => setTab("movies")}>فیلم و ویدیو</button>
           <button className={tab === "chat" ? "active" : ""} onClick={() => setTab("chat")}>گفت‌وگو</button>
+          {user && <button className={tab === "calls" ? "active" : ""} onClick={() => setTab("calls")}>تماس تصویری</button>}
           {user && <button className={tab === "upload" ? "active" : ""} onClick={() => setTab("upload")}>آپلود</button>}
           {isAdmin && <button className={tab === "admin" ? "active" : ""} onClick={() => setTab("admin")}>مدیریت</button>}
         </nav>
@@ -482,7 +600,7 @@ export default function Home() {
           <p className="eyebrow">A WORLD WITHOUT BORDERS</p>
           <h1>آزادی را <span>زندگی کن.</span></h1>
           <p className="hero-text">خانه‌ای جهانی برای موسیقی، فیلم و ارتباط انسان‌ها؛ جایی برای کشف، شنیدن و به اشتراک گذاشتن.</p>
-          <div className="hero-actions"><button className="gold-button" onClick={() => setTab("music")}>کشف آثار <span>←</span></button><button className="outline" onClick={() => setTab("chat")}>ورود به گفت‌وگو</button></div>
+          <div className="hero-actions"><button className="gold-button" onClick={() => setTab("music")}>کشف آثار <span>←</span></button><button className="outline" onClick={() => setTab("chat")}>ورود به گفت‌وگو</button>{user && <button className="outline" onClick={() => setTab("calls")}>تماس تصویری ✦</button>}</div>
         </div>
         <div className="hero-mark"><div className="ring ring-one" /><div className="ring ring-two" /><div className="mark-crown">♛</div><div className="mark-text">KINGDOM<br/><b>FREEDOM</b></div></div>
         <div className="hero-bottom"><span>01 / DISCOVER</span><span>موسیقی · تصویر · جامعه</span></div>
@@ -498,6 +616,38 @@ export default function Home() {
                 <div className="media-info"><div><h3>{item.title}</h3><p>{item.description || (item.media_type === "audio" ? "موسیقی" : "ویدیو")}</p></div>{item.review_status === "pending" && <span className="pending">در انتظار تأیید</span>}</div>
               </article>)}</div>}
           </> : null}
+
+          {tab === "calls" && user && <section className="form-panel calls-panel">
+            <p className="eyebrow">LIVE VIDEO · LIVEKIT</p>
+            <h2>تماس تصویری KINGDOMFREEDOM</h2>
+            <p className="muted">تماس دونفره و گروهی با تصویر و صدا، انتخاب دوربین و میکروفون، اشتراک‌گذاری صفحه و اتصال مجدد خودکار.</p>
+            {activeCallId && session?.access_token ? <LiveKitCallRoom callId={activeCallId} accessToken={session.access_token} onLeave={() => void leaveVideoCall()} /> : <>
+              <div className="call-section">
+                <h3>دعوت‌های دریافتی {callInvites.length ? `(${callInvites.length})` : ""}</h3>
+                {callInvites.length ? callInvites.map((invite) => {
+                  const caller = onlineUsers.find((person) => person.user_id === invite.caller_id);
+                  return <div className="call-invite-row" key={invite.id}>
+                    <div><b>{invite.call_type === "group" ? "دعوت به تماس گروهی" : "تماس تصویری دونفره"}</b><small>{caller?.display_name || "عضو KINGDOMFREEDOM"}</small></div>
+                    <div className="admin-actions"><button className="approve" onClick={() => void acceptVideoCall(invite)}>پیوستن</button><button className="reject" onClick={() => void declineVideoCall(invite)}>رد دعوت</button></div>
+                  </div>;
+                }) : <p className="muted">دعوت تماس جدیدی نداری.</p>}
+              </div>
+              <div className="call-section">
+                <h3>شروع تماس جدید</h3>
+                <p className="muted">یک نفر را برای تماس دونفره یا چند نفر را برای تماس گروهی انتخاب کن.</p>
+                <div className="call-online-list">
+                  {onlineUsers.filter((person) => person.user_id !== user.id).map((person) => <label className="call-invitee" key={person.user_id}>
+                    <input type="checkbox" checked={selectedCallUsers.includes(person.user_id)} onChange={(event) => setSelectedCallUsers((old) => event.target.checked ? [...old, person.user_id] : old.filter((id) => id !== person.user_id))} />
+                    <span className="online-dot" /><span>{person.display_name}</span>
+                  </label>)}
+                  {onlineUsers.filter((person) => person.user_id !== user.id).length === 0 && <p className="muted">در حال حاضر عضو دیگری آنلاین نیست. اعضا باید وارد سایت باشند.</p>}
+                </div>
+                <button className="gold-button" onClick={() => void startVideoCall()} disabled={callBusy || selectedCallUsers.length === 0}>
+                  {callBusy ? "در حال ساخت تماس..." : selectedCallUsers.length > 1 ? `شروع تماس گروهی با ${selectedCallUsers.length} نفر` : "شروع تماس تصویری"}
+                </button>
+              </div>
+            </>}
+          </section>}
 
           {tab === "chat" && <section className="chat-panel"><div className="section-heading"><div><p className="eyebrow">THE COMMUNITY</p><h2>گفت‌وگوی آزاد</h2></div><span className="live"><i /> LIVE</span></div><div className="messages">{messages.map((m) => <div className={`message ${m.user_id === user?.id ? "mine" : ""}`} key={m.id}><span className="avatar">{m.user_id === user?.id ? "ش" : "♙"}</span><div className="bubble"><p>{m.body}</p><time>{new Date(m.created_at).toLocaleTimeString("fa-IR", { hour: "2-digit", minute: "2-digit" })}</time></div></div>)}<div ref={chatEnd} /></div>
             {user ? <form className="chat-form" onSubmit={sendMessage}><input value={message} onChange={(e) => setMessage(e.target.value)} placeholder="پیامت را بنویس..." maxLength={2000}/><button className="gold-button" disabled={!message.trim()}>ارسال</button></form> : <p className="login-hint">برای ارسال پیام، ابتدا وارد حساب کاربری شو.</p>}

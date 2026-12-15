@@ -99,3 +99,26 @@
 .live-alert-actions{display:flex;align-items:center;gap:8px;flex-shrink:0}
 .live-alert-actions button{border:1px solid rgba(213,180,106,.45);background:rgba(213,180,106,.1);color:var(--gold2);padding:8px 11px;border-radius:4px;font-size:11px}
 .live-alert-actions button:last-child{font-size:18px;padding:4px 9px}
+
+
+/* LiveKit video calls */
+.calls-panel{max-width:100%;min-height:480px}
+.call-section{margin-top:26px;padding:20px;border:1px solid var(--line);background:rgba(255,255,255,.018);border-radius:6px}
+.call-section h3{font-size:16px;color:var(--gold2);font-weight:600;margin:0 0 12px}
+.call-online-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:15px 0 20px}
+.call-invitee{display:flex;align-items:center;gap:10px;padding:12px;border:1px solid rgba(213,180,106,.18);border-radius:4px;background:#0d0d0b;color:#e8dfce;font-size:12px;cursor:pointer}
+.call-invitee input{accent-color:#d5b46a;width:16px;height:16px}
+.call-invite-row{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:13px 0;border-bottom:1px solid var(--line)}
+.call-invite-row:last-child{border-bottom:0}
+.call-invite-row b,.call-invite-row small{display:block}
+.call-invite-row b{font-size:13px;color:#f1e5ca}
+.call-invite-row small{font-size:10px;color:var(--muted);margin-top:4px}
+.livekit-call-shell{width:100%;height:min(76vh,780px);min-height:480px;margin-top:20px;display:flex;flex-direction:column;overflow:hidden;border:1px solid rgba(213,180,106,.38);border-radius:8px;background:#080808}
+.livekit-call-topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;background:#12110e;color:#c8ad70;font-size:10px;letter-spacing:1.4px}
+.call-leave-button{border:1px solid #8c3d35;background:#52221f;color:#ffe1dc;border-radius:4px;padding:8px 13px;font-size:11px}
+.livekit-room{flex:1;min-height:0}
+.livekit-room .lk-video-conference{height:100%}
+.call-loading,.call-error{min-height:300px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center;color:var(--gold2)}
+.call-spinner{width:34px;height:34px;border:3px solid rgba(213,180,106,.2);border-top-color:var(--gold);border-radius:50%;animation:call-spin .8s linear infinite}
+@keyframes call-spin{to{transform:rotate(360deg)}}
+@media(max-width:600px){.call-online-list{grid-template-columns:1fr}.call-invite-row{align-items:flex-start;flex-direction:column}.livekit-call-shell{height:calc(100dvh - 220px);min-height:420px}.livekit-call-topbar{font-size:8px}}
