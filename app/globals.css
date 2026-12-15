@@ -103,20 +103,12 @@
 /* WhatsApp-inspired one-to-one voice call */
 .direct-call-start{border:1px solid rgba(213,180,106,.35);background:rgba(213,180,106,.09);color:var(--gold2);border-radius:24px;padding:8px 13px;font-size:12px;white-space:nowrap}
 .direct-call-start:hover{background:rgba(213,180,106,.18)}
-.voice-call-overlay{position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.82);backdrop-filter:blur(12px);display:grid;place-items:center;padding:18px}
-.voice-call-card{width:min(420px,100%);min-height:520px;border:1px solid rgba(213,180,106,.22);border-radius:28px;background:linear-gradient(160deg,#1b1b19,#090909 70%);display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:42px 25px 32px;box-shadow:0 25px 90px #000}
-.voice-call-brand{font:10px Georgia,serif;letter-spacing:3px;color:var(--gold);direction:ltr}
-.voice-call-avatar{width:116px;height:116px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(145deg,#3b3424,#17140e);border:1px solid rgba(213,180,106,.45);color:var(--gold2);font-size:46px;box-shadow:0 0 0 12px rgba(213,180,106,.035),0 0 50px rgba(213,180,106,.12)}
-.voice-call-name{font-size:25px;font-weight:500;color:#f4f0e7;text-align:center;margin:20px 0 8px}
-.voice-call-status{font-size:13px;color:#a8a294;text-align:center;min-height:24px}
 .voice-call-actions{display:flex;align-items:center;justify-content:center;gap:24px;width:100%;flex-wrap:wrap}
 .voice-call-action{width:62px;height:62px;border:0;border-radius:50%;display:grid;place-items:center;font-size:24px;color:white;background:#343431}
 .voice-call-action span{font-size:10px;position:absolute;transform:translateY(48px);white-space:nowrap;color:#c5c0b5}
 .voice-call-action.end{background:#d94b4b}
 .voice-call-action.answer{background:#25a66a}
 .voice-call-action:disabled{opacity:.5}
-.voice-call-hint{font-size:11px;color:#777165;text-align:center;line-height:1.9}
-@media(max-width:480px){.voice-call-card{min-height:480px;padding:35px 20px 28px}.voice-call-avatar{width:104px;height:104px}.voice-call-actions{gap:17px}}
 
 
 /* WhatsApp-inspired private video calling */
