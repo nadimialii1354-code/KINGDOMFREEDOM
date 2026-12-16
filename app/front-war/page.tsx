@@ -10,20 +10,21 @@ const factions = [
 function FactionFlag({ flag, name }: { flag: string; name: string }) {
   if (flag === "ussr") {
     return (
-      <svg className="fw-flag-art" viewBox="0 0 90 60" role="img" aria-label={`پرچم تاریخی اتحاد جماهیر شوروی؛ ${name}`}>
+      <svg className="fw-flag-art" viewBox="0 0 90 60" role="img" aria-label={`پرچم تاریخی اتحاد جماهیر شوروی؛ ${name}`} preserveAspectRatio="xMidYMid meet">
         <rect width="90" height="60" fill="#cc171e" />
-        <path d="M20 13 L27 13 L27 25 L38 25 L38 31 L27 31 L27 43 L20 43 Z" fill="#f5d34f" />
-        <path d="M17 17 L38 37 M17 37 L38 17" stroke="#f5d34f" strokeWidth="4.5" strokeLinecap="round" />
-        <path d="M45 8 L47.8 14.2 L54.5 14.8 L49.4 19.2 L50.8 25.8 L45 22.4 L39.2 25.8 L40.6 19.2 L35.5 14.8 L42.2 14.2 Z" fill="#f5d34f" />
+        <path d="M43 8 L48 8 L48 23 L61 23 L61 28 L48 28 L48 43 L43 43 L43 28 L30 28 L30 23 L43 23 Z" fill="#f5d34f" transform="rotate(-42 45 30)" />
+        <path d="M26 35 C19 27 24 16 34 14 C28 19 27 26 33 31 C37 35 42 35 47 31 L51 35 C43 44 32 43 26 35 Z" fill="#f5d34f" />
+        <path d="M33 16 L48 31 L45 34 L30 19 Z" fill="#f5d34f" />
+        <path d="M45 5 L48 12 L56 13 L50 18 L52 26 L45 22 L38 26 L40 18 L34 13 L42 12 Z" fill="#f5d34f" />
       </svg>
     );
   }
   if (flag === "nazi-germany") {
     return (
-      <svg className="fw-flag-art" viewBox="0 0 90 60" role="img" aria-label={`پرچم تاریخی آلمان نازی در زمینه جنگ جهانی دوم؛ ${name}`}>
+      <svg className="fw-flag-art" viewBox="0 0 90 60" role="img" aria-label={`پرچم تاریخی آلمان نازی در زمینه جنگ جهانی دوم؛ ${name}`} preserveAspectRatio="xMidYMid meet">
         <rect width="90" height="60" fill="#d71920" />
         <circle cx="45" cy="30" r="20" fill="#fff" />
-        <path d="M20 20 H80 V40 H40 V60 H20 V40 H60 V20 Z" transform="translate(0 0) rotate(45 45 30)" fill="#111" />
+        <text x="45" y="47" textAnchor="middle" fontFamily="Arial, sans-serif" fontSize="48" fontWeight="700" fill="#111">卐</text>
       </svg>
     );
   }
