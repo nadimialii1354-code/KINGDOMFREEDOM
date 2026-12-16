@@ -34,10 +34,10 @@ function FactionFlag({ flag, name }: { flag: string; name: string }) {
     return (
       <svg className="fw-flag-art" viewBox="0 0 120 80" role="img" aria-label={label}>
         <rect width="120" height="80" fill="#cc171e" />
-        <path d="M29 17 L42 17 L42 31 L56 31 L56 42 L42 42 L42 56 L29 56 L29 42 L15 42 L15 31 L29 31 Z" fill="#f5d34f" transform="rotate(-42 36 36)" />
-        <path d="M28 48 C15 39 19 21 35 17 C27 26 28 35 36 41 C43 46 51 43 57 37 L64 44 C54 58 39 59 28 48 Z" fill="#f5d34f" />
-        <path d="M32 19 L60 48 L54 54 L26 25 Z" fill="#f5d34f" />
-        <path d="M83 9 L88 22 L102 23 L91 32 L94 46 L83 39 L72 46 L75 32 L64 23 L78 22 Z" fill="#f5d34f" />
+        <path d="M25 53 C12 43 14 25 30 16 C24 29 27 41 40 46 C48 49 56 45 62 38 L69 44 C58 59 39 63 25 53 Z" fill="#f5d34f" />
+        <path d="M34 54 L65 22" stroke="#f5d34f" strokeWidth="6" strokeLinecap="round" />
+        <path d="M57 16 L76 16 L76 24 L64 24 L58 30 L52 24 Z" fill="#f5d34f" transform="rotate(-42 64 23)" />
+        <path d="M87 9 L92 22 L106 23 L95 32 L98 46 L87 39 L76 46 L79 32 L68 23 L82 22 Z" fill="#f5d34f" />
       </svg>
     );
   }
@@ -46,7 +46,12 @@ function FactionFlag({ flag, name }: { flag: string; name: string }) {
       <svg className="fw-flag-art" viewBox="0 0 120 80" role="img" aria-label={label}>
         <rect width="120" height="80" fill="#d71920" />
         <circle cx="60" cy="40" r="27" fill="#fff" />
-        <path d="M50 15 H70 V31 H86 V51 H70 V67 H50 V51 H34 V31 H50 Z M34 31 H50 V15 H70 V31 H86 V51 H70 V67 H50 V51 H34 Z" fill="#111" transform="rotate(45 60 40)" />
+        <g fill="none" stroke="#111" strokeWidth="13" strokeLinecap="square" strokeLinejoin="miter">
+          <path d="M60 40 L60 14 L82 14" />
+          <path d="M60 40 L60 14 L82 14" transform="rotate(90 60 40)" />
+          <path d="M60 40 L60 14 L82 14" transform="rotate(180 60 40)" />
+          <path d="M60 40 L60 14 L82 14" transform="rotate(270 60 40)" />
+        </g>
       </svg>
     );
   }
