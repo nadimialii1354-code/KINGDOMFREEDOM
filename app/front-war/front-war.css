@@ -21,6 +21,9 @@
 .fw-faction{position:relative;display:block;min-height:220px;height:clamp(190px,24vw,270px);padding:0;overflow:hidden;border:1px solid rgba(213,180,106,.28);border-radius:4px;background:#111}
 .fw-faction-portrait{position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:0;overflow:hidden;background:#171717}
 .fw-faction-portrait img{display:block;width:100%;height:100%;object-fit:cover;object-position:center 35%;transition:transform .45s ease}
+.fw-faction-uk .fw-faction-portrait img{object-position:left center}
+.fw-faction-usa .fw-faction-portrait img{object-position:right center}
+
 .fw-faction:hover .fw-faction-portrait img{transform:scale(1.04)}
 .fw-faction>div:last-child{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding:18px 20px;background:linear-gradient(0deg,rgba(0,0,0,.94) 0%,rgba(0,0,0,.62) 40%,rgba(0,0,0,.04) 100%);text-align:right}
 .fw-faction h3{font-size:20px;margin:0 0 5px;color:#fff;text-shadow:0 2px 8px #000}
