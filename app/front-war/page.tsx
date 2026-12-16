@@ -3,9 +3,32 @@ import "./front-war.css";
 const factions = [
   { flag: "🇺🇸", name: "ایالات متحده آمریکا", role: "تحرک و پشتیبانی", description: "تمرکز بر نیروهای مکانیزه، تدارکات منعطف و پشتیبانی آتش برای پیشروی در میدان نبرد." },
   { flag: "🇬🇧", name: "بریتانیا", role: "دفاع و هماهنگی", description: "ترکیبی از مواضع دفاعی، توپخانه و یگان‌های زرهی برای کنترل هوشمندانه خطوط نبرد." },
-  { flag: "☭", name: "اتحاد جماهیر شوروی", role: "قدرت زمینی", description: "تکیه بر یگان‌های پیاده، پشتیبانی توپخانه‌ای و آرایش‌های زرهی برای فشار مستمر." },
-  { flag: "⚑", name: "آلمان", role: "زرهی و تاکتیک", description: "تمرکز بر خودروهای زرهی، آتش دقیق و استفاده تاکتیکی از موقعیت و پوشش زمین." },
+  { flag: "ussr", name: "اتحاد جماهیر شوروی", role: "قدرت زمینی", description: "تکیه بر یگان‌های پیاده، پشتیبانی توپخانه‌ای و آرایش‌های زرهی برای فشار مستمر." },
+  { flag: "nazi-germany", name: "آلمان نازی", role: "زرهی و تاکتیک", description: "تمرکز بر خودروهای زرهی، آتش دقیق و استفاده تاکتیکی از موقعیت و پوشش زمین." },
 ];
+
+function FactionFlag({ flag, name }: { flag: string; name: string }) {
+  if (flag === "ussr") {
+    return (
+      <svg className="fw-flag-art" viewBox="0 0 90 60" role="img" aria-label={`پرچم تاریخی اتحاد جماهیر شوروی؛ ${name}`}>
+        <rect width="90" height="60" fill="#cc171e" />
+        <path d="M20 13 L27 13 L27 25 L38 25 L38 31 L27 31 L27 43 L20 43 Z" fill="#f5d34f" />
+        <path d="M17 17 L38 37 M17 37 L38 17" stroke="#f5d34f" strokeWidth="4.5" strokeLinecap="round" />
+        <path d="M45 8 L47.8 14.2 L54.5 14.8 L49.4 19.2 L50.8 25.8 L45 22.4 L39.2 25.8 L40.6 19.2 L35.5 14.8 L42.2 14.2 Z" fill="#f5d34f" />
+      </svg>
+    );
+  }
+  if (flag === "nazi-germany") {
+    return (
+      <svg className="fw-flag-art" viewBox="0 0 90 60" role="img" aria-label={`پرچم تاریخی آلمان نازی در زمینه جنگ جهانی دوم؛ ${name}`}>
+        <rect width="90" height="60" fill="#d71920" />
+        <circle cx="45" cy="30" r="20" fill="#fff" />
+        <path d="M20 20 H80 V40 H40 V60 H20 V40 H60 V20 Z" transform="translate(0 0) rotate(45 45 30)" fill="#111" />
+      </svg>
+    );
+  }
+  return <span aria-label={name}>{flag}</span>;
+}
 
 export default function FrontWarPage() {
   return (
@@ -39,11 +62,11 @@ export default function FrontWarPage() {
         <div className="fw-section-title"><span>02 / CHOOSE YOUR SIDE</span><h2>فکشن‌های بازی</h2></div>
         <div className="fw-factions">
           {factions.map((f) => <article className="fw-faction" key={f.name}>
-            <div className="fw-faction-flag">{f.flag}</div>
+            <div className="fw-faction-flag"><FactionFlag flag={f.flag} name={f.name} /></div>
             <div><h3>{f.name}</h3><span>{f.role}</span><p>{f.description}</p></div>
           </article>)}
         </div>
-        <p className="fw-note">ویژگی‌ها و تفاوت‌های نهایی فکشن‌ها در روند توسعه و بالانس بازی تکمیل خواهند شد.</p>
+        <p className="fw-note">پرچم‌ها برای نمایش تاریخی فکشن‌ها در بستر جنگ جهانی دوم استفاده شده‌اند. ویژگی‌ها و تفاوت‌های نهایی فکشن‌ها در روند توسعه و بالانس بازی تکمیل خواهند شد.</p>
       </section>
 
       <section className="fw-section">
