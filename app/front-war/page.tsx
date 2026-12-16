@@ -94,11 +94,11 @@ export default function FrontWarPage() {
         <div className="fw-section-title"><span>02 / CHOOSE YOUR SIDE</span><h2>فکشن‌های بازی</h2></div>
         <div className="fw-factions">
           {factions.map((f) => <article className="fw-faction" key={f.name}>
-            <div className={(f.flag === "ussr" || f.flag === "nazi-germany") ? "fw-faction-portrait" : "fw-faction-flag"}>{f.flag === "ussr" ? <img src={factionPortraits.ussr} alt="سرباز شوروی" /> : f.flag === "nazi-germany" ? <img src={factionPortraits.germany} alt="سرباز آلمان" /> : <FactionFlag flag={f.flag} name={f.name} />}</div>
+            <div className="fw-faction-portrait">{f.flag === "usa" ? <img src="https://commons.wikimedia.org/wiki/Special:FilePath/Shifty2.jpg" alt="سرباز آمریکایی در جنگ جهانی دوم" /> : f.flag === "uk" ? <img src="https://commons.wikimedia.org/wiki/Special:FilePath/A_British_infantry_sergeant_during_the_advance_into_Germany_near_Geilenkirchen,_5_December_1944._BU1434.jpg" alt="سرباز بریتانیایی در جنگ جهانی دوم" /> : f.flag === "ussr" ? <img src={factionPortraits.ussr} alt="سرباز شوروی" /> : <img src={factionPortraits.germany} alt="سرباز آلمان" />}</div>
             <div><h3>{f.name}</h3><span>{f.role}</span><p>{f.description}</p></div>
           </article>)}
         </div>
-        <p className="fw-note">پرچم‌ها برای نمایش تاریخی فکشن‌ها در بستر جنگ جهانی دوم استفاده شده‌اند. ویژگی‌ها و تفاوت‌های نهایی فکشن‌ها در روند توسعه و بالانس بازی تکمیل خواهند شد.</p>
+        <p className="fw-note">تصاویر سربازان برای نمایش تاریخی فکشن‌ها در بستر جنگ جهانی دوم استفاده شده‌اند. ویژگی‌ها و تفاوت‌های نهایی فکشن‌ها در روند توسعه و بالانس بازی تکمیل خواهند شد.</p>
       </section>
 
       <section className="fw-section">
