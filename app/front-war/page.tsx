@@ -1,34 +1,56 @@
 import "./front-war.css";
 
 const factions = [
-  { flag: "🇺🇸", name: "ایالات متحده آمریکا", role: "تحرک و پشتیبانی", description: "تمرکز بر نیروهای مکانیزه، تدارکات منعطف و پشتیبانی آتش برای پیشروی در میدان نبرد." },
-  { flag: "🇬🇧", name: "بریتانیا", role: "دفاع و هماهنگی", description: "ترکیبی از مواضع دفاعی، توپخانه و یگان‌های زرهی برای کنترل هوشمندانه خطوط نبرد." },
+  { flag: "usa", name: "ایالات متحده آمریکا", role: "تحرک و پشتیبانی", description: "تمرکز بر نیروهای مکانیزه، تدارکات منعطف و پشتیبانی آتش برای پیشروی در میدان نبرد." },
+  { flag: "uk", name: "بریتانیا", role: "دفاع و هماهنگی", description: "ترکیبی از مواضع دفاعی، توپخانه و یگان‌های زرهی برای کنترل هوشمندانه خطوط نبرد." },
   { flag: "ussr", name: "اتحاد جماهیر شوروی", role: "قدرت زمینی", description: "تکیه بر یگان‌های پیاده، پشتیبانی توپخانه‌ای و آرایش‌های زرهی برای فشار مستمر." },
   { flag: "nazi-germany", name: "آلمان نازی", role: "زرهی و تاکتیک", description: "تمرکز بر خودروهای زرهی، آتش دقیق و استفاده تاکتیکی از موقعیت و پوشش زمین." },
 ];
 
 function FactionFlag({ flag, name }: { flag: string; name: string }) {
+  const label = `پرچم تاریخی ${name}`;
+  if (flag === "usa") {
+    return (
+      <svg className="fw-flag-art" viewBox="0 0 120 80" role="img" aria-label={label}>
+        <rect width="120" height="80" fill="#fff" />
+        {Array.from({ length: 7 }, (_, i) => <rect key={i} y={i * 12.308} width="120" height="6.154" fill="#b22234" />)}
+        <rect width="52" height="43.1" fill="#3c3b6e" />
+        {Array.from({ length: 4 }, (_, row) => Array.from({ length: 6 }, (_, col) => <circle key={`${row}-${col}`} cx={5 + col * 8} cy={5 + row * 10} r="1.65" fill="#fff" />))}
+      </svg>
+    );
+  }
+  if (flag === "uk") {
+    return (
+      <svg className="fw-flag-art" viewBox="0 0 120 80" role="img" aria-label={label}>
+        <rect width="120" height="80" fill="#012169" />
+        <path d="M0 0 L13 0 L120 67 L120 80 L107 80 L0 13 Z M120 0 L107 0 L0 67 L0 80 L13 80 L120 13 Z" fill="#fff" />
+        <path d="M0 0 L5 0 L120 72 L120 80 L115 80 L0 8 Z M120 0 L115 0 L0 72 L0 80 L5 80 L120 8 Z" fill="#c8102e" />
+        <path d="M48 0 H72 V80 H48 Z M0 28 H120 V52 H0 Z" fill="#fff" />
+        <path d="M53 0 H67 V80 H53 Z M0 33 H120 V47 H0 Z" fill="#c8102e" />
+      </svg>
+    );
+  }
   if (flag === "ussr") {
     return (
-      <svg className="fw-flag-art" viewBox="0 0 90 60" role="img" aria-label={`پرچم تاریخی اتحاد جماهیر شوروی؛ ${name}`} preserveAspectRatio="xMidYMid meet">
-        <rect width="90" height="60" fill="#cc171e" />
-        <path d="M43 8 L48 8 L48 23 L61 23 L61 28 L48 28 L48 43 L43 43 L43 28 L30 28 L30 23 L43 23 Z" fill="#f5d34f" transform="rotate(-42 45 30)" />
-        <path d="M26 35 C19 27 24 16 34 14 C28 19 27 26 33 31 C37 35 42 35 47 31 L51 35 C43 44 32 43 26 35 Z" fill="#f5d34f" />
-        <path d="M33 16 L48 31 L45 34 L30 19 Z" fill="#f5d34f" />
-        <path d="M45 5 L48 12 L56 13 L50 18 L52 26 L45 22 L38 26 L40 18 L34 13 L42 12 Z" fill="#f5d34f" />
+      <svg className="fw-flag-art" viewBox="0 0 120 80" role="img" aria-label={label}>
+        <rect width="120" height="80" fill="#cc171e" />
+        <path d="M29 17 L42 17 L42 31 L56 31 L56 42 L42 42 L42 56 L29 56 L29 42 L15 42 L15 31 L29 31 Z" fill="#f5d34f" transform="rotate(-42 36 36)" />
+        <path d="M28 48 C15 39 19 21 35 17 C27 26 28 35 36 41 C43 46 51 43 57 37 L64 44 C54 58 39 59 28 48 Z" fill="#f5d34f" />
+        <path d="M32 19 L60 48 L54 54 L26 25 Z" fill="#f5d34f" />
+        <path d="M83 9 L88 22 L102 23 L91 32 L94 46 L83 39 L72 46 L75 32 L64 23 L78 22 Z" fill="#f5d34f" />
       </svg>
     );
   }
   if (flag === "nazi-germany") {
     return (
-      <svg className="fw-flag-art" viewBox="0 0 90 60" role="img" aria-label={`پرچم تاریخی آلمان نازی در زمینه جنگ جهانی دوم؛ ${name}`} preserveAspectRatio="xMidYMid meet">
-        <rect width="90" height="60" fill="#d71920" />
-        <circle cx="45" cy="30" r="20" fill="#fff" />
-        <text x="45" y="47" textAnchor="middle" fontFamily="Arial, sans-serif" fontSize="48" fontWeight="700" fill="#111">卐</text>
+      <svg className="fw-flag-art" viewBox="0 0 120 80" role="img" aria-label={label}>
+        <rect width="120" height="80" fill="#d71920" />
+        <circle cx="60" cy="40" r="27" fill="#fff" />
+        <path d="M50 15 H70 V31 H86 V51 H70 V67 H50 V51 H34 V31 H50 Z M34 31 H50 V15 H70 V31 H86 V51 H70 V67 H50 V51 H34 Z" fill="#111" transform="rotate(45 60 40)" />
       </svg>
     );
   }
-  return <span aria-label={name}>{flag}</span>;
+  return null;
 }
 
 export default function FrontWarPage() {
