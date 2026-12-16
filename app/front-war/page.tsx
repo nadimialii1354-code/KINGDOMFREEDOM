@@ -1,4 +1,5 @@
 import "./front-war.css";
+import { factionPortraits } from "./faction-art";
 
 const factions = [
   { flag: "usa", name: "ایالات متحده آمریکا", role: "تحرک و پشتیبانی", description: "تمرکز بر نیروهای مکانیزه، تدارکات منعطف و پشتیبانی آتش برای پیشروی در میدان نبرد." },
@@ -93,7 +94,7 @@ export default function FrontWarPage() {
         <div className="fw-section-title"><span>02 / CHOOSE YOUR SIDE</span><h2>فکشن‌های بازی</h2></div>
         <div className="fw-factions">
           {factions.map((f) => <article className="fw-faction" key={f.name}>
-            <div className="fw-faction-flag"><FactionFlag flag={f.flag} name={f.name} /></div>
+            <div className={(f.flag === "ussr" || f.flag === "nazi-germany") ? "fw-faction-portrait" : "fw-faction-flag"}>{f.flag === "ussr" ? <img src={factionPortraits.ussr} alt="سرباز شوروی" /> : f.flag === "nazi-germany" ? <img src={factionPortraits.germany} alt="سرباز آلمان" /> : <FactionFlag flag={f.flag} name={f.name} />}</div>
             <div><h3>{f.name}</h3><span>{f.role}</span><p>{f.description}</p></div>
           </article>)}
         </div>
