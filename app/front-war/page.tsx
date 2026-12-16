@@ -33,24 +33,24 @@ function FactionFlag({ flag, name }: { flag: string; name: string }) {
   if (flag === "ussr") {
     return (
       <svg className="fw-flag-art" viewBox="0 0 120 80" role="img" aria-label={label}>
-        <rect width="120" height="80" fill="#cc171e" />
-        <path d="M25 53 C12 43 14 25 30 16 C24 29 27 41 40 46 C48 49 56 45 62 38 L69 44 C58 59 39 63 25 53 Z" fill="#f5d34f" />
-        <path d="M34 54 L65 22" stroke="#f5d34f" strokeWidth="6" strokeLinecap="round" />
-        <path d="M57 16 L76 16 L76 24 L64 24 L58 30 L52 24 Z" fill="#f5d34f" transform="rotate(-42 64 23)" />
-        <path d="M87 9 L92 22 L106 23 L95 32 L98 46 L87 39 L76 46 L79 32 L68 23 L82 22 Z" fill="#f5d34f" />
+        <rect width="120" height="80" fill="#c91520" />
+        <path d="M30 53 C17 45 18 27 31 18 C27 29 31 39 40 43 C48 47 57 43 64 35 L71 42 C59 57 42 61 30 53 Z" fill="#f5d34f" />
+        <path d="M35 55 L66 23" stroke="#f5d34f" strokeWidth="6" strokeLinecap="round" />
+        <path d="M25 25 L33 17 L47 31 L39 39 Z" fill="#f5d34f" />
+        <path d="M83 8 L88 21 L102 22 L91 31 L95 45 L83 38 L71 45 L75 31 L64 22 L78 21 Z" fill="#f5d34f" />
       </svg>
     );
   }
   if (flag === "nazi-germany") {
     return (
       <svg className="fw-flag-art" viewBox="0 0 120 80" role="img" aria-label={label}>
-        <rect width="120" height="80" fill="#d71920" />
-        <circle cx="60" cy="40" r="27" fill="#fff" />
-        <g fill="none" stroke="#111" strokeWidth="13" strokeLinecap="square" strokeLinejoin="miter">
-          <path d="M60 40 L60 14 L82 14" />
-          <path d="M60 40 L60 14 L82 14" transform="rotate(90 60 40)" />
-          <path d="M60 40 L60 14 L82 14" transform="rotate(180 60 40)" />
-          <path d="M60 40 L60 14 L82 14" transform="rotate(270 60 40)" />
+        <rect width="120" height="80" fill="#c91520" />
+        <circle cx="60" cy="40" r="29" fill="#fff" />
+        <g fill="#111">
+          <path d="M54 40 L54 12 L82 12 L82 20 L62 20 L62 40 Z" />
+          <path d="M54 40 L54 12 L82 12 L82 20 L62 20 L62 40 Z" transform="rotate(90 60 40)" />
+          <path d="M54 40 L54 12 L82 12 L82 20 L62 20 L62 40 Z" transform="rotate(180 60 40)" />
+          <path d="M54 40 L54 12 L82 12 L82 20 L62 20 L62 40 Z" transform="rotate(270 60 40)" />
         </g>
       </svg>
     );
