@@ -34,10 +34,13 @@ function FactionFlag({ flag, name }: { flag: string; name: string }) {
     return (
       <svg className="fw-flag-art" viewBox="0 0 120 80" role="img" aria-label={label}>
         <rect width="120" height="80" fill="#c91520" />
-        <path d="M30 53 C17 45 18 27 31 18 C27 29 31 39 40 43 C48 47 57 43 64 35 L71 42 C59 57 42 61 30 53 Z" fill="#f5d34f" />
-        <path d="M35 55 L66 23" stroke="#f5d34f" strokeWidth="6" strokeLinecap="round" />
-        <path d="M25 25 L33 17 L47 31 L39 39 Z" fill="#f5d34f" />
-        <path d="M83 8 L88 21 L102 22 L91 31 L95 45 L83 38 L71 45 L75 31 L64 22 L78 21 Z" fill="#f5d34f" />
+        <path d="M27 19 C13 29 15 49 30 58 C43 66 59 59 66 47 C57 53 47 54 39 49 C30 43 27 33 32 23 Z" fill="#f5d34f" />
+        <path d="M30 57 L65 22" stroke="#f5d34f" strokeWidth="7" strokeLinecap="square" />
+        <g fill="#f5d34f" transform="rotate(-45 67 20)">
+          <rect x="55" y="14" width="27" height="9" rx="1" />
+          <rect x="62" y="20" width="8" height="17" />
+        </g>
+        <path d="M88 7 L93 21 L108 22 L96 32 L100 47 L88 39 L76 47 L80 32 L68 22 L83 21 Z" fill="#f5d34f" />
       </svg>
     );
   }
