@@ -122,3 +122,6 @@
 .call-spinner{width:34px;height:34px;border:3px solid rgba(213,180,106,.2);border-top-color:var(--gold);border-radius:50%;animation:call-spin .8s linear infinite}
 @keyframes call-spin{to{transform:rotate(360deg)}}
 @media(max-width:600px){.call-online-list{grid-template-columns:1fr}.call-invite-row{align-items:flex-start;flex-direction:column}.livekit-call-shell{height:calc(100dvh - 220px);min-height:420px}.livekit-call-topbar{font-size:8px}}
+
+.nav-link{display:inline-block;color:#c5c0b5;text-decoration:none;padding:10px 15px;border:1px solid transparent;border-radius:4px;font-size:13px;transition:.2s}.nav-link:hover{color:var(--gold2);border-color:var(--line);background:rgba(213,180,106,.06)}
+@media(max-width:1000px){.nav-link{padding:8px;font-size:11px}}@media(max-width:720px){.nav-link{white-space:nowrap}}

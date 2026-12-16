@@ -1,0 +1,31 @@
+@import url('https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800;900&display=swap');
+.fw-page{--fw-gold:#d5b46a;--fw-muted:#aaa396;--fw-line:rgba(213,180,106,.2);min-height:100vh;background:#080909;color:#f4f0e7;font-family:'Vazirmatn',Tahoma,sans-serif}
+.fw-top{height:72px;padding:0 6%;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--fw-line);background:#0b0c0c}
+.fw-brand{font:700 15px Georgia,serif;letter-spacing:1.4px;color:var(--fw-gold);text-decoration:none;direction:ltr}
+.fw-back{color:#cfc7b8;text-decoration:none;font-size:12px}.fw-back:hover{color:var(--fw-gold)}
+.fw-hero{min-height:570px;position:relative;display:flex;align-items:center;overflow:hidden;padding:70px 8%;border-bottom:1px solid var(--fw-line)}
+.fw-hero-image{position:absolute;inset:0;background-image:url('https://upload.wikimedia.org/wikipedia/commons/6/6a/British_Sherman_tanks_and_infantry_during_the_advance_on_Caen%2C_Normandy%2C_9_July_1944._B6758.jpg');background-size:cover;background-position:center 48%;filter:grayscale(.22) contrast(1.12);transform:scale(1.02)}
+.fw-shade{position:absolute;inset:0;background:linear-gradient(90deg,rgba(5,7,8,.96) 0%,rgba(5,7,8,.82) 44%,rgba(5,7,8,.25) 100%),linear-gradient(0deg,#080909 0%,transparent 32%)}
+.fw-hero-copy{position:relative;z-index:1;max-width:690px}
+.fw-kicker{font:10px Georgia,serif;letter-spacing:3px;color:var(--fw-gold);margin:0 0 20px;direction:ltr;text-align:right}
+.fw-hero h1{direction:ltr;text-align:right;font:900 clamp(52px,8vw,100px)/1 Georgia,serif;letter-spacing:-3px;margin:0 0 22px;color:#f1eee6;text-shadow:0 4px 24px #000}
+.fw-hero h1 span{color:#c23b30}.fw-hero h2{font-size:25px;margin:0 0 15px;color:#f2dfb5}
+.fw-hero-copy>p:not(.fw-kicker){max-width:620px;color:#ddd6c8;font-size:14px;line-height:2.25}
+.fw-status{display:inline-flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:20px;padding:12px 17px;border:1px solid rgba(213,180,106,.45);background:rgba(5,7,8,.72);font-size:12px;color:#e9dfca}
+.fw-status-dot{width:8px;height:8px;border-radius:50%;background:#d5b46a;box-shadow:0 0 12px #d5b46a}.fw-status i{height:17px;border-left:1px solid var(--fw-line)}.fw-status strong{color:var(--fw-gold)}
+.fw-hero-foot{position:absolute;bottom:20px;left:8%;right:8%;display:flex;justify-content:space-between;color:#b1a995;font:9px Georgia,serif;letter-spacing:2px;direction:ltr}
+.fw-section{max-width:1180px;margin:0 auto;padding:65px 28px}
+.fw-section-title{margin-bottom:26px}.fw-section-title>span{font:10px Georgia,serif;color:var(--fw-gold);letter-spacing:3px;direction:ltr;display:block;margin-bottom:8px}.fw-section-title h2{font-size:28px;font-weight:600;margin:0;color:#f1e6cf}
+.fw-about{max-width:900px;border-right:2px solid var(--fw-gold);padding:5px 24px 5px 0;color:#c9c2b5;font-size:14px;line-height:2.3}.fw-about p{margin:0 0 14px}.fw-about b{color:#f0d99b}
+.fw-factions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.fw-faction{display:flex;gap:18px;align-items:flex-start;min-height:150px;padding:22px;background:linear-gradient(135deg,#171816,#101110);border:1px solid var(--fw-line);border-radius:4px}
+.fw-faction-flag{width:66px;height:66px;flex-shrink:0;display:grid;place-items:center;background:#24231f;border:1px solid rgba(213,180,106,.22);font-size:35px}
+.fw-faction h3{font-size:17px;margin:0 0 4px;color:#f0e5d0}.fw-faction span{font-size:10px;color:var(--fw-gold)}.fw-faction p{font-size:12px;line-height:2;color:var(--fw-muted);margin:10px 0 0}
+.fw-note{font-size:10px;color:#898477;margin-top:17px}
+.fw-features{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.fw-features article{padding:22px 18px;background:#111311;border:1px solid var(--fw-line);min-height:160px}.fw-features b{font:22px Georgia,serif;color:var(--fw-gold)}.fw-features h3{font-size:14px;color:#e9dec8;margin:13px 0 8px}.fw-features p{font-size:11px;line-height:2;color:var(--fw-muted);margin:0}
+.fw-release{text-align:center;padding:60px 20px;background:linear-gradient(135deg,#17140f,#0c0d0d);border-top:1px solid var(--fw-line);border-bottom:1px solid var(--fw-line)}
+.fw-release .fw-kicker{text-align:center}.fw-release h2{font-size:28px;margin:0 0 10px}.fw-release p{font-size:12px;color:var(--fw-muted);margin:0 0 8px}.fw-release strong{display:block;color:var(--fw-gold);font-size:28px;margin:4px 0 12px}.fw-release small{font-size:10px;color:#8f897d}
+.fw-footer{min-height:78px;padding:20px 6%;display:flex;align-items:center;justify-content:space-between;color:#928a7b;font-size:10px}.fw-footer span:first-child{font:13px Georgia,serif;color:var(--fw-gold);direction:ltr}
+@media(max-width:700px){.fw-top{height:62px;padding:0 18px}.fw-hero{min-height:590px;padding:55px 22px}.fw-shade{background:linear-gradient(90deg,rgba(5,7,8,.94),rgba(5,7,8,.66)),linear-gradient(0deg,#080909 0%,transparent 50%)}.fw-hero h1{font-size:clamp(44px,13vw,68px)}.fw-hero h2{font-size:20px}.fw-hero-copy>p:not(.fw-kicker){font-size:12px}.fw-hero-foot{left:22px;right:22px;font-size:7px}.fw-section{padding:44px 20px}.fw-factions{grid-template-columns:1fr}.fw-features{grid-template-columns:repeat(2,minmax(0,1fr))}.fw-section-title h2,.fw-release h2{font-size:23px}.fw-footer{gap:12px;flex-wrap:wrap;justify-content:center;text-align:center}}
+@media(max-width:390px){.fw-features{grid-template-columns:1fr}.fw-faction{padding:16px}.fw-faction-flag{width:54px;height:54px;font-size:29px}}
