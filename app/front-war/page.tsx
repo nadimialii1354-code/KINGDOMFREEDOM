@@ -93,8 +93,8 @@ export default function FrontWarPage() {
       <section className="fw-section">
         <div className="fw-section-title"><span>02 / CHOOSE YOUR SIDE</span><h2>فکشن‌های بازی</h2></div>
         <div className="fw-factions">
-          {factions.map((f) => <article className="fw-faction" key={f.name}>
-            <div className="fw-faction-portrait">{f.flag === "usa" ? <img src="https://commons.wikimedia.org/wiki/Special:FilePath/American_Troops_in_the_World_War_II.jpg" alt="نیروهای آمریکایی در جنگ جهانی دوم" /> : f.flag === "uk" ? <img src="https://commons.wikimedia.org/wiki/Special:FilePath/A_British_infantry_sergeant_during_the_advance_into_Germany_near_Geilenkirchen,_5_December_1944._BU1434.jpg" alt="سرباز بریتانیایی در جنگ جهانی دوم" /> : f.flag === "ussr" ? <img src={factionPortraits.ussr} alt="سرباز شوروی" /> : <img src={factionPortraits.germany} alt="سرباز آلمان" />}</div>
+          {factions.map((f) => <article className={`fw-faction fw-faction-${f.flag}`} key={f.name}>
+            <div className="fw-faction-portrait">{f.flag === "usa" ? <img src="https://commons.wikimedia.org/wiki/Special:FilePath/American_Troops_in_the_World_War_II.jpg" alt="نیروهای آمریکایی در جنگ جهانی دوم" /> : f.flag === "uk" ? <img src="/front-war/faction-pair.jpg" alt="سرباز بریتانیایی در جنگ جهانی دوم" /> : f.flag === "ussr" ? <img src={factionPortraits.ussr} alt="سرباز شوروی" /> : <img src={factionPortraits.germany} alt="سرباز آلمان" />}</div>
             <div><h3>{f.name}</h3><span>{f.role}</span><p>{f.description}</p></div>
           </article>)}
         </div>
