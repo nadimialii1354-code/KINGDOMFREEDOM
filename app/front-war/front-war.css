@@ -31,3 +31,7 @@
 @media(max-width:390px){.fw-features{grid-template-columns:1fr}.fw-faction{padding:16px}.fw-faction-flag{width:78px;height:52px;flex-basis:78px;font-size:29px}}
 
 .fw-flag-art{display:block;width:100%;height:100%;object-fit:contain;preserveAspectRatio:xMidYMid meet;border-radius:2px}
+
+.fw-faction-portrait{width:150px;height:100px;flex:0 0 150px;overflow:hidden;border:1px solid rgba(213,180,106,.28);background:#171717;border-radius:3px}.fw-faction-portrait img{display:block;width:100%;height:100%;object-fit:cover;object-position:center}
+@media(max-width:700px){.fw-faction-portrait{width:132px;height:86px;flex-basis:132px}}
+@media(max-width:390px){.fw-faction-portrait{width:108px;height:72px;flex-basis:108px}}
