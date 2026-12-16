@@ -29,3 +29,5 @@
 .fw-footer{min-height:78px;padding:20px 6%;display:flex;align-items:center;justify-content:space-between;color:#928a7b;font-size:10px}.fw-footer span:first-child{font:13px Georgia,serif;color:var(--fw-gold);direction:ltr}
 @media(max-width:700px){.fw-top{height:62px;padding:0 18px}.fw-hero{min-height:590px;padding:55px 22px}.fw-shade{background:linear-gradient(90deg,rgba(5,7,8,.94),rgba(5,7,8,.66)),linear-gradient(0deg,#080909 0%,transparent 50%)}.fw-hero h1{font-size:clamp(44px,13vw,68px)}.fw-hero h2{font-size:20px}.fw-hero-copy>p:not(.fw-kicker){font-size:12px}.fw-hero-foot{left:22px;right:22px;font-size:7px}.fw-section{padding:44px 20px}.fw-factions{grid-template-columns:1fr}.fw-features{grid-template-columns:repeat(2,minmax(0,1fr))}.fw-section-title h2,.fw-release h2{font-size:23px}.fw-footer{gap:12px;flex-wrap:wrap;justify-content:center;text-align:center}}
 @media(max-width:390px){.fw-features{grid-template-columns:1fr}.fw-faction{padding:16px}.fw-faction-flag{width:54px;height:54px;font-size:29px}}
+
+.fw-flag-art{display:block;width:100%;height:100%;object-fit:cover;border-radius:2px}
