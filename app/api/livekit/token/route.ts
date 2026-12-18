@@ -33,6 +33,9 @@ export async function POST(request: NextRequest) {
     const livekitSecret = process.env.LIVEKIT_API_SECRET;
     if (!supabaseUrl || !supabaseKey) return NextResponse.json({ error: "تنظیمات Supabase روی سرور کامل نیست." }, { status: 503 });
     if (!livekitUrl || !livekitKey || !livekitSecret) return NextResponse.json({ error: "اتصال LiveKit هنوز تنظیم نشده است. مدیر سایت باید کلیدهای LiveKit را در تنظیمات سرور وارد کند." }, { status: 503 });
+    if (!/^wss:\/\//i.test(livekitUrl)) {
+      return NextResponse.json({ error: "آدرس LiveKit باید با wss:// شروع شود. Project URL را از همان پروژه LiveKit کپی کن." }, { status: 503 });
+    }
 
     const supabase = createClient(supabaseUrl, supabaseKey, {
       auth: { persistSession: false, autoRefreshToken: false },
