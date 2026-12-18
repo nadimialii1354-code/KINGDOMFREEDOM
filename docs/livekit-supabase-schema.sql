@@ -22,6 +22,15 @@ create index if not exists call_participants_user_status_idx
 create index if not exists call_participants_session_idx
   on public.call_participants (call_session_id);
 
+// Enable realtime delivery for incoming call invitations.
+do $
+begin
+  alter publication supabase_realtime add table public.call_participants;
+exception
+  when duplicate_object then null;
+end
+$;
+
 alter table public.call_participants enable row level security;
 grant select, insert on public.call_participants to authenticated;
 grant update (status) on public.call_participants to authenticated;
