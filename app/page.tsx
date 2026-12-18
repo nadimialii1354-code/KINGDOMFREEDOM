@@ -412,10 +412,13 @@ export default function Home() {
       .select("id,call_type,caller_id,status,created_at").in("id", ids);
     if (sessionsError) { setNotice(sessionsError.message); return; }
     const byId = new Map((sessions ?? []).filter((item) => item.status !== "ended" && item.status !== "cancelled").map((item) => [item.id, item]));
-    setCallInvites(invitations.flatMap((item) => {
+    const pendingInvites = invitations.flatMap((item) => {
       const call = byId.get(item.call_session_id);
       return call ? [{ ...item, call_type: call.call_type as "direct" | "group", caller_id: call.caller_id, created_at: item.created_at }] : [];
-    }) as CallInvite[]);
+    }) as CallInvite[];
+    setCallInvites(pendingInvites);
+    // Keep the incoming-call screen visible even if Supabase Realtime publication is not enabled.
+    if (pendingInvites.length > 0) setTab("calls");
   }, [user?.id]);
 
   useEffect(() => {
@@ -438,7 +441,13 @@ export default function Home() {
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "call_participants", filter: `user_id=eq.${user.id}` }, () => {
         void loadCallInvites();
       }).subscribe();
-    return () => { void supabase?.removeChannel(channel); };
+    // Poll as a reliable fallback: postgres_changes requires call_participants to be
+    // included in the supabase_realtime publication, which may not be enabled yet.
+    const pollId = window.setInterval(() => { void loadCallInvites(); }, 4000);
+    return () => {
+      window.clearInterval(pollId);
+      void supabase?.removeChannel(channel);
+    };
   }, [user?.id, loadCallInvites, playNotificationSound]);
 
   async function startVideoCall() {
