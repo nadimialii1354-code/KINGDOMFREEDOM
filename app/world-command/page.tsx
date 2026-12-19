@@ -126,6 +126,7 @@ export default function WorldCommandPage() {
   const [tradeResource,setTradeResource]=useState<"oil"|"steel"|"coal"|"aluminum">("oil");
   const [tradeAmount,setTradeAmount]=useState("10");
   const [tradeMessage,setTradeMessage]=useState("");
+  const [saveLoaded,setSaveLoaded]=useState(false);
   const marketPrices={oil:8,steel:6,coal:4,aluminum:7};
   const resourceNames={oil:"نفت",steel:"فولاد",coal:"زغال‌سنگ",aluminum:"آلومینیوم"};
   const dragStart=useRef<{x:number;y:number;panX:number;panY:number}|null>(null);
@@ -143,6 +144,38 @@ export default function WorldCommandPage() {
       .catch(()=>{if(active)setLoadError("بارگذاری نقشه جهان ناموفق بود. اتصال اینترنت را بررسی و صفحه را تازه‌سازی کنید.");});
     return()=>{active=false;};
   },[]);
+
+  useEffect(()=>{
+    try{
+      const raw=window.localStorage.getItem("kingdoms-of-war-save-v1");
+      if(raw){
+        const saved=JSON.parse(raw) as Record<string,unknown>;
+        if(typeof saved.player==="string")setPlayer(saved.player);
+        if(typeof saved.selected==="string")setSelected(saved.selected);
+        if(typeof saved.factories==="number"&&Number.isFinite(saved.factories))setFactories(Math.max(0,Math.floor(saved.factories)));
+        if(typeof saved.army==="number"&&Number.isFinite(saved.army))setArmy(Math.max(0,Math.floor(saved.army)));
+        if(typeof saved.treasury==="number"&&Number.isFinite(saved.treasury))setTreasury(Math.max(0,Math.floor(saved.treasury)));
+        if(typeof saved.day==="number"&&Number.isFinite(saved.day))setDay(Math.max(1,Math.floor(saved.day)));
+        if(saved.economyByCountry&&typeof saved.economyByCountry==="object"){
+          const valid:Record<string,Economy>={};
+          for(const [name,value] of Object.entries(saved.economyByCountry as Record<string,unknown>)){
+            if(!value||typeof value!=="object")continue;
+            const item=value as Record<string,unknown>;
+            const keys=["oil","steel","coal","aluminum","manpower","industry","oilRate","steelRate","coalRate","aluminumRate","manpowerRate"];
+            if(keys.every(key=>typeof item[key]==="number"&&Number.isFinite(item[key])))valid[name]=item as unknown as Economy;
+          }
+          setEconomyByCountry(valid);
+        }
+      }
+    }catch(error){console.warn("Save data could not be loaded",error);}
+    setSaveLoaded(true);
+  },[]);
+  useEffect(()=>{
+    if(!saveLoaded)return;
+    try{
+      window.localStorage.setItem("kingdoms-of-war-save-v1",JSON.stringify({player,selected,factories,army,treasury,day,economyByCountry}));
+    }catch(error){console.warn("Save data could not be stored",error);}
+  },[saveLoaded,player,selected,factories,army,treasury,day,economyByCountry]);
 
   useEffect(()=>{if(!countries.length)return;setEconomyByCountry(prev=>{const next={...prev};for(const c of countries){if(!next[c.name])next[c.name]=makeEconomy(c.name,countryFacts[normalizeCountryName(countryAliases[c.name]??c.name)]);}return next;});},[countries,countryFacts]);
   useEffect(()=>{const t=window.setInterval(()=>{setDay(d=>d+1);setEconomyByCountry(prev=>{const e=prev[player];if(!e)return prev;return {...prev,[player]:{...e,oil:e.oil+e.oilRate,steel:e.steel+e.steelRate,coal:e.coal+e.coalRate,aluminum:e.aluminum+e.aluminumRate,manpower:e.manpower+e.manpowerRate}};});},60000);return()=>window.clearInterval(t);},[player]);
