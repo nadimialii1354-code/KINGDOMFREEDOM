@@ -7,6 +7,24 @@ type Arc = [number, number][];
 type Country = { id: string; name: string; path: string; center: [number, number] };
 type CountryInfo = { capital: string; population: number; area: number; region: string; subregion: string; common: string };
 type RestCountry = { name?: { common?: string; official?: string }; capital?: string[]; population?: number; area?: number; region?: string; subregion?: string; cca3?: string };
+type Economy = {
+  oil: number; steel: number; coal: number; aluminum: number; manpower: number; industry: number;
+  oilRate: number; steelRate: number; coalRate: number; aluminumRate: number; manpowerRate: number;
+};
+function makeEconomy(name: string, info?: CountryInfo): Economy {
+  let seed=0; for(let i=0;i<name.length;i++) seed=(seed*31+name.charCodeAt(i))>>>0;
+  const rand=(n:number)=>((seed>>>n)%100)/100;
+  const pop=Math.max(1,info?.population??12000000), area=Math.max(1,info?.area??350000);
+  const scale=Math.max(.35,Math.min(2.8,Math.sqrt(area/900000)));
+  const people=Math.max(.25,Math.min(3.2,Math.sqrt(pop/25000000)));
+  const oilRate=Math.round((3+rand(0)*18)*scale);
+  const steelRate=Math.round((4+rand(5)*14)*people);
+  const coalRate=Math.round((3+rand(9)*17)*scale);
+  const aluminumRate=Math.round((2+rand(13)*10)*scale);
+  const manpowerRate=Math.round((2+rand(17)*9)*people);
+  return {oil:oilRate*18,steel:steelRate*18,coal:coalRate*18,aluminum:aluminumRate*18,manpower:Math.round(pop/120000),industry:Math.max(2,Math.round(4+people*7+rand(21)*8)),oilRate,steelRate,coalRate,aluminumRate,manpowerRate};
+}
+
 type Topology = { type: "Topology"; transform?: { scale: [number,number]; translate: [number,number] }; arcs: number[][][]; objects: { countries: { geometries: Array<{ id?: string|number; properties?: { name?: string }; type: string; arcs: any }> } } };
 
 const faNames: Record<string,string> = {
@@ -71,6 +89,7 @@ const menu = [
 export default function WorldCommandPage() {
   const [countries,setCountries]=useState<Country[]>([]);
   const [countryFacts,setCountryFacts]=useState<Record<string,CountryInfo>>({});
+  const [economyByCountry,setEconomyByCountry]=useState<Record<string,Economy>>({});
   const [loadError,setLoadError]=useState("");
   const [selected,setSelected]=useState("Germany");
   const [player,setPlayer]=useState("Germany");
@@ -100,10 +119,12 @@ export default function WorldCommandPage() {
     return()=>{active=false;};
   },[]);
 
-  useEffect(()=>{const t=window.setInterval(()=>setDay(d=>d+1),60000);return()=>window.clearInterval(t);},[]);
+  useEffect(()=>{if(!countries.length)return;setEconomyByCountry(prev=>{const next={...prev};for(const c of countries){if(!next[c.name])next[c.name]=makeEconomy(c.name,countryFacts[normalizeCountryName(countryAliases[c.name]??c.name)]);}return next;});},[countries,countryFacts]);
+  useEffect(()=>{const t=window.setInterval(()=>{setDay(d=>d+1);setEconomyByCountry(prev=>{const e=prev[player];if(!e)return prev;return {...prev,[player]:{...e,oil:e.oil+e.oilRate,steel:e.steel+e.steelRate,coal:e.coal+e.coalRate,aluminum:e.aluminum+e.aluminumRate,manpower:e.manpower+e.manpowerRate}};});},60000);return()=>window.clearInterval(t);},[player]);
   const current=countries.find(c=>c.name===selected);
   const selectedApiName=countryAliases[selected]??selected;
   const currentInfo=countryFacts[normalizeCountryName(selectedApiName)]??Object.values(countryFacts).find(info=>normalizeCountryName(info.common)===normalizeCountryName(selected));
+  const currentEconomy=economyByCountry[selected]??makeEconomy(selected,currentInfo);
   const formatNumber=(value:number)=>value?new Intl.NumberFormat("fa-IR").format(Math.round(value)):"—";
   const filtered=useMemo(()=>countries.filter(c=>(continent==="همه قاره‌ها"||continentOf(c)===continent)&&((faNames[c.name]??c.name).toLowerCase().includes(query.toLowerCase())||c.name.toLowerCase().includes(query.toLowerCase()))),[countries,query,continent]);
   const mapCountries=useMemo(()=>continent==="همه قاره‌ها"?countries:countries.filter(c=>continentOf(c)===continent),[countries,continent]);
@@ -116,7 +137,7 @@ export default function WorldCommandPage() {
   const shownName=(name:string)=>faNames[name]??name;
   const chooseCountry=(name:string)=>{setSelected(name);};
   const makeFull=async()=>{try{if(!document.fullscreenElement){await document.documentElement.requestFullscreen();setFullscreen(true);}else{await document.exitFullscreen();setFullscreen(false);}}catch{setFullscreen(false);}};
-  const action=()=>{if(tab==="build"&&treasury>=100){setTreasury(v=>v-100);setFactories(v=>v+1);}else if(tab==="army"&&treasury>=75){setTreasury(v=>v-75);setArmy(v=>v+1);}};
+  const action=()=>{if(tab==="build"&&treasury>=100){setTreasury(v=>v-100);setFactories(v=>v+1);}else if(tab==="army"&&treasury>=75){setTreasury(v=>v-75);setArmy(v=>v+1);}else if(tab==="economy"&&treasury>=120){setTreasury(v=>v-120);setEconomyByCountry(prev=>{const e=prev[selected]??makeEconomy(selected,currentInfo);return {...prev,[selected]:{...e,oilRate:Math.ceil(e.oilRate*1.15),steelRate:Math.ceil(e.steelRate*1.15),coalRate:Math.ceil(e.coalRate*1.15),aluminumRate:Math.ceil(e.aluminumRate*1.15),industry:e.industry+1}};});}};
 
   return <main className="world-shell" dir="rtl">
     <header className="world-topbar">
@@ -163,11 +184,11 @@ export default function WorldCommandPage() {
         <div className="world-detail-row"><span>مساحت (km²)</span><b>{currentInfo?formatNumber(currentInfo.area):"در حال دریافت"}</b></div>
         <div className="world-detail-row"><span>قاره</span><b>{currentInfo?.region??(current?continentOf(current):"—")}</b></div>
         <div className="world-detail-row"><span>منطقه جغرافیایی</span><b>{currentInfo?.subregion??"—"}</b></div>
-        <div className="world-detail-resource"><span>شاخص منابع بازی</span><b>در مرحله طراحی</b><small>منابع و ظرفیت صنعتی در نسخه بعدی به اقتصاد بازی متصل می‌شوند.</small></div>
+        <div className="world-economy-box"><div className="world-economy-title"><span>اقتصاد و منابع بازی</span><small>موجودی · تولید روزانه</small></div>{([["نفت","oil","oilRate"],["فولاد","steel","steelRate"],["زغال‌سنگ","coal","coalRate"],["آلومینیوم","aluminum","aluminumRate"],["نیروی انسانی","manpower","manpowerRate"]] as const).map(([label,key,rate])=><div className="world-economy-row" key={key}><span>{label}</span><b>{formatNumber(currentEconomy[key])}</b><small>+{formatNumber(currentEconomy[rate])}/روز</small></div>)}<div className="world-economy-industry"><span>ظرفیت صنعتی</span><b>{formatNumber(currentEconomy.industry)}</b></div></div>
         <button className="world-select-country" onClick={()=>{setPlayer(selected);setTab("map");}}>♛ انتخاب به‌عنوان کشور من</button>
         <p className="world-detail-hint">کشور دلخواه را از فهرست یا مستقیماً روی نقشه انتخاب کنید.</p>
       </aside>
     </section>
-    {tab!=="map"&&<section className="world-action-drawer"><div><small>فرماندهی کشور · {shownName(player)}</small><h2>{menu.find(m=>m.id===tab)?.label}</h2><p>{tab==="build"?"زیرساخت و کارخانه‌های کشور را توسعه دهید.":tab==="army"?"نیروهای زمینی و یگان‌های کشور را سازمان‌دهی کنید.":tab==="war"?"وضعیت جنگ و عملیات نظامی کشور را مدیریت کنید.":tab==="economy"?"خزانه، تولید و منابع ملی را مدیریت کنید.":"روابط خارجی و توافق‌های بین کشورها را بررسی کنید."}</p></div><div className="world-action-card"><b>{tab==="build"?"کارخانه صنعتی":tab==="army"?"گردان پیاده‌نظام":tab==="war"?"وضعیت عملیات":tab==="economy"?"خزانه ملی":"روابط دیپلماتیک"}</b><strong>{tab==="build"?factories:tab==="army"?army:tab==="economy"?treasury:tab==="war"?"صلح":"۰ توافق"}</strong>{(tab==="build"||tab==="army")&&<button onClick={action}>{tab==="build"?"ساخت کارخانه · ۱۰۰ خزانه":"استخدام گردان · ۷۵ خزانه"}</button>}</div><button className="world-drawer-close" onClick={()=>setTab("map")}>بازگشت به نقشه ×</button></section>}
+    {tab!=="map"&&<section className="world-action-drawer"><div><small>فرماندهی کشور · {shownName(player)}</small><h2>{menu.find(m=>m.id===tab)?.label}</h2><p>{tab==="build"?"زیرساخت و کارخانه‌های کشور را توسعه دهید.":tab==="army"?"نیروهای زمینی و یگان‌های کشور را سازمان‌دهی کنید.":tab==="war"?"وضعیت جنگ و عملیات نظامی کشور را مدیریت کنید.":tab==="economy"?"خزانه، تولید و منابع ملی را مدیریت کنید.":"روابط خارجی و توافق‌های بین کشورها را بررسی کنید."}</p></div><div className="world-action-card"><b>{tab==="build"?"کارخانه صنعتی":tab==="army"?"گردان پیاده‌نظام":tab==="war"?"وضعیت عملیات":tab==="economy"?"ظرفیت صنعتی کشور":"روابط دیپلماتیک"}</b><strong>{tab==="build"?factories:tab==="army"?army:tab==="economy"?currentEconomy.industry:tab==="war"?"صلح":"۰ توافق"}</strong>{(tab==="build"||tab==="army"||tab==="economy")&&<button onClick={action}>{tab==="build"?"ساخت کارخانه · ۱۰۰ خزانه":tab==="army"?"استخدام گردان · ۷۵ خزانه":"توسعه استخراج · ۱۲۰ خزانه"}</button>}</div><button className="world-drawer-close" onClick={()=>setTab("map")}>بازگشت به نقشه ×</button></section>}
   </main>;
 }
