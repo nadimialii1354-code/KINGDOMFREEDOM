@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import "./world-command.css";
 
 type Arc = [number, number][];
@@ -32,7 +32,7 @@ function buildCountries(topology: Topology): Country[] {
   }).filter(c=>c.path.length>0);
 }
 
-const menu = [
+function continentOf(country: Country) {\n  const [lon,lat]=country.center;\n  if (lat > 35 && lon > -25 && lon < 60) return "اروپا";\n  if (lat > 5 && lon >= -25 && lon < 60) return "آفریقا";\n  if (lon >= 60 && lat > 5) return "آسیا";\n  if (lon >= 110 && lat <= 5) return "اقیانوسیه";\n  if (lon < -30 && lat > 5) return "آمریکای شمالی";\n  if (lon < -30 && lat <= 5) return "آمریکای جنوبی";\n  if (lat < -60) return "جنوبگان";\n  return "آسیا";\n}\n\nconst menu = [
   {id:"map",label:"نقشه جهان",icon:"◎"},
   {id:"build",label:"ساخت‌وساز",icon:"▦"},
   {id:"army",label:"ارتش‌سازی",icon:"♜"},
@@ -52,7 +52,7 @@ export default function WorldCommandPage() {
   const [factories,setFactories]=useState(12);
   const [army,setArmy]=useState(8);
   const [treasury,setTreasury]=useState(500);
-  const [day,setDay]=useState(1);
+  const [day,setDay]=useState(1);\n  const [zoom,setZoom]=useState(1);\n  const [pan,setPan]=useState({x:0,y:0});\n  const [continent,setContinent]=useState("همه قاره‌ها");\n  const dragStart=useRef<{x:number;y:number;panX:number;panY:number}|null>(null);\n  const moved=useRef(false);
 
   useEffect(()=>{
     let active=true;
@@ -65,7 +65,7 @@ export default function WorldCommandPage() {
 
   useEffect(()=>{const t=window.setInterval(()=>setDay(d=>d+1),60000);return()=>window.clearInterval(t);},[]);
   const current=countries.find(c=>c.name===selected);
-  const filtered=useMemo(()=>countries.filter(c=>(faNames[c.name]??c.name).toLowerCase().includes(query.toLowerCase())||c.name.toLowerCase().includes(query.toLowerCase())),[countries,query]);
+  const filtered=useMemo(()=>countries.filter(c=>(continent==="همه قاره‌ها"||continentOf(c)===continent)&&((faNames[c.name]??c.name).toLowerCase().includes(query.toLowerCase())||c.name.toLowerCase().includes(query.toLowerCase()))),[countries,query,continent]);\n  const mapCountries=useMemo(()=>continent==="همه قاره‌ها"?countries:countries.filter(c=>continentOf(c)===continent),[countries,continent]);\n  const mapViewBox=`${(1200-1200/zoom)/2+pan.x} ${(600-600/zoom)/2+pan.y} ${1200/zoom} ${600/zoom}`;\n  const zoomBy=(amount:number)=>setZoom(z=>Math.min(5,Math.max(1,z+amount)));\n  const handleMapWheel=(e:React.WheelEvent<HTMLDivElement>)=>{e.preventDefault();setZoom(z=>Math.min(5,Math.max(1,z*(e.deltaY<0?1.18:0.85))));};\n  const startMapDrag=(e:React.PointerEvent<HTMLDivElement>)=>{if((e.target as HTMLElement).closest("path"))return;dragStart.current={x:e.clientX,y:e.clientY,panX:pan.x,panY:pan.y};moved.current=false;(e.currentTarget as HTMLDivElement).setPointerCapture(e.pointerId);};\n  const moveMapDrag=(e:React.PointerEvent<HTMLDivElement>)=>{if(!dragStart.current)return;const rect=e.currentTarget.getBoundingClientRect();const dx=(e.clientX-dragStart.current.x)*1200/rect.width/zoom;const dy=(e.clientY-dragStart.current.y)*600/rect.height/zoom;if(Math.abs(dx)+Math.abs(dy)>3)moved.current=true;setPan({x:dragStart.current.panX-dx,y:dragStart.current.panY-dy});};\n  const stopMapDrag=()=>{dragStart.current=null;};
   const shownName=(name:string)=>faNames[name]??name;
   const chooseCountry=(name:string)=>{setSelected(name);};
   const makeFull=async()=>{try{if(!document.fullscreenElement){await document.documentElement.requestFullscreen();setFullscreen(true);}else{await document.exitFullscreen();setFullscreen(false);}}catch{setFullscreen(false);}};
@@ -90,16 +90,16 @@ export default function WorldCommandPage() {
         <div className="world-source">مرزهای جغرافیایی: Natural Earth · World Atlas</div>
       </aside>
       <section className="world-map-area">
-        <div className="world-map-heading"><div><small>GLOBAL STRATEGY MAP</small><h1>نقشه سیاسی جهان</h1></div><div className="world-map-tools"><span>🌐 نمای سراسری</span><span>مرز کشورها</span></div></div>
-        <div className="world-map-frame">
-          {countries.length>0?<svg className="world-map-svg" viewBox="0 0 1200 600" role="img" aria-label="نقشه واقعی مرز کشورهای جهان">
+        <div className="world-map-heading"><div><small>GLOBAL STRATEGY MAP</small><h1>نقشه سیاسی جهان</h1></div><div className="world-map-tools"><select aria-label="فیلتر قاره" className="world-continent-filter" value={continent} onChange={e=>setContinent(e.target.value)}><option>همه قاره‌ها</option><option>آسیا</option><option>اروپا</option><option>آفریقا</option><option>آمریکای شمالی</option><option>آمریکای جنوبی</option><option>اقیانوسیه</option></select><span>🌐 نمای سراسری</span></div></div>
+        <div className="world-map-frame" onWheel={handleMapWheel} onPointerDown={startMapDrag} onPointerMove={moveMapDrag} onPointerUp={stopMapDrag} onPointerCancel={stopMapDrag}>
+          {countries.length>0?<svg className="world-map-svg" viewBox={mapViewBox} role="img" aria-label="نقشه واقعی مرز کشورهای جهان">
             <defs><pattern id="world-grid" width="60" height="60" patternUnits="userSpaceOnUse"><path d="M60 0H0V60" fill="none" stroke="#8ab2a1" strokeOpacity=".13" strokeWidth="1"/></pattern><filter id="country-glow"><feGaussianBlur stdDeviation="3" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
             <rect width="1200" height="600" fill="#0c2630"/><rect width="1200" height="600" fill="url(#world-grid)"/>
             <g fill="none" stroke="#83a5a1" strokeOpacity=".22" strokeWidth="1">{Array.from({length:11},(_,i)=><path key={"lat"+i} d={"M0 "+(i*60)+"H1200"}/>)}{Array.from({length:21},(_,i)=><path key={"lon"+i} d={"M"+(i*60)+" 0V600"}/>)}</g>
-            <g>{countries.map(c=><path key={c.id} d={c.path} fill={c.name===player?"#b78d4b":c.name===selected?"#e0c27e":"#536e61"} fillOpacity={c.name===selected?1:.88} stroke={c.name===selected?"#fff0b4":"#b3c2a4"} strokeWidth={c.name===selected?1.7:.65} vectorEffect="non-scaling-stroke" className="world-country-shape" onClick={()=>chooseCountry(c.name)}><title>{shownName(c.name)} · {c.name}</title></path>)}</g>
+            <g>{mapCountries.map(c=><path key={c.id} d={c.path} fill={c.name===player?"#b78d4b":c.name===selected?"#e0c27e":"#536e61"} fillOpacity={c.name===selected?1:.88} stroke={c.name===selected?"#fff0b4":"#b3c2a4"} strokeWidth={c.name===selected?1.7:.65} vectorEffect="non-scaling-stroke" className="world-country-shape" onClick={()=>{if(!moved.current)chooseCountry(c.name);}}><title>{shownName(c.name)} · {c.name}</title></path>)}</g>
             <g fill="#d5c69c" fontSize="13" opacity=".58" letterSpacing="3"><text x="130" y="300">PACIFIC OCEAN</text><text x="535" y="530">INDIAN OCEAN</text><text x="880" y="300">PACIFIC OCEAN</text></g>
           </svg>:<div className="world-loading">{loadError||"در حال دریافت نقشه دقیق کشورهای جهان..."}</div>}
-          <div className="world-map-compass">N<br/>▲</div>
+          <div className="world-map-controls"><button onClick={()=>zoomBy(.25)} aria-label="بزرگ‌نمایی">＋</button><button onClick={()=>zoomBy(-.25)} aria-label="کوچک‌نمایی">−</button><button onClick={()=>{setZoom(1);setPan({x:0,y:0});}} aria-label="بازنشانی نقشه">↺</button><small>{Math.round(zoom*100)}٪</small></div><div className="world-map-compass">N<br/>▲</div>
           <div className="world-map-scale">WORLD MAP · EQUIRECTANGULAR</div>
         </div>
         <div className="world-map-footer"><span><i className="player-color"/> کشور تحت فرمان شما</span><span><i className="selected-color"/> کشور انتخاب‌شده</span><span>برای انتخاب کشور روی نقشه کلیک کنید</span></div>
