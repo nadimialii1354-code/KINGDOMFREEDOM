@@ -5,6 +5,8 @@ import "./world-command.css";
 
 type Arc = [number, number][];
 type Country = { id: string; name: string; path: string; center: [number, number] };
+type CountryInfo = { capital: string; population: number; area: number; region: string; subregion: string; common: string };
+type RestCountry = { name?: { common?: string; official?: string }; capital?: string[]; population?: number; area?: number; region?: string; subregion?: string; cca3?: string };
 type Topology = { type: "Topology"; transform?: { scale: [number,number]; translate: [number,number] }; arcs: number[][][]; objects: { countries: { geometries: Array<{ id?: string|number; properties?: { name?: string }; type: string; arcs: any }> } } };
 
 const faNames: Record<string,string> = {
@@ -32,7 +34,32 @@ function buildCountries(topology: Topology): Country[] {
   }).filter(c=>c.path.length>0);
 }
 
-function continentOf(country: Country) {\n  const [lon,lat]=country.center;\n  if (lat > 35 && lon > -25 && lon < 60) return "اروپا";\n  if (lat > 5 && lon >= -25 && lon < 60) return "آفریقا";\n  if (lon >= 60 && lat > 5) return "آسیا";\n  if (lon >= 110 && lat <= 5) return "اقیانوسیه";\n  if (lon < -30 && lat > 5) return "آمریکای شمالی";\n  if (lon < -30 && lat <= 5) return "آمریکای جنوبی";\n  if (lat < -60) return "جنوبگان";\n  return "آسیا";\n}\n\nconst menu = [
+function normalizeCountryName(value: string) { return value.toLocaleLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]/g,""); }
+
+const countryAliases: Record<string,string> = {
+  "United States of America":"United States",
+  "Russian Federation":"Russia",
+  "Democratic Republic of the Congo":"DR Congo",
+  "Congo":"Republic of the Congo",
+  "Ivory Coast":"Côte d'Ivoire",
+  "Czech Republic":"Czechia",
+  "The Bahamas":"Bahamas",
+  "The Gambia":"Gambia"
+};
+
+function continentOf(country: Country) {
+  const [lon,lat]=country.center;
+  if (lat > 35 && lon > -25 && lon < 60) return "اروپا";
+  if (lat > 5 && lon >= -25 && lon < 60) return "آفریقا";
+  if (lon >= 60 && lat > 5) return "آسیا";
+  if (lon >= 110 && lat <= 5) return "اقیانوسیه";
+  if (lon < -30 && lat > 5) return "آمریکای شمالی";
+  if (lon < -30 && lat <= 5) return "آمریکای جنوبی";
+  if (lat < -60) return "جنوبگان";
+  return "آسیا";
+}
+
+const menu = [
   {id:"map",label:"نقشه جهان",icon:"◎"},
   {id:"build",label:"ساخت‌وساز",icon:"▦"},
   {id:"army",label:"ارتش‌سازی",icon:"♜"},
@@ -43,6 +70,7 @@ function continentOf(country: Country) {\n  const [lon,lat]=country.center;\n  i
 
 export default function WorldCommandPage() {
   const [countries,setCountries]=useState<Country[]>([]);
+  const [countryFacts,setCountryFacts]=useState<Record<string,CountryInfo>>({});
   const [loadError,setLoadError]=useState("");
   const [selected,setSelected]=useState("Germany");
   const [player,setPlayer]=useState("Germany");
@@ -52,10 +80,19 @@ export default function WorldCommandPage() {
   const [factories,setFactories]=useState(12);
   const [army,setArmy]=useState(8);
   const [treasury,setTreasury]=useState(500);
-  const [day,setDay]=useState(1);\n  const [zoom,setZoom]=useState(1);\n  const [pan,setPan]=useState({x:0,y:0});\n  const [continent,setContinent]=useState("همه قاره‌ها");\n  const dragStart=useRef<{x:number;y:number;panX:number;panY:number}|null>(null);\n  const moved=useRef(false);
+  const [day,setDay]=useState(1);
+  const [zoom,setZoom]=useState(1);
+  const [pan,setPan]=useState({x:0,y:0});
+  const [continent,setContinent]=useState("همه قاره‌ها");
+  const dragStart=useRef<{x:number;y:number;panX:number;panY:number}|null>(null);
+  const moved=useRef(false);
 
   useEffect(()=>{
     let active=true;
+    fetch("https://restcountries.com/v3.1/all?fields=name,capital,population,area,region,subregion,cca3")
+      .then(r=>{if(!r.ok)throw new Error("country data");return r.json();})
+      .then((rows:RestCountry[])=>{if(!active)return;const facts:Record<string,CountryInfo>={};for(const row of rows){const common=row.name?.common;if(!common)continue;facts[normalizeCountryName(common)]={capital:row.capital?.[0]??"—",population:row.population??0,area:row.area??0,region:row.region??"—",subregion:row.subregion??"—",common};}setCountryFacts(facts);})
+      .catch(()=>{});
     fetch("https://cdn.jsdelivr.net/npm/world-atlas@2/countries-50m.json")
       .then(r=>{if(!r.ok)throw new Error("map");return r.json();})
       .then(data=>{if(active)setCountries(buildCountries(data as Topology));})
@@ -65,7 +102,17 @@ export default function WorldCommandPage() {
 
   useEffect(()=>{const t=window.setInterval(()=>setDay(d=>d+1),60000);return()=>window.clearInterval(t);},[]);
   const current=countries.find(c=>c.name===selected);
-  const filtered=useMemo(()=>countries.filter(c=>(continent==="همه قاره‌ها"||continentOf(c)===continent)&&((faNames[c.name]??c.name).toLowerCase().includes(query.toLowerCase())||c.name.toLowerCase().includes(query.toLowerCase()))),[countries,query,continent]);\n  const mapCountries=useMemo(()=>continent==="همه قاره‌ها"?countries:countries.filter(c=>continentOf(c)===continent),[countries,continent]);\n  const mapViewBox=`${(1200-1200/zoom)/2+pan.x} ${(600-600/zoom)/2+pan.y} ${1200/zoom} ${600/zoom}`;\n  const zoomBy=(amount:number)=>setZoom(z=>Math.min(5,Math.max(1,z+amount)));\n  const handleMapWheel=(e:React.WheelEvent<HTMLDivElement>)=>{e.preventDefault();setZoom(z=>Math.min(5,Math.max(1,z*(e.deltaY<0?1.18:0.85))));};\n  const startMapDrag=(e:React.PointerEvent<HTMLDivElement>)=>{moved.current=false;if((e.target as HTMLElement).closest("path"))return;dragStart.current={x:e.clientX,y:e.clientY,panX:pan.x,panY:pan.y};moved.current=false;(e.currentTarget as HTMLDivElement).setPointerCapture(e.pointerId);};\n  const moveMapDrag=(e:React.PointerEvent<HTMLDivElement>)=>{if(!dragStart.current)return;const rect=e.currentTarget.getBoundingClientRect();const dx=(e.clientX-dragStart.current.x)*1200/rect.width/zoom;const dy=(e.clientY-dragStart.current.y)*600/rect.height/zoom;if(Math.abs(dx)+Math.abs(dy)>3)moved.current=true;setPan({x:dragStart.current.panX-dx,y:dragStart.current.panY-dy});};\n  const stopMapDrag=()=>{dragStart.current=null;};
+  const selectedApiName=countryAliases[selected]??selected;
+  const currentInfo=countryFacts[normalizeCountryName(selectedApiName)]??Object.values(countryFacts).find(info=>normalizeCountryName(info.common)===normalizeCountryName(selected));
+  const formatNumber=(value:number)=>value?new Intl.NumberFormat("fa-IR").format(Math.round(value)):"—";
+  const filtered=useMemo(()=>countries.filter(c=>(continent==="همه قاره‌ها"||continentOf(c)===continent)&&((faNames[c.name]??c.name).toLowerCase().includes(query.toLowerCase())||c.name.toLowerCase().includes(query.toLowerCase()))),[countries,query,continent]);
+  const mapCountries=useMemo(()=>continent==="همه قاره‌ها"?countries:countries.filter(c=>continentOf(c)===continent),[countries,continent]);
+  const mapViewBox=`${(1200-1200/zoom)/2+pan.x} ${(600-600/zoom)/2+pan.y} ${1200/zoom} ${600/zoom}`;
+  const zoomBy=(amount:number)=>setZoom(z=>Math.min(5,Math.max(1,z+amount)));
+  const handleMapWheel=(e:React.WheelEvent<HTMLDivElement>)=>{e.preventDefault();setZoom(z=>Math.min(5,Math.max(1,z*(e.deltaY<0?1.18:0.85))));};
+  const startMapDrag=(e:React.PointerEvent<HTMLDivElement>)=>{moved.current=false;if((e.target as HTMLElement).closest("path"))return;dragStart.current={x:e.clientX,y:e.clientY,panX:pan.x,panY:pan.y};moved.current=false;(e.currentTarget as HTMLDivElement).setPointerCapture(e.pointerId);};
+  const moveMapDrag=(e:React.PointerEvent<HTMLDivElement>)=>{if(!dragStart.current)return;const rect=e.currentTarget.getBoundingClientRect();const dx=(e.clientX-dragStart.current.x)*1200/rect.width/zoom;const dy=(e.clientY-dragStart.current.y)*600/rect.height/zoom;if(Math.abs(dx)+Math.abs(dy)>3)moved.current=true;setPan({x:dragStart.current.panX-dx,y:dragStart.current.panY-dy});};
+  const stopMapDrag=()=>{dragStart.current=null;};
   const shownName=(name:string)=>faNames[name]??name;
   const chooseCountry=(name:string)=>{setSelected(name);};
   const makeFull=async()=>{try{if(!document.fullscreenElement){await document.documentElement.requestFullscreen();setFullscreen(true);}else{await document.exitFullscreen();setFullscreen(false);}}catch{setFullscreen(false);}};
@@ -111,8 +158,12 @@ export default function WorldCommandPage() {
         <p className="world-country-en">{selected}</p>
         <div className="world-detail-rule"/>
         <div className="world-detail-row"><span>وضعیت</span><b>{selected===player?"کشور تحت فرمان شما":"کشور مستقل"}</b></div>
-        <div className="world-detail-row"><span>مرکز فرماندهی</span><b>در حال تعیین</b></div>
-        <div className="world-detail-row"><span>قاره</span><b>اطلاعات نقشه</b></div>
+        <div className="world-detail-row"><span>پایتخت</span><b>{currentInfo?.capital??"در حال دریافت"}</b></div>
+        <div className="world-detail-row"><span>جمعیت</span><b>{currentInfo?formatNumber(currentInfo.population):"در حال دریافت"}</b></div>
+        <div className="world-detail-row"><span>مساحت (km²)</span><b>{currentInfo?formatNumber(currentInfo.area):"در حال دریافت"}</b></div>
+        <div className="world-detail-row"><span>قاره</span><b>{currentInfo?.region??(current?continentOf(current):"—")}</b></div>
+        <div className="world-detail-row"><span>منطقه جغرافیایی</span><b>{currentInfo?.subregion??"—"}</b></div>
+        <div className="world-detail-resource"><span>شاخص منابع بازی</span><b>در مرحله طراحی</b><small>منابع و ظرفیت صنعتی در نسخه بعدی به اقتصاد بازی متصل می‌شوند.</small></div>
         <button className="world-select-country" onClick={()=>{setPlayer(selected);setTab("map");}}>♛ انتخاب به‌عنوان کشور من</button>
         <p className="world-detail-hint">کشور دلخواه را از فهرست یا مستقیماً روی نقشه انتخاب کنید.</p>
       </aside>
