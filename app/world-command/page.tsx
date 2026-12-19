@@ -39,7 +39,27 @@ function buildCountries(topology: Topology): Country[] {
   });
   const point=(p:[number,number])=>[(p[0]+180)/360*1200,(90-p[1])/180*600] as [number,number];
   const arc=(index:number):[number,number][] => { const a=decoded[index<0?~index:index] ?? []; return index<0?[...a].reverse():a; };
-  const ringPath=(indices:number[])=>indices.flatMap((n)=>arc(n)).map((p,i)=>{const q=point(p);return (i===0?"M":"L")+q[0].toFixed(1)+" "+q[1].toFixed(1);}).join(" ")+" Z";
+  const ringPath=(indices:number[])=>{
+    const pts=indices.flatMap((n,i)=>{const a=arc(n);return i?a.slice(1):a;});
+    if(pts.length<3)return "";
+    const chunks:[number,number][][]=[[[...pts[0]] as [number,number]]];
+    for(let i=1;i<pts.length;i++){
+      const prev=pts[i-1],curr=pts[i];
+      const delta=curr[0]-prev[0];
+      if(Math.abs(delta)>180){
+        const adjustedLon=curr[0]+(delta>180?-360:360);
+        const edge=prev[0]>=0?180:-180;
+        const t=(edge-prev[0])/(adjustedLon-prev[0]);
+        const lat=prev[1]+(curr[1]-prev[1])*t;
+        chunks[chunks.length-1].push([edge,lat]);
+        chunks.push([[-edge,lat]]);
+      }
+      chunks[chunks.length-1].push(curr);
+    }
+    return chunks.filter(chunk=>chunk.length>=3).map(chunk=>chunk.map((p,i)=>{
+      const q=point(p);return (i===0?"M":"L")+q[0].toFixed(1)+" "+q[1].toFixed(1);
+    }).join(" ")+" Z").join(" ");
+  };
   const polygonPath=(poly:number[][])=>poly.map(ringPath).join(" ");
   const countries=topology.objects.countries.geometries;
   return countries.map((g,i)=>{
