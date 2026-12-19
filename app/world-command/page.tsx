@@ -212,7 +212,17 @@ export default function WorldCommandPage() {
     if(kind==="farm")setFarms(v=>v+1);
     setTradeMessage(item.label+" با موفقیت ساخته شد.");
   };
-  const signDiplomaticDeal=(deal:"trade"|"peace")=>{\n    if(selected===player){setTradeMessage("ابتدا یک کشور دیگر را از نقشه انتخاب کنید.");return;}\n    const cost=deal==="trade"?120:180;\n    const key=[player,selected].sort().join("|");\n    if((diplomaticDeals[key]??[]).includes(deal)){setTradeMessage("این توافق از قبل برقرار است.");return;}\n    if(treasury<cost){setTradeMessage("خزانه برای امضای این توافق کافی نیست.");return;}\n    setTreasury(v=>v-cost);\n    setDiplomaticDeals(prev=>({...prev,[key]:[...(prev[key]??[]),deal]}));\n    setTradeMessage(deal==="trade"?"توافق تجاری با موفقیت امضا شد.":"پیمان عدم تجاوز با موفقیت امضا شد.");\n  };\n  const trade=(side:"buy"|"sell")=>{
+  const signDiplomaticDeal=(deal:"trade"|"peace")=>{
+    if(selected===player){setTradeMessage("ابتدا یک کشور دیگر را از نقشه انتخاب کنید.");return;}
+    const cost=deal==="trade"?120:180;
+    const key=[player,selected].sort().join("|");
+    if((diplomaticDeals[key]??[]).includes(deal)){setTradeMessage("این توافق از قبل برقرار است.");return;}
+    if(treasury<cost){setTradeMessage("خزانه برای امضای این توافق کافی نیست.");return;}
+    setTreasury(v=>v-cost);
+    setDiplomaticDeals(prev=>({...prev,[key]:[...(prev[key]??[]),deal]}));
+    setTradeMessage(deal==="trade"?"توافق تجاری با موفقیت امضا شد.":"پیمان عدم تجاوز با موفقیت امضا شد.");
+  };
+  const trade=(side:"buy"|"sell")=>{
     const amount=Math.floor(Number(tradeAmount));
     const price=marketPrices[tradeResource];
     if(!Number.isFinite(amount)||amount<1){setTradeMessage("مقدار معتبر و بزرگ‌تر از صفر وارد کنید.");return;}
