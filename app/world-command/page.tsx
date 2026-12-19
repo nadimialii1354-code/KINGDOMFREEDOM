@@ -123,6 +123,11 @@ export default function WorldCommandPage() {
   const [zoom,setZoom]=useState(1);
   const [pan,setPan]=useState({x:0,y:0});
   const [continent,setContinent]=useState("همه قاره‌ها");
+  const [tradeResource,setTradeResource]=useState<"oil"|"steel"|"coal"|"aluminum">("oil");
+  const [tradeAmount,setTradeAmount]=useState("10");
+  const [tradeMessage,setTradeMessage]=useState("");
+  const marketPrices={oil:8,steel:6,coal:4,aluminum:7};
+  const resourceNames={oil:"نفت",steel:"فولاد",coal:"زغال‌سنگ",aluminum:"آلومینیوم"};
   const dragStart=useRef<{x:number;y:number;panX:number;panY:number}|null>(null);
   const moved=useRef(false);
 
@@ -158,6 +163,18 @@ export default function WorldCommandPage() {
   const chooseCountry=(name:string)=>{setSelected(name);};
   const makeFull=async()=>{try{if(!document.fullscreenElement){await document.documentElement.requestFullscreen();setFullscreen(true);}else{await document.exitFullscreen();setFullscreen(false);}}catch{setFullscreen(false);}};
   const action=()=>{if(tab==="build"&&treasury>=100){setTreasury(v=>v-100);setFactories(v=>v+1);}else if(tab==="army"&&treasury>=75){setTreasury(v=>v-75);setArmy(v=>v+1);}else if(tab==="economy"&&treasury>=120){setTreasury(v=>v-120);setEconomyByCountry(prev=>{const e=prev[selected]??makeEconomy(selected,currentInfo);return {...prev,[selected]:{...e,oilRate:Math.ceil(e.oilRate*1.15),steelRate:Math.ceil(e.steelRate*1.15),coalRate:Math.ceil(e.coalRate*1.15),aluminumRate:Math.ceil(e.aluminumRate*1.15),industry:e.industry+1}};});}};
+  const trade=(side:"buy"|"sell")=>{
+    const amount=Math.floor(Number(tradeAmount));
+    const price=marketPrices[tradeResource];
+    if(!Number.isFinite(amount)||amount<1){setTradeMessage("مقدار معتبر و بزرگ‌تر از صفر وارد کنید.");return;}
+    const total=amount*price;
+    const e=economyByCountry[player]??makeEconomy(player);
+    if(side==="buy"&&treasury<total){setTradeMessage("خزانه برای این خرید کافی نیست.");return;}
+    if(side==="sell"&&e[tradeResource]<amount){setTradeMessage("موجودی کشور برای فروش کافی نیست.");return;}
+    setEconomyByCountry(prev=>{const current=prev[player]??makeEconomy(player);return {...prev,[player]:{...current,[tradeResource]:current[tradeResource]+(side==="buy"?amount:-amount)}};});
+    setTreasury(v=>v+(side==="sell"?total:-total));
+    setTradeMessage(side==="buy"?`${formatNumber(amount)} واحد ${resourceNames[tradeResource]} خریداری شد.`:`${formatNumber(amount)} واحد ${resourceNames[tradeResource]} فروخته شد.`);
+  };
 
   return <main className="world-shell" dir="rtl">
     <header className="world-topbar">
@@ -209,6 +226,6 @@ export default function WorldCommandPage() {
         <p className="world-detail-hint">کشور دلخواه را از فهرست یا مستقیماً روی نقشه انتخاب کنید.</p>
       </aside>
     </section>
-    {tab!=="map"&&<section className="world-action-drawer"><div><small>فرماندهی کشور · {shownName(player)}</small><h2>{menu.find(m=>m.id===tab)?.label}</h2><p>{tab==="build"?"زیرساخت و کارخانه‌های کشور را توسعه دهید.":tab==="army"?"نیروهای زمینی و یگان‌های کشور را سازمان‌دهی کنید.":tab==="war"?"وضعیت جنگ و عملیات نظامی کشور را مدیریت کنید.":tab==="economy"?"خزانه، تولید و منابع ملی را مدیریت کنید.":"روابط خارجی و توافق‌های بین کشورها را بررسی کنید."}</p></div><div className="world-action-card"><b>{tab==="build"?"کارخانه صنعتی":tab==="army"?"گردان پیاده‌نظام":tab==="war"?"وضعیت عملیات":tab==="economy"?"ظرفیت صنعتی کشور":"روابط دیپلماتیک"}</b><strong>{tab==="build"?factories:tab==="army"?army:tab==="economy"?currentEconomy.industry:tab==="war"?"صلح":"۰ توافق"}</strong>{(tab==="build"||tab==="army"||tab==="economy")&&<button onClick={action}>{tab==="build"?"ساخت کارخانه · ۱۰۰ خزانه":tab==="army"?"استخدام گردان · ۷۵ خزانه":"توسعه استخراج · ۱۲۰ خزانه"}</button>}</div><button className="world-drawer-close" onClick={()=>setTab("map")}>بازگشت به نقشه ×</button></section>}
+    {tab!=="map"&&<section className="world-action-drawer"><div><small>فرماندهی کشور · {shownName(player)}</small><h2>{menu.find(m=>m.id===tab)?.label}</h2><p>{tab==="build"?"زیرساخت و کارخانه‌های کشور را توسعه دهید.":tab==="army"?"نیروهای زمینی و یگان‌های کشور را سازمان‌دهی کنید.":tab==="war"?"وضعیت جنگ و عملیات نظامی کشور را مدیریت کنید.":tab==="economy"?"خزانه، تولید و منابع ملی را مدیریت کنید.":"روابط خارجی و توافق‌های بین کشورها را بررسی کنید."}</p></div>{tab==="economy"?<div className="world-market-card"><div className="world-market-head"><b>بازار جهانی منابع</b><small>قیمت‌ها به واحد پول بازی</small></div><div className="world-market-prices">{(Object.keys(marketPrices) as Array<keyof typeof marketPrices>).map(key=><div key={key}><span>{resourceNames[key]}</span><b>{formatNumber(marketPrices[key])}</b><small>قیمت هر واحد</small></div>)}</div><label className="world-market-label">منبع مورد معامله</label><select value={tradeResource} onChange={e=>{setTradeResource(e.target.value as typeof tradeResource);setTradeMessage("");}}>{(Object.keys(resourceNames) as Array<keyof typeof resourceNames>).map(key=><option key={key} value={key}>{resourceNames[key]}</option>)}</select><label className="world-market-label">مقدار</label><input type="number" min="1" step="1" value={tradeAmount} onChange={e=>setTradeAmount(e.target.value)}/><div className="world-market-total">ارزش معامله: <b>{formatNumber(Math.max(0,Math.floor(Number(tradeAmount)||0))*marketPrices[tradeResource])} خزانه</b></div><div className="world-market-actions"><button onClick={()=>trade("buy")}>خرید منابع</button><button onClick={()=>trade("sell")}>فروش منابع</button><button className="world-market-upgrade" onClick={action}>توسعه استخراج · ۱۲۰</button></div>{tradeMessage&&<p className="world-market-message">{tradeMessage}</p>}<small className="world-market-note">موجودی معامله بر اساس منابع کشور تحت فرمان شما محاسبه می‌شود: {shownName(player)}.</small></div>:<div className="world-action-card"><b>{tab==="build"?"کارخانه صنعتی":tab==="army"?"گردان پیاده‌نظام":tab==="war"?"وضعیت عملیات":"روابط دیپلماتیک"}</b><strong>{tab==="build"?factories:tab==="army"?army:tab==="war"?"صلح":"۰ توافق"}</strong>{(tab==="build"||tab==="army")&&<button onClick={action}>{tab==="build"?"ساخت کارخانه · ۱۰۰ خزانه":"استخدام گردان · ۷۵ خزانه"}</button>}</div>}<button className="world-drawer-close" onClick={()=>setTab("map")}>بازگشت به نقشه ×</button></section>}
   </main>;
 }
