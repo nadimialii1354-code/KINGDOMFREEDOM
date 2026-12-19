@@ -89,3 +89,14 @@
 .world-detail-resource small{font-size:9px;line-height:1.8;color:#7f8a7e}
 .world-detail-row{align-items:flex-start}
 .world-detail-row b{max-width:58%;overflow-wrap:anywhere}
+
+.world-economy-box{display:grid;gap:0;margin-top:14px;padding:11px;border:1px solid rgba(216,189,125,.22);border-radius:5px;background:linear-gradient(145deg,rgba(31,48,39,.9),rgba(12,23,21,.9))}
+.world-economy-title{display:flex;flex-direction:column;gap:3px;padding-bottom:8px;border-bottom:1px solid rgba(216,189,125,.15)}
+.world-economy-title span{font-size:11px;color:#e2cf9e;font-weight:700}
+.world-economy-title small{font-size:8px;color:#899486}
+.world-economy-row{display:grid;grid-template-columns:1fr auto;align-items:center;gap:3px 8px;padding:7px 0;border-bottom:1px solid rgba(216,189,125,.09)}
+.world-economy-row span{font-size:10px;color:#b5b09e}
+.world-economy-row b{font-size:11px;color:#e4d2a7;font-variant-numeric:tabular-nums}
+.world-economy-row small{grid-column:1/-1;text-align:left;font-size:8px;color:#8eb18b;direction:ltr}
+.world-economy-industry{display:flex;justify-content:space-between;padding-top:9px;color:#b5b09e;font-size:10px}
+.world-economy-industry b{color:#d8bd7d;font-size:13px}
