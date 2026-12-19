@@ -571,7 +571,7 @@ export default function Home() {
     <main className="site-shell">
       <header className="topbar">
         <a className="brand" href="#"><span className="crown">♛</span><span>KINGDOM<span className="gold">FREEDOM</span><small>سلطنت آزادی</small></span></a>
-        <nav className="nav"><a className="nav-link" href="/front-war">FRONT WAR WW2</a>
+        <nav className="nav"><a className="nav-link" href="/front-war">FRONT WAR WW2</a><a className="nav-link" href="/world-command">WORLD COMMAND</a>
           <button className={tab === "music" ? "active" : ""} onClick={() => setTab("music")}>موسیقی</button>
           <button className={tab === "movies" ? "active" : ""} onClick={() => setTab("movies")}>فیلم و ویدیو</button>
           <button className={tab === "chat" ? "active" : ""} onClick={() => setTab("chat")}>گفت‌وگو</button>
