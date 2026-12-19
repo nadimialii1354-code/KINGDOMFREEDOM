@@ -132,3 +132,15 @@
 .world-build-card>button{width:100%;margin-top:auto;padding:9px 5px;border:1px solid rgba(216,189,125,.35);border-radius:4px;background:#354b39;color:#e9dfc6;font-size:10px}
 .world-build-grid>.world-market-message{grid-column:1/-1}
 @media(max-width:680px){.world-build-grid{grid-template-columns:1fr;width:100%}.world-build-card{padding:12px}}
+
+.world-diplomacy-card{width:min(520px,100%);max-height:min(72vh,650px);overflow:auto;padding:17px;border:1px solid rgba(216,189,125,.28);border-radius:7px;background:linear-gradient(145deg,#1c2b24,#0d1918);display:grid;gap:12px;box-shadow:0 12px 35px #0005}
+.world-diplomacy-status{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:12px;border:1px solid rgba(216,189,125,.16);border-radius:5px;background:#101b18}
+.world-diplomacy-status span{font-size:9px;color:#8f9a8b}
+.world-diplomacy-status b{font-size:12px;color:#e4d2a7}
+.world-diplomacy-deals{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.world-diplomacy-deals>div{display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid rgba(216,189,125,.2);border-radius:5px;background:#111d19}
+.world-diplomacy-deals b{font-size:12px;color:#e5d2a0}
+.world-diplomacy-deals small{min-height:34px;font-size:9px;line-height:1.8;color:#9da997}
+.world-diplomacy-deals button{margin-top:auto;padding:9px 6px;border:1px solid rgba(216,189,125,.35);border-radius:4px;background:#354b39;color:#e9dfc6;font-size:10px}
+.world-diplomacy-deals button:disabled{opacity:.55;background:#29332d;color:#a6aa9d;cursor:not-allowed}
+@media(max-width:680px){.world-diplomacy-card{max-height:none;padding:12px}.world-diplomacy-deals{grid-template-columns:1fr}}
