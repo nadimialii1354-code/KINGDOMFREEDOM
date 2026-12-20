@@ -207,3 +207,19 @@
 .world-commander-marker{transition:cx .45s ease,cy .45s ease}
 .world-frontline-label{font-size:10px}
 @keyframes world-route-flow{to{stroke-dashoffset:-38}}
+
+/* HOI-inspired strategic atlas: relief, climate and atmospheric scale */
+.world-main{grid-template-columns:205px minmax(0,1fr) 220px;gap:8px;padding:8px}
+.world-map-area{box-shadow:inset 0 0 50px #0007,0 12px 35px #0005}
+.world-map-frame{background:radial-gradient(ellipse at 50% 45%,#20495a 0%,#102d3a 62%,#081923 100%)}
+.world-map-svg{transform:scale(1.12);transform-origin:50% 50%;overflow:visible}
+.world-country-shape{filter:drop-shadow(0 1px 1px #07130f);transition:fill .2s,filter .2s,opacity .2s}
+.world-country-shape:hover{filter:drop-shadow(0 0 5px #e8d39b) brightness(1.18)}
+.world-terrain{mix-blend-mode:screen}
+.world-cloud{animation:world-cloud-drift 42s linear infinite}
+@keyframes world-cloud-drift{0%{transform:translateX(-42px)}50%{transform:translateX(35px)}100%{transform:translateX(-42px)}}
+.world-map-heading{background:linear-gradient(90deg,#1a2b27,#213a36 55%,#172723)}
+.world-map-footer{background:#14231f}
+@media(min-width:1500px){.world-main{grid-template-columns:230px minmax(0,1fr) 250px;gap:11px;padding:11px}}
+@media(max-width:1000px){.world-main{grid-template-columns:175px minmax(0,1fr)}}
+@media(max-width:680px){.world-main{grid-template-columns:1fr;grid-template-rows:130px minmax(0,1fr)}.world-map-svg{transform:scale(1.04)}}
