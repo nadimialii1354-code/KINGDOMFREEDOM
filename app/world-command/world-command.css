@@ -191,3 +191,12 @@
 .world-commander-orders button.active{background:#66502e;color:#fff0c8;border-color:#c5a66a}
 .world-commander-orders button:disabled{opacity:.35}
 @media(max-width:680px){.world-army-center{max-height:none;padding:12px}.world-commanders-list{grid-template-columns:1fr}.world-army-overview b{font-size:17px}}
+
+/* Frontline command overlay */
+.world-frontlines{pointer-events:none}
+.world-frontline-attack{fill:none;stroke:#e16f55;stroke-width:3;stroke-dasharray:10 6;opacity:.92;vector-effect:non-scaling-stroke;filter:drop-shadow(0 0 5px #d94d36)}
+.world-frontline-defend{fill:none;stroke:#72b6a0;stroke-width:3;stroke-dasharray:5 5;opacity:.9;vector-effect:non-scaling-stroke;filter:drop-shadow(0 0 5px #65b89a)}
+.world-commander-marker{fill:#315b50;stroke:#c9e0bd;stroke-width:2;vector-effect:non-scaling-stroke;filter:drop-shadow(0 0 5px #000)}
+.world-commander-marker.attacking{fill:#9b4032;stroke:#ffd0a3}
+.world-commander-marker-text{fill:#fff7dd;font:700 11px Tahoma,sans-serif}
+.world-frontline-label{fill:#fff0c7;font:700 11px Tahoma,sans-serif;paint-order:stroke;stroke:#10201c;stroke-width:3px;stroke-linejoin:round}
