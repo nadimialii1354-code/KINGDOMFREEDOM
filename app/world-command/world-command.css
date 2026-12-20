@@ -200,3 +200,10 @@
 .world-commander-marker.attacking{fill:#9b4032;stroke:#ffd0a3}
 .world-commander-marker-text{fill:#fff7dd;font:700 11px Tahoma,sans-serif}
 .world-frontline-label{fill:#fff0c7;font:700 11px Tahoma,sans-serif;paint-order:stroke;stroke:#10201c;stroke-width:3px;stroke-linejoin:round}
+
+
+/* Geographic route and advancing unit markers */
+.world-frontline-attack{stroke-dasharray:12 7;animation:world-route-flow 1.2s linear infinite}
+.world-commander-marker{transition:cx .45s ease,cy .45s ease}
+.world-frontline-label{font-size:10px}
+@keyframes world-route-flow{to{stroke-dashoffset:-38}}
