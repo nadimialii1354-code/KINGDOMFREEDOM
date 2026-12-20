@@ -173,15 +173,23 @@ export default function WorldCommandPage() {
 
   useEffect(()=>{
     let active=true;
-    const loadCountryFacts=async()=>{
-      const urls=["https://restcountries.com/v3.1/all?fields=name,capital,population,area,region,subregion,cca2,cca3,flags","https://restcountries.com/v3.1/all?fields=name,capital,population,area,region,subregion,cca2,flags"];
-      for(const url of urls){try{const response=await fetch(url,{cache:"no-store"});if(!response.ok)continue;const rows=await response.json() as RestCountry[];if(!Array.isArray(rows))continue;const facts:Record<string,CountryInfo>={};
-        for(const row of rows){const common=row.name?.common,cca2=row.cca2?.toUpperCase();if(!common)continue;facts[normalizeCountryName(common)]={capital:row.capital?.[0]??"—",population:row.population??0,area:row.area??0,region:row.region??"—",subregion:row.subregion??"—",common,cca2:cca2??"",flag:row.flags?.svg??row.flags?.png??(cca2?"https://flagcdn.com/w320/"+cca2.toLowerCase()+".png":"")};}
-        if(active&&Object.keys(facts).length>150){setCountryFacts(facts);return;}
-      }catch{/* try the next public endpoint */}}
-    };
-    loadCountryFacts();
-    fetch("https://cdn.jsdelivr.net/npm/world-atlas@2/countries-50m.json").then(r=>{if(!r.ok)throw new Error("map");return r.json();}).then(data=>{if(active)setCountries(buildCountries(data as Topology));}).catch(()=>{if(active)setLoadError("بارگذاری نقشه جهان ناموفق بود. اتصال اینترنت را بررسی و صفحه را تازه‌سازی کنید.");});
+    fetch("/api/countries",{cache:"no-store"})
+      .then(response=>{if(!response.ok)throw new Error("country data");return response.json();})
+      .then((payload:{countries?:Array<{name:string;capital:string;population:number;area:number;region:string;subregion:string;cca2:string;flag:string}>})=>{
+        if(!active||!Array.isArray(payload.countries))return;
+        const facts:Record<string,CountryInfo>={};
+        for(const row of payload.countries){
+          const common=row.name,cca2=(row.cca2??"").toUpperCase();
+          if(!common)continue;
+          facts[normalizeCountryName(common)]={capital:row.capital||"—",population:Number(row.population)||0,area:Number(row.area)||0,region:row.region||"—",subregion:row.subregion||"—",common,cca2,flag:row.flag||(cca2?"https://flagcdn.com/w320/"+cca2.toLowerCase()+".png":"")};
+        }
+        if(Object.keys(facts).length>150)setCountryFacts(facts);
+      })
+      .catch(error=>console.warn("Country intelligence could not load",error));
+    fetch("https://cdn.jsdelivr.net/npm/world-atlas@2/countries-50m.json")
+      .then(r=>{if(!r.ok)throw new Error("map");return r.json();})
+      .then(data=>{if(active)setCountries(buildCountries(data as Topology));})
+      .catch(()=>{if(active)setLoadError("بارگذاری نقشه جهان ناموفق بود. اتصال اینترنت را بررسی و صفحه را تازه‌سازی کنید.");});
     return()=>{active=false;};
   },[]);
 
