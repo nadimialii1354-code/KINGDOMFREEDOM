@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import "./world-command.css";
 
 type Arc = [number, number][];
-type Country = { id: string; name: string; path: string; center: [number, number] };
+type Country = { id: string; name: string; path: string; center: [number, number]; neighbors: string[] };
 type CountryInfo = { capital: string; population: number; area: number; region: string; subregion: string; common: string };
 type RestCountry = { name?: { common?: string; official?: string }; capital?: string[]; population?: number; area?: number; region?: string; subregion?: string; cca3?: string };
 type Economy = {
