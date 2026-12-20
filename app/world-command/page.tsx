@@ -213,6 +213,7 @@ export default function WorldCommandPage() {
   const moveMapDrag=(e:React.PointerEvent<HTMLDivElement>)=>{if(!dragStart.current)return;const rect=e.currentTarget.getBoundingClientRect();const dx=(e.clientX-dragStart.current.x)*1200/rect.width/zoom;const dy=(e.clientY-dragStart.current.y)*600/rect.height/zoom;if(Math.abs(dx)+Math.abs(dy)>3)moved.current=true;setPan({x:dragStart.current.panX-dx,y:dragStart.current.panY-dy});};
   const stopMapDrag=()=>{dragStart.current=null;};
   const shownName=(name:string)=>faNames[name]??name;
+  const toMapPoint=(country:Country):[number,number]=>[(country.center[0]+180)/360*1200,(90-country.center[1])/180*600];
   const chooseCountry=(name:string)=>{setSelected(name);};
   const makeFull=async()=>{try{if(!document.fullscreenElement){await document.documentElement.requestFullscreen();setFullscreen(true);}else{await document.exitFullscreen();setFullscreen(false);}}catch{setFullscreen(false);}};
   const action=()=>{if(tab==="build"&&treasury>=100){setTreasury(v=>v-100);setFactories(v=>v+1);}else if(tab==="army"&&treasury>=75){setTreasury(v=>v-75);setArmy(v=>v+1);}else if(tab==="economy"&&treasury>=120){setTreasury(v=>v-120);setEconomyByCountry(prev=>{const e=prev[selected]??makeEconomy(selected,currentInfo);return {...prev,[selected]:{...e,oilRate:Math.ceil(e.oilRate*1.15),steelRate:Math.ceil(e.steelRate*1.15),coalRate:Math.ceil(e.coalRate*1.15),aluminumRate:Math.ceil(e.aluminumRate*1.15),industry:e.industry+1}};});}};
@@ -333,6 +334,21 @@ export default function WorldCommandPage() {
             <rect width="1200" height="600" fill="#0c2630"/><rect width="1200" height="600" fill="url(#world-grid)"/>
             <g fill="none" stroke="#83a5a1" strokeOpacity=".22" strokeWidth="1">{Array.from({length:11},(_,i)=><path key={"lat"+i} d={"M0 "+(i*60)+"H1200"}/>)}{Array.from({length:21},(_,i)=><path key={"lon"+i} d={"M"+(i*60)+" 0V600"}/>)}</g>
             <g>{mapCountries.map(c=><path key={c.id} d={c.path} fill={c.name===player?"#b78d4b":c.name===selected?"#e0c27e":"#536e61"} fillOpacity={c.name===selected?1:.88} stroke={c.name===selected?"#fff0b4":"#b3c2a4"} strokeWidth={c.name===selected?1.7:.65} vectorEffect="non-scaling-stroke" className="world-country-shape" onClick={()=>{if(!moved.current)chooseCountry(c.name);}}><title>{shownName(c.name)} · {c.name}</title></path>)}</g>
+            <g className="world-frontlines">
+              {commanders.filter(c=>c.order!=="reserve"&&c.frontCountry).map(c=>{
+                const origin=countries.find(x=>x.name===player);
+                const target=countries.find(x=>x.name===c.frontCountry);
+                if(!origin||!target)return null;
+                const [x1,y1]=toMapPoint(origin),[x2,y2]=toMapPoint(target);
+                const attacking=c.order==="attack";
+                return <g key={"front-"+c.id}>
+                  <path d={`M ${x1} ${y1} L ${x2} ${y2}`} className={attacking?"world-frontline-attack":"world-frontline-defend"}/>
+                  <circle cx={x2} cy={y2} r="13" className={attacking?"world-commander-marker attacking":"world-commander-marker"}/>
+                  <text x={x2} y={y2+4} textAnchor="middle" className="world-commander-marker-text">{commanderSize(c)}</text>
+                  <text x={x2+17} y={y2-15} className="world-frontline-label">{c.name}</text>
+                </g>;
+              })}
+            </g>
             <g fill="#d5c69c" fontSize="13" opacity=".58" letterSpacing="3"><text x="130" y="300">PACIFIC OCEAN</text><text x="535" y="530">INDIAN OCEAN</text><text x="880" y="300">PACIFIC OCEAN</text></g>
           </svg>:<div className="world-loading">{loadError||"در حال دریافت نقشه دقیق کشورهای جهان..."}</div>}
           <div className="world-map-controls"><button onClick={()=>zoomBy(.25)} aria-label="بزرگ‌نمایی">＋</button><button onClick={()=>zoomBy(-.25)} aria-label="کوچک‌نمایی">−</button><button onClick={()=>{setZoom(1);setPan({x:0,y:0});}} aria-label="بازنشانی نقشه">↺</button><small>{Math.round(zoom*100)}٪</small></div><div className="world-map-compass">N<br/>▲</div>
