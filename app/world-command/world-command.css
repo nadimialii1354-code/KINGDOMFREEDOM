@@ -163,3 +163,31 @@
 .world-war-conquests>div{display:flex;flex-wrap:wrap;gap:6px}
 .world-war-conquests span{padding:5px 8px;border:1px solid rgba(130,178,141,.3);border-radius:4px;background:#20372b;color:#c9dfc5;font-size:10px}
 @media(max-width:680px){.world-war-card{max-height:none;padding:12px}.world-war-stats b{font-size:17px}.world-war-actions{grid-template-columns:1fr}}
+
+.world-army-center{width:min(720px,100%);max-height:min(76vh,720px);overflow:auto;padding:17px;border:1px solid rgba(216,189,125,.3);border-radius:7px;background:linear-gradient(145deg,#1c2b24,#0d1918);display:grid;gap:12px;box-shadow:0 12px 35px #0005}
+.world-army-overview{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.world-army-overview>div{display:grid;gap:5px;padding:10px;border:1px solid rgba(216,189,125,.17);border-radius:5px;background:#101b18;text-align:center}
+.world-army-overview span{font-size:9px;color:#9da997}
+.world-army-overview b{font:700 21px Georgia;color:#e4c982}
+.world-commander-create,.world-recruit-box{display:grid;gap:7px;padding:12px;border:1px solid rgba(216,189,125,.17);border-radius:5px;background:#101b18}
+.world-commander-create label,.world-commander-card label{font-size:10px;color:#bdb49b}
+.world-commander-create input,.world-recruit-box select,.world-commander-card select{width:100%;padding:9px;border:1px solid rgba(216,189,125,.22);border-radius:4px;background:#0b1513;color:#eadbb7;font-size:11px}
+.world-commander-create button,.world-recruit-button{padding:9px;border:1px solid rgba(216,189,125,.35);border-radius:4px;background:#354b39;color:#e9dfc6;font-size:10px}
+.world-commander-create button:disabled,.world-recruit-button:disabled{opacity:.45}
+.world-recruit-box>b{font-size:11px;color:#e5d2a0}
+.world-recruit-box small{font-size:9px;line-height:1.8;color:#9da997}
+.world-commanders-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.world-commander-card{display:grid;align-content:start;gap:9px;padding:12px;border:1px solid rgba(216,189,125,.22);border-radius:5px;background:linear-gradient(145deg,#17251f,#0e1917)}
+.world-commander-title{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.world-commander-title b{font-size:12px;color:#e5d2a0}
+.world-commander-title span{font-size:10px;color:#d5bd80}
+.world-commander-units{display:flex;flex-wrap:wrap;gap:5px}
+.world-commander-units span{padding:4px 6px;border:1px solid rgba(216,189,125,.16);border-radius:3px;background:#22332b;color:#c6d0b9;font-size:9px}
+.world-commander-units small,.world-commander-card>small{font-size:9px;color:#9da997;line-height:1.8}
+.world-commander-meter{height:5px;overflow:hidden;border-radius:5px;background:#344038}
+.world-commander-meter i{display:block;height:100%;background:linear-gradient(90deg,#7d9b68,#d8bd7d)}
+.world-commander-orders{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.world-commander-orders button{padding:7px 3px;border:1px solid rgba(216,189,125,.22);border-radius:4px;background:#26352f;color:#cfc6aa;font-size:9px}
+.world-commander-orders button.active{background:#66502e;color:#fff0c8;border-color:#c5a66a}
+.world-commander-orders button:disabled{opacity:.35}
+@media(max-width:680px){.world-army-center{max-height:none;padding:12px}.world-commanders-list{grid-template-columns:1fr}.world-army-overview b{font-size:17px}}
