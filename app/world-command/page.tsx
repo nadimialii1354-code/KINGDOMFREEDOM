@@ -365,9 +365,28 @@ export default function WorldCommandPage() {
         <div className="world-map-frame" onWheel={handleMapWheel} onPointerDown={startMapDrag} onPointerMove={moveMapDrag} onPointerUp={stopMapDrag} onPointerCancel={stopMapDrag}>
           {countries.length>0?<svg className="world-map-svg" viewBox={mapViewBox} role="img" aria-label="نقشه واقعی مرز کشورهای جهان">
             <defs><pattern id="world-grid" width="60" height="60" patternUnits="userSpaceOnUse"><path d="M60 0H0V60" fill="none" stroke="#8ab2a1" strokeOpacity=".13" strokeWidth="1"/></pattern><filter id="country-glow"><feGaussianBlur stdDeviation="3" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
-            <rect width="1200" height="600" fill="#0c2630"/><rect width="1200" height="600" fill="url(#world-grid)"/>
-            <g fill="none" stroke="#83a5a1" strokeOpacity=".22" strokeWidth="1">{Array.from({length:11},(_,i)=><path key={"lat"+i} d={"M0 "+(i*60)+"H1200"}/>)}{Array.from({length:21},(_,i)=><path key={"lon"+i} d={"M"+(i*60)+" 0V600"}/>)}</g>
-            <g>{mapCountries.map(c=><path key={c.id} d={c.path} fill={c.name===player?"#b78d4b":c.name===selected?"#e0c27e":"#536e61"} fillOpacity={c.name===selected?1:.88} stroke={c.name===selected?"#fff0b4":"#b3c2a4"} strokeWidth={c.name===selected?1.7:.65} vectorEffect="non-scaling-stroke" className="world-country-shape" onClick={()=>{if(!moved.current)chooseCountry(c.name);}}><title>{shownName(c.name)} · {c.name}</title></path>)}</g>
+            <defs>
+              <linearGradient id="world-ocean" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#173e4b"/><stop offset=".55" stopColor="#0c2937"/><stop offset="1" stopColor="#081b2b"/></linearGradient>
+              <linearGradient id="land-relief" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#78916a"/><stop offset="1" stopColor="#354e43"/></linearGradient>
+              <pattern id="terrain-grass" width="34" height="28" patternUnits="userSpaceOnUse"><path d="M4 22l4-8 3 8m8 0 3-10 4 10" stroke="#b2c58a" strokeOpacity=".23" fill="none" strokeWidth="1.4"/></pattern>
+              <pattern id="terrain-desert" width="42" height="24" patternUnits="userSpaceOnUse"><path d="M0 17q10-8 21 0t21 0M5 6q8-5 16 0" stroke="#e4c27b" strokeOpacity=".42" fill="none" strokeWidth="1.2"/></pattern>
+              <pattern id="terrain-forest" width="30" height="30" patternUnits="userSpaceOnUse"><path d="M8 22l6-13 6 13zM19 27l5-11 5 11z" fill="#183b30" fillOpacity=".5" stroke="#9cb17a" strokeOpacity=".2"/></pattern>
+              <filter id="terrain-soft"><feGaussianBlur stdDeviation="1.1"/></filter>
+            </defs>
+            <rect width="1200" height="600" fill="url(#world-ocean)"/><rect width="1200" height="600" fill="url(#world-grid)"/>
+            <g fill="none" stroke="#83a5a1" strokeOpacity=".12" strokeWidth="1">{Array.from({length:11},(_,i)=><path key={"lat"+i} d={"M0 "+(i*60)+"H1200"}/>)}{Array.from({length:21},(_,i)=><path key={"lon"+i} d={"M"+(i*60)+" 0V600"}/>)}</g>
+            <g className="world-landmass">{mapCountries.map(c=><path key={c.id} d={c.path} fill={c.name===player?"#b78d4b":c.name===selected?"#d6c18b":"url(#land-relief)"} fillOpacity={c.name===selected?1:.96} stroke={c.name===selected?"#fff0b4":"#c0c6a0"} strokeWidth={c.name===selected?2:.9} vectorEffect="non-scaling-stroke" className="world-country-shape" onClick={()=>{if(!moved.current)chooseCountry(c.name);}}><title>{shownName(c.name)} · {c.name}</title></path>)}</g>
+            <g className="world-terrain" pointerEvents="none">
+              <path d="M120 105q70-45 130 2t110 8q-30 55-100 44t-140-54M515 105q90-38 170 10t100 55q-80 22-140-12t-130-53M760 360q80-35 160 8t110 55q-95 30-170-5t-100-58" fill="url(#terrain-forest)" opacity=".65"/>
+              <path d="M425 205q55-42 115-6t70 65q-65 34-125 3t-60-62M750 275q85-38 150 10t70 72q-80 25-145-10t-75-72M925 405q60-28 115 5t55 54q-65 20-115-5t-55-54" fill="url(#terrain-desert)" opacity=".72"/>
+              <g fill="#c1c8b1" stroke="#56675c" strokeWidth="2" opacity=".78">
+                {Array.from({length:22},(_,i)=>{const x=70+(i*137)%1060,y=65+(i*83)%450;return <path key={"peak"+i} d={`M${x-19} ${y+17}l19-34 19 34-13-8-6 8-7-8z`}/>;})}
+              </g>
+              <g className="world-clouds" fill="#e5eee9" opacity=".28" filter="url(#terrain-soft)">
+                {Array.from({length:9},(_,i)=>{const x=80+i*132,y=95+(i%3)*155;return <g key={"cloud"+i} className="world-cloud" style={{animationDelay:`${i*-3}s`}}><ellipse cx={x} cy={y} rx="32" ry="10"/><ellipse cx={x-13} cy={y-5} rx="17" ry="12"/><ellipse cx={x+10} cy={y-7} rx="20" ry="14"/></g>;})}
+              </g>
+              <g fill="#f1d49a" opacity=".5" fontSize="12" letterSpacing="2"><text x="820" y="335">ARID DESERT</text><text x="160" y="470">GRASSLANDS</text></g>
+            </g>
             <g className="world-frontlines">
               {commanders.filter(c=>c.order!=="reserve"&&c.frontCountry).map(c=>{
                 const origin=countries.find(x=>x.name===player);
