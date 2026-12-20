@@ -144,3 +144,22 @@
 .world-diplomacy-deals button{margin-top:auto;padding:9px 6px;border:1px solid rgba(216,189,125,.35);border-radius:4px;background:#354b39;color:#e9dfc6;font-size:10px}
 .world-diplomacy-deals button:disabled{opacity:.55;background:#29332d;color:#a6aa9d;cursor:not-allowed}
 @media(max-width:900px){.world-diplomacy-deals{grid-template-columns:1fr 1fr}}\n@media(max-width:680px){.world-diplomacy-card{max-height:none;padding:12px}.world-diplomacy-deals{grid-template-columns:1fr}}
+
+.world-war-card{width:min(560px,100%);max-height:min(74vh,680px);overflow:auto;padding:17px;border:1px solid rgba(216,189,125,.3);border-radius:7px;background:linear-gradient(145deg,#1c2b24,#0d1918);display:grid;gap:12px;box-shadow:0 12px 35px #0005}
+.world-war-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.world-war-stats>div{display:grid;gap:5px;padding:11px 7px;border:1px solid rgba(216,189,125,.17);border-radius:5px;background:#101b18;text-align:center}
+.world-war-stats span,.world-war-target span{font-size:9px;color:#9da997}
+.world-war-stats b{font:700 20px Georgia;color:#e4c982}
+.world-war-target{display:grid;gap:6px;padding:12px;border:1px solid rgba(216,189,125,.18);border-radius:5px;background:#101b18}
+.world-war-target b{font-size:13px;color:#e4d2a7}
+.world-war-target small{font-size:9px;color:#c6a96d}
+.world-war-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.world-war-actions button{padding:10px 7px;border:1px solid rgba(216,189,125,.35);border-radius:4px;background:#68402e;color:#f1dfc2;font-size:10px}
+.world-war-actions button:nth-child(2){background:#354b39}
+.world-war-actions button.world-war-peace{grid-column:1/-1;background:#33404a}
+.world-war-actions button:disabled{opacity:.45;cursor:not-allowed}
+.world-war-conquests{display:grid;gap:8px;padding:11px;border:1px solid rgba(216,189,125,.17);border-radius:5px;background:#101b18}
+.world-war-conquests>b{font-size:11px;color:#e5d2a0}
+.world-war-conquests>div{display:flex;flex-wrap:wrap;gap:6px}
+.world-war-conquests span{padding:5px 8px;border:1px solid rgba(130,178,141,.3);border-radius:4px;background:#20372b;color:#c9dfc5;font-size:10px}
+@media(max-width:680px){.world-war-card{max-height:none;padding:12px}.world-war-stats b{font-size:17px}.world-war-actions{grid-template-columns:1fr}}
