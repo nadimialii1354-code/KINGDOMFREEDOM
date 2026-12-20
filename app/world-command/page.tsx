@@ -5,8 +5,8 @@ import "./world-command.css";
 
 type Arc = [number, number][];
 type Country = { id: string; name: string; path: string; center: [number, number]; neighbors: string[] };
-type CountryInfo = { capital: string; population: number; area: number; region: string; subregion: string; common: string };
-type RestCountry = { name?: { common?: string; official?: string }; capital?: string[]; population?: number; area?: number; region?: string; subregion?: string; cca3?: string };
+type CountryInfo = { capital: string; population: number; area: number; region: string; subregion: string; common: string; cca2: string; flag: string };
+type RestCountry = { name?: { common?: string; official?: string }; capital?: string[]; population?: number; area?: number; region?: string; subregion?: string; cca2?: string; cca3?: string; flags?: { svg?: string; png?: string } };
 type Economy = {
   oil: number; steel: number; coal: number; aluminum: number; manpower: number; industry: number;
   oilRate: number; steelRate: number; coalRate: number; aluminumRate: number; manpowerRate: number;
@@ -173,16 +173,25 @@ export default function WorldCommandPage() {
 
   useEffect(()=>{
     let active=true;
-    fetch("https://restcountries.com/v3.1/all?fields=name,capital,population,area,region,subregion,cca3")
-      .then(r=>{if(!r.ok)throw new Error("country data");return r.json();})
-      .then((rows:RestCountry[])=>{if(!active)return;const facts:Record<string,CountryInfo>={};for(const row of rows){const common=row.name?.common;if(!common)continue;facts[normalizeCountryName(common)]={capital:row.capital?.[0]??"—",population:row.population??0,area:row.area??0,region:row.region??"—",subregion:row.subregion??"—",common};}setCountryFacts(facts);})
-      .catch(()=>{});
-    fetch("https://cdn.jsdelivr.net/npm/world-atlas@2/countries-50m.json")
-      .then(r=>{if(!r.ok)throw new Error("map");return r.json();})
-      .then(data=>{if(active)setCountries(buildCountries(data as Topology));})
-      .catch(()=>{if(active)setLoadError("بارگذاری نقشه جهان ناموفق بود. اتصال اینترنت را بررسی و صفحه را تازه‌سازی کنید.");});
+    const loadCountryFacts=async()=>{
+      const urls=["https://restcountries.com/v3.1/all?fields=name,capital,population,area,region,subregion,cca2,cca3,flags","https://restcountries.com/v3.1/all?fields=name,capital,population,area,region,subregion,cca2,flags"];
+      for(const url of urls){try{const response=await fetch(url,{cache:"no-store"});if(!response.ok)continue;const rows=await response.json() as RestCountry[];if(!Array.isArray(rows))continue;const facts:Record<string,CountryInfo>={};
+        for(const row of rows){const common=row.name?.common,cca2=row.cca2?.toUpperCase();if(!common)continue;facts[normalizeCountryName(common)]={capital:row.capital?.[0]??"—",population:row.population??0,area:row.area??0,region:row.region??"—",subregion:row.subregion??"—",common,cca2:cca2??"",flag:row.flags?.svg??row.flags?.png??(cca2?"https://flagcdn.com/w320/"+cca2.toLowerCase()+".png":"")};}
+        if(active&&Object.keys(facts).length>150){setCountryFacts(facts);return;}
+      }catch{/* try the next public endpoint */}}
+    };
+    loadCountryFacts();
+    fetch("https://cdn.jsdelivr.net/npm/world-atlas@2/countries-50m.json").then(r=>{if(!r.ok)throw new Error("map");return r.json();}).then(data=>{if(active)setCountries(buildCountries(data as Topology));}).catch(()=>{if(active)setLoadError("بارگذاری نقشه جهان ناموفق بود. اتصال اینترنت را بررسی و صفحه را تازه‌سازی کنید.");});
     return()=>{active=false;};
   },[]);
+
+  useEffect(()=>{
+    if(!selected||countryFacts[normalizeCountryName(countryAliases[selected]??selected)])return;
+    let active=true;const name=countryAliases[selected]??selected;
+    fetch("https://restcountries.com/v3.1/name/"+encodeURIComponent(name),{cache:"no-store"}).then(r=>{if(!r.ok)throw new Error("country lookup");return r.json();}).then((rows:RestCountry[])=>{
+      if(!active||!Array.isArray(rows))return;setCountryFacts(prev=>{const next={...prev};for(const row of rows){const common=row.name?.common,cca2=row.cca2?.toUpperCase();if(!common)continue;next[normalizeCountryName(common)]={capital:row.capital?.[0]??"—",population:row.population??0,area:row.area??0,region:row.region??"—",subregion:row.subregion??"—",common,cca2:cca2??"",flag:row.flags?.svg??row.flags?.png??(cca2?"https://flagcdn.com/w320/"+cca2.toLowerCase()+".png":"")};}return next;});
+    }).catch(()=>{});return()=>{active=false;};
+  },[selected,countryFacts]);
 
   useEffect(()=>{
     try{
@@ -415,7 +424,7 @@ export default function WorldCommandPage() {
       </section>
       <aside className="world-detail-panel">
         <small>COUNTRY INTELLIGENCE</small>
-        <div className="world-country-emblem">♜</div>
+        <div className="world-country-emblem">{currentInfo?.flag?<img src={currentInfo.flag} alt={"پرچم "+shownName(selected)} referrerPolicy="no-referrer"/>:<span>{currentInfo?.cca2?String.fromCodePoint(...currentInfo.cca2.toUpperCase().split("").map(c=>127397+c.charCodeAt(0))):"♜"}</span>}</div>
         <h2>{current?shownName(current.name):shownName(selected)}</h2>
         <p className="world-country-en">{selected}</p>
         <div className="world-detail-rule"/>
