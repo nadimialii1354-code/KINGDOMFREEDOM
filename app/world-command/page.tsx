@@ -113,6 +113,37 @@ const countryAliases: Record<string,string> = {
   "The Gambia":"Gambia"
 };
 
+// نام کشورها در منابع مختلف (REST Countries، World Bank و نقشه) ممکن است متفاوت باشد.
+const countryInfoNameVariants: Record<string,string[]> = {
+  Russia:["Russian Federation"],
+  Iran:["Iran, Islamic Rep.","Islamic Republic of Iran"],
+  "United States":["United States of America","United States"],
+  "South Korea":["Korea, Rep.","Republic of Korea"],
+  "North Korea":["Korea, Dem. People's Rep.","Democratic People's Republic of Korea"],
+  Egypt:["Egypt, Arab Rep."],
+  Syria:["Syrian Arab Republic"],
+  Venezuela:["Venezuela, RB"],
+  Yemen:["Yemen, Rep."],
+  "Slovakia":["Slovak Republic"],
+  Kyrgyzstan:["Kyrgyz Republic"],
+  Laos:["Lao PDR","Lao People's Democratic Republic"],
+  Brunei:["Brunei Darussalam"],
+  "The Bahamas":["Bahamas, The"],
+  Gambia:["Gambia, The"],
+  "DR Congo":["Congo, Dem. Rep.","Democratic Republic of the Congo"],
+  "Republic of the Congo":["Congo, Rep."],
+  "Côte d'Ivoire":["Cote d'Ivoire","Côte d’Ivoire"],
+  Turkey:["Türkiye"],
+  "United Arab Emirates":["UAE"]
+};
+function getCountryInfo(name:string,facts:Record<string,CountryInfo>){
+  const canonical=countryAliases[name]??name;
+  const names=[canonical,name,...(countryInfoNameVariants[canonical]??[])];
+  const keys=new Set(names.map(normalizeCountryName));
+  for(const key of keys)if(facts[key])return facts[key];
+  return Object.values(facts).find(info=>keys.has(normalizeCountryName(info.common)));
+}
+
 function continentOf(country: Country) {
   const [lon,lat]=country.center;
   if (lat > 35 && lon > -25 && lon < 60) return "اروپا";
@@ -199,7 +230,7 @@ export default function WorldCommandPage() {
   },[]);
 
   useEffect(()=>{
-    if(!selected||countryFacts[normalizeCountryName(countryAliases[selected]??selected)])return;
+    if(!selected||getCountryInfo(selected,countryFacts))return;
     let active=true;const name=countryAliases[selected]??selected;
     fetch("https://restcountries.com/v3.1/name/"+encodeURIComponent(name),{cache:"no-store"}).then(r=>{if(!r.ok)throw new Error("country lookup");return r.json();}).then((rows:RestCountry[])=>{
       if(!active||!Array.isArray(rows))return;setCountryFacts(prev=>{const next={...prev};for(const row of rows){const common=row.name?.common,cca2=row.cca2?.toUpperCase();if(!common)continue;next[normalizeCountryName(common)]={capital:row.capital?.[0]??"—",population:row.population??0,area:row.area??0,region:row.region??"—",subregion:row.subregion??"—",common,cca2:cca2??"",flag:row.flags?.svg??row.flags?.png??(cca2?"https://flagcdn.com/w320/"+cca2.toLowerCase()+".png":"")};}return next;});
@@ -250,12 +281,12 @@ export default function WorldCommandPage() {
     }catch(error){console.warn("Save data could not be stored",error);}
   },[saveLoaded,player,selected,factories,powerPlants,farms,army,treasury,day,economyByCountry,diplomaticDeals,atWarWith,conqueredCountries,occupationPolicies,unrestByCountry,territoryDevelopment,provinceManagement,domesticUnrest,commanders,aiByCountry]);
 
-  useEffect(()=>{if(!countries.length)return;setEconomyByCountry(prev=>{const next={...prev};for(const c of countries){if(!next[c.name])next[c.name]=makeEconomy(c.name,countryFacts[normalizeCountryName(countryAliases[c.name]??c.name)]);}return next;});},[countries,countryFacts]);
+  useEffect(()=>{if(!countries.length)return;setEconomyByCountry(prev=>{const next={...prev};for(const c of countries){if(!next[c.name])next[c.name]=makeEconomy(c.name,getCountryInfo(c.name,countryFacts));}return next;});},[countries,countryFacts]);
   useEffect(()=>{const t=window.setInterval(()=>{const activeDeals=Object.entries(diplomaticDeals).filter(([key])=>key.split("|").includes(player)).map(([,deals])=>deals);const tradePartners=activeDeals.filter(deals=>deals.includes("trade")).length;const allies=activeDeals.filter(deals=>deals.includes("alliance")).length;setDay(d=>d+1);const rebellious=conqueredCountries.filter(name=>(unrestByCountry[name]??20)>=100);if(rebellious.length){setConqueredCountries(prev=>prev.filter(name=>!rebellious.includes(name)));setTradeMessage("شورش در "+rebellious.map(shownName).join("، ")+" رخ داد و کنترل این سرزمین از دست رفت.");}const occupiedIncome=conqueredCountries.reduce((sum,name)=>{const e=economyByCountry[name]??makeEconomy(name);const policy=occupationPolicies[name]??"autonomy";const d=territoryDevelopment[name]??{cities:1,industrialZones:0,infrastructure:0};return sum+(policy==="extract"?8+e.industry:policy==="integrate"?4+Math.round(e.industry*.6):2+Math.round(e.industry*.35))+d.cities*2+d.industrialZones*5+d.infrastructure*2;},0);const domesticIncome=Object.entries(provinceManagement).filter(([key])=>key.startsWith(player+"::")).reduce((sum,[,p])=>sum+p.development*2+p.tax,0);setTreasury(v=>v+factories*2+powerPlants*3+farms+tradePartners*5+allies*3+occupiedIncome+domesticIncome);setUnrestByCountry(prev=>{const next={...prev};for(const name of conqueredCountries){const policy=occupationPolicies[name]??"autonomy";const d=territoryDevelopment[name]??{cities:1,industrialZones:0,infrastructure:0};const change=(policy==="extract"?3:policy==="integrate"?-1:-2)-d.infrastructure;next[name]=Math.max(0,Math.min(100,(next[name]??20)+change));}return next;});setDomesticUnrest(prev=>{const next={...prev};for(let i=0;i<5;i++){const key=player+"::"+i;const province=provinceManagement[key]??{development:0,security:0,tax:0};next[key]=Math.max(0,Math.min(100,(next[key]??0)+(province.tax>province.security?1:province.security>province.tax?-1:0)));if(next[key]>=100){next[key]=60;setTreasury(v=>Math.max(0,v-100));setTradeMessage("شورش داخلی در استان "+["مرکز و پایتخت","شمال","جنوب","شرق","غرب"][i]+"! امنیت استان را افزایش دهید؛ ۱۰۰ خزانه خسارت وارد شد.");}}return next;});setEconomyByCountry(prev=>{const e=prev[player];if(!e)return prev;return {...prev,[player]:{...e,oil:e.oil+e.oilRate,steel:e.steel+e.steelRate,coal:e.coal+e.coalRate,aluminum:e.aluminum+e.aluminumRate,manpower:e.manpower+e.manpowerRate+farms*2+allies*2,industry:e.industry+0}};});setCommanders(prev=>prev.map(c=>{if(c.order!=="attack"||!c.route?.length)return c;const at=Math.max(0,c.route.indexOf(c.positionCountry??c.route[0]));if(at>=c.route.length-1)return c;return {...c,positionCountry:c.route[at+1]};}));setAiByCountry(prev=>{const next={...prev};for(const country of countries){if(country.name===player||conqueredCountries.includes(country.name))continue;const e=economyByCountry[country.name]??makeEconomy(country.name);const ai=next[country.name]??makeNationAI(country.name,e);if(atWarWith.includes(country.name)){const buildInterval=ai.doctrine==="offensive"?2:ai.doctrine==="balanced"?3:4;if(day%buildInterval===0){const units={...ai.units};const choice:UnitType=ai.doctrine==="defensive"?(day%2===0?"antiTank":"artillery"):day%4===0?"tank":day%3===0?"artillery":"infantry";units[choice]+=choice==="infantry"?3:1;next[country.name]={...ai,units,fortification:Math.min(18,ai.fortification+(day%8===0?1:0)),morale:Math.min(100,ai.morale+1),lastBuildDay:day};}else next[country.name]=ai;}else if(!next[country.name])next[country.name]=ai;}return next;});if(day%4===0&&atWarWith.length){for(const enemyName of atWarWith){const enemyEconomy=economyByCountry[enemyName]??makeEconomy(enemyName);const ai=aiByCountry[enemyName]??makeNationAI(enemyName,enemyEconomy);const enemyPower=nationAIPower(ai)*(ai.morale/100)*(ai.doctrine==="offensive"?1.15:1);const stationed=commanders.filter(c=>c.order==="defend"&&c.frontCountry===enemyName);const friendlyPower=stationed.reduce((sum,c)=>sum+(Object.keys(unitCatalog) as UnitType[]).reduce((n,t)=>n+c.units[t]*unitCatalog[t].power,0),0)*1.35+(economyByCountry[player]??makeEconomy(player)).industry*2;if(enemyPower>friendlyPower*1.12){setCommanders(prev=>{let remaining=Math.min(2,Math.max(1,Math.ceil((enemyPower-friendlyPower)/65)));return prev.map(c=>{if(c.order!=="defend"||c.frontCountry!==enemyName||remaining<=0)return c;const units={...c.units};for(const t of Object.keys(unitCatalog) as UnitType[]){while(remaining>0&&units[t]>0){units[t]--;remaining--;}}return {...c,units};});});setTreasury(v=>Math.max(0,v-20));setTradeMessage("ضدحمله "+shownName(enemyName)+"! خط دفاعی شما تضعیف شد؛ فرماندهان بیشتری مستقر کنید.");}}}},60000);return()=>window.clearInterval(t);},[player,factories,powerPlants,farms,diplomaticDeals,conqueredCountries,occupationPolicies,economyByCountry,unrestByCountry,territoryDevelopment,provinceManagement,domesticUnrest,day,atWarWith,commanders,aiByCountry,countries]);
   const current=countries.find(c=>c.name===selected);
   const arrivedAttackers=commanders.filter(c=>c.order==="attack"&&c.frontCountry===selected&&c.positionCountry===selected&&commanderSize(c)>0);
   const selectedApiName=countryAliases[selected]??selected;
-  const currentInfo=countryFacts[normalizeCountryName(selectedApiName)]??Object.values(countryFacts).find(info=>normalizeCountryName(info.common)===normalizeCountryName(selected));
+  const currentInfo=getCountryInfo(selected,countryFacts);
   const currentEconomy=economyByCountry[selected]??makeEconomy(selected,currentInfo);
   const formatNumber=(value:number)=>value?new Intl.NumberFormat("fa-IR").format(Math.round(value)):"—";
   const filtered=useMemo(()=>countries.filter(c=>(continent==="همه قاره‌ها"||continentOf(c)===continent)&&((faNames[c.name]??c.name).toLowerCase().includes(query.toLowerCase())||c.name.toLowerCase().includes(query.toLowerCase()))),[countries,query,continent]);
