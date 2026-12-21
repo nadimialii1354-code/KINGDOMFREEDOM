@@ -1,5 +1,7 @@
 "use client";
 
+import BrowserCall from "./BrowserCall";
+import { supabase } from "@/lib/supabase";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LiveKitRoom, StartAudio, VideoConference, useConnectionState, useParticipants } from "@livekit/components-react";
 import { ConnectionState, DisconnectReason } from "livekit-client";
@@ -25,7 +27,32 @@ function Status() {
 }
 
 export default function LiveKitCallRoom({ callId, accessToken, audio, video, onLeave }: Props) {
-  const [credentials, setCredentials] = useState<{serverUrl:string; token:string}>();
+  const [credentials, setCredentials] = useState<{serverUrl:string; token:string; topic:string}>();
+  const [direct,setDirect]=useState(false);
+  const fallback=useRef(false);
+  const switchMode=useCallback(()=>{
+    if (typeof RTCPeerConnection==="undefined") {
+      setError("این مرورگر از تماس پشتیبانی نمی‌کند. با مرورگر به‌روز وارد شو.");
+      return;
+    }
+    fallback.current=true;
+    setDirect(true);
+  },[]);
+  useEffect(()=>{
+    if(!credentials||!supabase)return;
+    const db=supabase;
+    const channel=db.channel("mode-"+credentials.topic);
+    let ready=false;
+    const notify=()=>{
+      if(ready && fallback.current) void channel.send({type:"broadcast",event:"direct",payload:{active:true}});
+    };
+    channel.on("broadcast",{event:"direct"},switchMode).subscribe(state=>{
+      ready=state==="SUBSCRIBED";notify();
+    });
+    const timer=setInterval(notify,2000);
+    const timeout=setTimeout(()=>{if(!connected.current)switchMode();},14000);
+    return ()=>{clearInterval(timer);clearTimeout(timeout);void db.removeChannel(channel);};
+  },[credentials,switchMode]);
   const [error, setError] = useState("");
   const [warning, setWarning] = useState("");
   const [attempt, setAttempt] = useState(0);
@@ -48,10 +75,11 @@ export default function LiveKitCallRoom({ callId, accessToken, audio, video, onL
         });
         const result = await response.json();
         if (disposed) return;
-        if (!response.ok || !result.serverUrl || !result.token) {
+        if (!response.ok || !result.topic || !result.token) {
           setError(result.error || "مجوز ورود به تماس دریافت نشد.");
           return;
         }
+        if(!result.serverUrl)switchMode();
         setCredentials(result);
       } catch {
         if (!disposed) setError("سرور پاسخ نداد. اتصال اینترنت را بررسی کن و دوباره تلاش کن.");
@@ -59,20 +87,26 @@ export default function LiveKitCallRoom({ callId, accessToken, audio, video, onL
     }
     void connect();
     return () => { disposed = true; clearTimeout(timeout); controller.abort(); };
-  }, [callId, attempt]);
+  }, [callId, attempt, switchMode]);
 
   const mediaFailure = useCallback(() => {
     setWarning("دوربین یا میکروفون در دسترس نیست. مجوز مرورگر را بررسی کن و با دکمه پایین دوباره روشنش کن.");
   }, []);
   const handleError = useCallback((cause: Error) => {
     if (connected.current || /NotAllowed|NotReadable|NotFound|Overconstrained|AbortError/.test(cause.name)) mediaFailure();
-    else setError("ارتباط با سرور تماس برقرار نشد. شبکه را بررسی کن و دوباره تلاش کن.");
-  }, [mediaFailure]);
+    else switchMode();
+  }, [mediaFailure,switchMode]);
   const disconnected = useCallback((reason?: DisconnectReason) => {
+    if(fallback.current)return;
     if (reason === DisconnectReason.CLIENT_INITIATED && connected.current) leave.current();
-    else setError("ارتباط با اتاق قطع شد. دوباره وصل شو یا از تماس خارج شو.");
+    else switchMode();
     connected.current = false;
-  }, []);
+  }, [switchMode]);
+
+  function retry() {
+    setCredentials(undefined); setWarning(""); setError(""); connected.current = false;
+    setDirect(false);fallback.current=false;setAttempt(n=>n+1);
+  }
 
   return <section className="livekit-call-shell" dir="ltr">
     <div className="livekit-call-topbar">
@@ -80,11 +114,10 @@ export default function LiveKitCallRoom({ callId, accessToken, audio, video, onL
       <button className="call-leave-button" onClick={onLeave}>خروج از تماس</button>
     </div>
     {error ? <div className="call-error" dir="rtl" role="alert"><p>{error}</p>
-      <button className="gold-button" onClick={() => {
-        setCredentials(undefined); setWarning(""); setError(""); connected.current = false; setAttempt(n => n+1);
-      }}>تلاش دوباره</button></div>
+      <button className="gold-button" onClick={retry}>تلاش دوباره</button></div>
     : !credentials ? <div className="call-loading"><span className="call-spinner" />در حال دریافت مجوز تماس…</div>
-    : <LiveKitRoom {...credentials} video={video} audio={audio}
+    : direct ? <BrowserCall topic={credentials.topic} audio={audio} video={video} retry={retry}/>
+    : <LiveKitRoom serverUrl={credentials.serverUrl} token={credentials.token} video={video} audio={audio}
         data-lk-theme="default" className="livekit-room"
         options={{ adaptiveStream: true, dynacast: true }}
         onConnected={() => { connected.current = true; }}

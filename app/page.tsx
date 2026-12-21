@@ -690,7 +690,7 @@ export default function Home() {
               <label><input type="checkbox" checked={camera} onChange={e => setCamera(e.target.checked)} /> دوربین هنگام ورود</label>
               <label><input type="checkbox" checked={mic} onChange={e => setMic(e.target.checked)} /> میکروفون هنگام ورود</label>
             </div>
-            <p className="muted">دعوت تا دو دقیقه معتبر است. می‌توانی بدون دوربین یا میکروفون هم وارد شوی.</p>
+            <p className="muted">دعوت تا دو دقیقه معتبر است. اگر سرور تماس در دسترس نباشد، اتصال مستقیم امتحان می‌شود و ممکن است نشانی IP شما برای طرف مقابل قابل مشاهده باشد. می‌توانی بدون دوربین یا میکروفون هم وارد شوی.</p>
             {!activeCallId && <>
               <div className="call-section">
                 <h3>دعوت‌های دریافتی {callInvites.length ? `(${callInvites.length})` : ""}</h3>

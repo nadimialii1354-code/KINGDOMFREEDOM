@@ -1,6 +1,12 @@
+import { createHmac } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { AccessToken } from "livekit-server-sdk";
+
+function setting(name: string) {
+  const raw = process.env[name]?.trim() ?? "";
+  return raw.replace(new RegExp("^" + name + "\\s*=\\s*", "i"), "").replace(/^["']|["']$/g, "").trim();
+}
 
 export const runtime = "nodejs";
 
@@ -28,9 +34,9 @@ export async function POST(request: NextRequest) {
 
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-    const livekitUrl = process.env.LIVEKIT_URL;
-    const livekitKey = process.env.LIVEKIT_API_KEY;
-    const livekitSecret = process.env.LIVEKIT_API_SECRET;
+    const livekitUrl = setting("LIVEKIT_URL");
+    const livekitKey = setting("LIVEKIT_API_KEY");
+    const livekitSecret = setting("LIVEKIT_API_SECRET");
     if (!supabaseUrl || !supabaseKey) return NextResponse.json({ error: "تنظیمات Supabase روی سرور کامل نیست." }, { status: 503 });
     if (!livekitUrl || !livekitKey || !livekitSecret) return NextResponse.json({ error: "اتصال LiveKit هنوز تنظیم نشده است. مدیر سایت باید کلیدهای LiveKit را در تنظیمات سرور وارد کند." }, { status: 503 });
 
@@ -70,7 +76,14 @@ export async function POST(request: NextRequest) {
     const { data: profile } = await supabase.from("profiles").select("display_name").eq("id", authData.user.id).maybeSingle();
     const displayName = profile?.display_name || authData.user.email?.split("@")[0] || "عضو KINGDOMFREEDOM";
     const token = await createParticipantToken(livekitKey, livekitSecret, authData.user.id, displayName, call.room_name);
-    return NextResponse.json({ serverUrl: livekitUrl.trim().replace(/^https:/i, "wss:"), token });
+    const topic = createHmac("sha256", livekitSecret).update("kf-video-v1:" + call.id).digest("hex");
+    let serverUrl = "";
+    try {
+      const url = new URL(livekitUrl.includes("://") ? livekitUrl : "wss://" + livekitUrl);
+      if (url.protocol === "https:") url.protocol = "wss:";
+      if (url.protocol === "wss:" && !url.username && !url.password) serverUrl = url.origin;
+    } catch { /* Use the browser connection when the server URL is invalid. */ }
+    return NextResponse.json({ serverUrl, token, topic }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("LiveKit token error:", error);
     return NextResponse.json({ error: "ساخت مجوز امن تماس ناموفق بود." }, { status: 500 });
