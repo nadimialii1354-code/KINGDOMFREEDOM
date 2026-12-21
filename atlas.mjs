@@ -47,3 +47,34 @@ async function atlas(){
  console.log('Atlas tail',names.slice(195).join('|'));
 }
 await Promise.all([cities(),atlas()]);
+async function relief(){
+ const zip=await get("https://naturalearth.s3.amazonaws.com/50m_raster/SR_50M.zip");
+ const end=zip.lastIndexOf(Buffer.from("PK\x05\x06"));
+ let p=zip.readUInt32LE(end+16);
+ while(zip.readUInt32LE(p)===0x02014b50){
+  const n=zip.readUInt16LE(p+28),name=zip.toString("utf8",p+46,p+46+n);
+  if(/\.tif$/i.test(name)&&!name.includes("__MACOSX")){
+   const head=zip.readUInt32LE(p+42),start=head+30+zip.readUInt16LE(head+26)+zip.readUInt16LE(head+28);
+   const packed=zip.subarray(start,start+zip.readUInt32LE(p+20));
+   const image=zip.readUInt16LE(p+10)===8?inflateRawSync(packed,{maxOutputLength:280000000}):packed;
+   const sharp=(await import("sharp")).default;
+   await sharp(image).resize(8192,4096,{fit:"fill"}).greyscale().linear(1.6,-85).webp({quality:88}).toFile(dir+"/relief.webp");
+   console.log("Relief prepared",name);return;
+  }
+  p+=46+n+zip.readUInt16LE(p+30)+zip.readUInt16LE(p+32);
+ }
+ throw Error("No relief image");
+}
+async function rivers(){
+ const data=JSON.parse(await get("https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_50m_rivers_lake_centerlines.geojson"));
+ const paths=["","",""];
+ for(const f of data.features){
+  const g=f.geometry;if(!g)continue;
+  const level=f.properties.scalerank<=3?0:f.properties.scalerank<=5?1:2;
+  for(const line of g.type==="LineString"?[g.coordinates]:g.coordinates){
+   paths[level]+=line.map(([x,y],i)=>(i?"L":"M")+((x+180)*10/3).toFixed(3)+" "+((90-y)*10/3).toFixed(3)).join("");
+  }
+ }
+ write("rivers",paths);console.log("Rivers prepared",paths.map(p=>p.length));
+}
+await Promise.all([relief(),rivers()]);
