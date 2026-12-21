@@ -475,7 +475,7 @@ function useAtlas(zoom:number,pan:{x:number;y:number},show:boolean){
   return {frame,px,cities,failed};
 }
 
-type Movement={kind?:Task;city?:number;base?:number;owner:string;src:string;dst:string;units:number;initial:number;start:number;due:number;fighting:boolean};
+type Movement={tanks?:number;guns?:number;kind?:Task;city?:number;base?:number;owner:string;src:string;dst:string;units:number;initial:number;start:number;due:number;fighting:boolean};
 function useHours(room:Room){
  const [now,setNow]=useState(()=>performance.now());
  useEffect(()=>{setNow(performance.now());if(!room.rate||!room.turn||room.winner)return;const t=setInterval(()=>setNow(performance.now()),90);return()=>clearInterval(t);},[room]);
@@ -506,12 +506,14 @@ function Paths({room,points,px,atlas}:{atlas:Atlas;room:Room;points:Map<string,[
    </g>;
  })}</g>;
 }
-type Room={sea?:Record<string,[string,number,"blockade"|"escort"]>;zones?:Record<string,[string|null,number]>;cover?:Record<string,[string,number]>;fuel?:number;moves:Record<string,Movement>;neutral:Record<string,number>;rate:number;host:string;online:string[];elapsed:number;received:number;pin:string;me:string;players:string[];turn:number;ready:string[];board:Record<string,[string,number]>;report:[string,string,string|null,number,number?,(Task|"intercepted")?][];winner:string|null;wait:number};
+type Room={comms?:[string,string,number|null,number][];sea?:Record<string,[string,number,"blockade"|"escort"]>;zones?:Record<string,[string|null,number]>;cover?:Record<string,[string,number]>;fuel?:number;moves:Record<string,Movement>;neutral:Record<string,number>;rate:number;host:string;online:string[];elapsed:number;received:number;pin:string;me:string;players:string[];turn:number;ready:string[];board:Record<string,[string,number]>;report:[string,string,string|null,number,number?,(Task|"intercepted")?][];winner:string|null;wait:number};
 const teamColors=["#47bda2","#de795d","#8c92ec","#e1b452","#d480b9","#61bce8"];
 const shortId=()=>crypto.randomUUID().replaceAll("-","");
 function useMatch(){
   const [room,setRoom]=useState<Room|null>(null);
-  const [lobby,setLobby]=useState(false);
+  const [lobby,setLobby]=useState(true);
+  const [tanks,setTanks]=useState(0),[guns,setGuns]=useState(0);
+  useEffect(()=>{setTanks(0);setGuns(0)},[room?.pin,!!room?.turn]);
   const [pin,setPin]=useState("");
   const [nation,setNation]=useState("Germany");
   const [source,setSource]=useState("");
@@ -542,22 +544,26 @@ function useMatch(){
       const request=(rpc:string)=>fetch(url+"/rest/v1/rpc/"+rpc,{method:"POST",
         headers:{apikey:api,"Content-Type":"application/json"},
         signal:AbortSignal.timeout(14000),
-        body:JSON.stringify({action,pin:code,ticket:key,nation,origin:source,destination:target,amount:["speed","order","armor","landing"].includes(action)?value:0,expected:room?.turn??-1,...((rpc==="world_air_v3"||rpc==="world_fleet_v4")?{base,city}:{})})});
-      let res=await request(!room||room.sea?"world_fleet_v4":room.zones?"world_air_v3":room.moves?"world_live_v2":"world_orders_v1");
+        body:JSON.stringify({action,pin:code,ticket:key,nation,origin:source,destination:target,amount:["speed","order","armor","landing"].includes(action)?value:0,expected:room?.turn??-1,...(rpc==="world_command_v5"?{base,city,tanks:action==="order"?tanks:0,guns:action==="order"?guns:0}:{}),...((rpc==="world_air_v3"||rpc==="world_fleet_v4")?{base,city}:{})})});
+      let res=await request(!room||room.comms?"world_command_v5":room.sea?"world_fleet_v4":room.zones?"world_air_v3":room.moves?"world_live_v2":"world_orders_v1");
       let data=await res.json();
+      if(!room&&action==="join"&&data.message==="missing"){res=await request("world_fleet_v4");data=await res.json();}
       if(!room&&action==="join"&&data.message==="missing"){res=await request("world_air_v3");data=await res.json();}
       if(!room&&action==="join"&&data.message==="missing"){res=await request("world_live_v2");data=await res.json();}
       if(!room&&action==="join"&&data.message==="missing"){res=await request("world_orders_v1");data=await res.json();}
       if(serial!==version.current)return;
       if(!res.ok){
-        const messages:Record<string,string>={coast:"هر دو کشور باید پایگاه ساحلی داشته باشند.",sea_required:"برای عبور از دریا پیاده‌سازی را انتخاب کنید.",naval_limit:"هر دو ناوگروه در مأموریت هستند.",target:"برای گشت شهر خودی و برای حمله شهر غیرخودی انتخاب کن.",fuel:"سوخت کافی نیست.",wings:"هر سه اسکادران در پرواز هستند.",late:"فرصت فراخوان تمام شده.",limit:"حداکثر ۸ عملیات هم‌زمان مجاز است.",missing:"کد اتاق اشتباه است یا اتاق منقضی شده.",closed:"اتاق پر است یا بازی شروع شده.",occupied:"این کشور قبلاً انتخاب شده است.",waiting:"هنوز زمان این اقدام نرسیده.",stale:"نوبت تغییر کرده یا دستور قبلاً ثبت شده.",invalid:"مقصد یا تعداد نیرو معتبر نیست. یک یگان در مبدأ نگه دارید."};
+        const messages:Record<string,string>={formation:"حداقل یک پیاده در ستون لازم است.",slow:"بین دو پیام یک ثانیه صبر کن.",unready:"همهٔ مهمان‌ها باید آنلاین و آماده باشند.",coast:"هر دو کشور باید پایگاه ساحلی داشته باشند.",sea_required:"برای عبور از دریا پیاده‌سازی را انتخاب کنید.",naval_limit:"هر دو ناوگروه در مأموریت هستند.",target:"برای گشت شهر خودی و برای حمله شهر غیرخودی انتخاب کن.",fuel:"سوخت کافی نیست.",wings:"هر سه اسکادران در پرواز هستند.",late:"فرصت فراخوان تمام شده.",limit:"حداکثر ۸ عملیات هم‌زمان مجاز است.",missing:"کد اتاق اشتباه است یا اتاق منقضی شده.",closed:"اتاق پر است یا بازی شروع شده.",occupied:"این کشور قبلاً انتخاب شده است.",waiting:"هنوز زمان این اقدام نرسیده.",stale:"نوبت تغییر کرده یا دستور قبلاً ثبت شده.",invalid:"مقصد یا تعداد نیرو معتبر نیست. یک یگان در مبدأ نگه دارید."};
+        if(room?.comms&&data.message==="missing"){exit();setNote("عضویت شما پایان یافت یا اتاق منقضی شد.");return;}
         setNote(messages[data.message]||"اتصال به اتاق برقرار نشد.");return;
       }
       const next={...data,received:performance.now()} as Room;
       ticket.current=key;
       localStorage.setItem("world-ticket-"+next.pin,key);localStorage.setItem("world-last-room",next.pin);
       setPin(next.pin);setRoom(next);
-      if(!room){setSource(next.me);setLobby(true);}
+      if(!room){setSource(next.me);setLobby(true);history.replaceState(null,"",location.pathname+"?room="+next.pin);}
+      if(room?.turn&&!next.turn)setLobby(true);
+      if(action==="signal")setNote("موقعیت برای همهٔ اتاق ارسال شد.");
       if(action==="poll")setNote(n=>n.startsWith("ارتباط")?"":n);
       if(["order","pass","strike","patrol","armor","recall","blockade","landing","escort"].includes(action))setNote(action==="recall"?"نیروها برگشتند.":"دستور ثبت شد.");
       if(next.turn>0&&!room?.turn){setLobby(false);setNote("");}
@@ -567,18 +573,24 @@ function useMatch(){
         const other=Object.keys(next.zones??{}).find(k=>next.zones?.[k][0]===next.me)?.split(":");
         setBase(own?0:Number(other?.[1]??0));setSource(own??other?.[0]??"");
       }
+    return true;
     }catch{if(serial===version.current)setNote("ارتباط با سرور قطع شد. دوباره تلاش کنید.");}
     finally{if(serial===version.current){pending.current=false;setBusy(false);}}
   }
   const poll=useRef(()=>{});
   useEffect(()=>{poll.current=()=>{if(!document.hidden)void send("poll");};});
-  useEffect(()=>{if(!room?.pin||room.winner)return;const t=setInterval(()=>poll.current(),room.moves?1250:3500);const refresh=()=>poll.current();document.addEventListener("visibilitychange",refresh);return()=>{clearInterval(t);document.removeEventListener("visibilitychange",refresh);};},[room?.pin,room?.winner]);
-  function exit(){setBase(0);setSource("");version.current++;pending.current=false;ticket.current="";setRoom(null);setLobby(false);setBusy(false);setNote("");history.replaceState(null,"",location.pathname);}
-  return {base,setBase,room,lobby,setLobby,pin,setPin,nation,setNation,source,setSource,count,setCount,note,setNote,busy,send,exit};
+  useEffect(()=>{if(!room?.pin||(room.winner&&!room.comms))return;const t=setInterval(()=>poll.current(),room.winner?4000:room.moves?1250:3500);const refresh=()=>poll.current();document.addEventListener("visibilitychange",refresh);return()=>{clearInterval(t);document.removeEventListener("visibilitychange",refresh);};},[room?.pin,room?.winner,!!room?.comms]);
+  function exit(){setBase(0);setSource("");version.current++;pending.current=false;ticket.current="";setRoom(null);setLobby(true);setBusy(false);setNote("");history.replaceState(null,"",location.pathname);}
+  return {tanks,guns,setTanks,setGuns,base,setBase,room,lobby,setLobby,pin,setPin,nation,setNation,source,setSource,count,setCount,note,setNote,busy,send,exit};
 }
 
 export default function WorldCommandPage() {
   const net=useMatch();const {room}=net;
+  const [message,setMessage]=useState("");
+  const [readTime,setReadTime]=useState(0);
+  const latestTime=room?.comms?.[0]?.[3]??0;
+  useEffect(()=>{setMessage("");setReadTime(0)},[room?.pin]);
+  useEffect(()=>{if(net.lobby)setReadTime(latestTime)},[net.lobby,latestTime]);
   const [countries,setCountries]=useState<Country[]>([]);
   const [countryFacts,setCountryFacts]=useState<Record<string,CountryInfo>>({});
   const [economyByCountry,setEconomyByCountry]=useState<Record<string,Economy>>({});
@@ -1047,19 +1059,20 @@ export default function WorldCommandPage() {
     task==="blockade"&&room.board[selected]?.[0]===room.me?"قلمرو غیرخودی را انتخاب کنید":
     naval&&net.source===selected&&task!=="escort"?"مقصد دیگری انتخاب کنید":""):"";
 
-  const expense=task==="blockade"?10:task==="escort"?6:task==="landing"?5+Math.ceil(net.count/3):task==="strike"?8:task==="patrol"?5:task==="armor"?3+Math.ceil(net.count/3):0;
+  const mixed=!!room?.comms&&task==="order";
+  const expense=mixed?net.tanks*2+net.guns:task==="blockade"?10:task==="escort"?6:task==="landing"?5+Math.ceil(net.count/3):task==="strike"?8:task==="patrol"?5:task==="armor"?3+Math.ceil(net.count/3):0;
   const homeSite=room&&cityOwner(selected,site)===room.me;
   const same=net.source===selected&&net.base===site;
   const from=atlas[net.source]?.[net.base],to=sites[site];
   const dx=from&&to?Math.abs(from[1]-to[1]):0;
   const distance=from&&to?Math.ceil(Math.hypot(Math.min(dx,1200-dx),from[2]-to[2])/9):14;
-  const duration=naval?seaHours(net.source,selected)+(shipOnly?4:10):isAir?3+Math.floor(distance/3):task==="armor"?5+Math.floor(distance/2):9+distance;
+  const duration=naval?seaHours(net.source,selected)+(shipOnly?4:10):isAir?3+Math.floor(distance/3):task==="armor"?5+Math.floor(distance/2):9+distance+(mixed?net.guns:0);
   const defense=site?room?.zones?.[selected+":"+site]?.[1]??3:room?.board[selected]?.[1]??room?.neutral[selected]??5;
   const shield=room?.cover?.[selected+":"+site];
   const airCount=room?.moves?Object.values(room.moves).filter(m=>m.owner===room.me&&(m.kind==="strike"||m.kind==="patrol")).length:0;
   const enemyAir=opponent.units.fighter;
   const supported=commanders.some(c=>c.airTarget===selected&&c.wing==="escort"&&c.units.fighter>0);
-  const noOrder=!source?"مبدأ را انتخاب کنید":seaError?seaError:task==="patrol"&&!homeSite?"شهر خودی را انتخاب کنید":same&&task!=="patrol"&&task!=="escort"?"مقصد دیگری انتخاب کنید":task==="strike"&&homeSite?"هدف غیرخودی را انتخاب کنید":!isAir&&!shipOnly&&(net.count<1||!Number.isInteger(net.count)||net.count>=source.count)?"یک یگان در مبدأ باقی بگذارید":isAir&&airCount>=3?"هر سه گروه در پروازند":expense>(room?.fuel??0)?"سوخت کافی نیست":"";
+  const noOrder=!source?"مبدأ را انتخاب کنید":mixed&&net.count<=net.tanks+net.guns?"حداقل یک پیاده لازم است":seaError?seaError:task==="patrol"&&!homeSite?"شهر خودی را انتخاب کنید":same&&task!=="patrol"&&task!=="escort"?"مقصد دیگری انتخاب کنید":task==="strike"&&homeSite?"هدف غیرخودی را انتخاب کنید":!isAir&&!shipOnly&&(net.count<1||!Number.isInteger(net.count)||net.count>=source.count)?"یک یگان در مبدأ باقی بگذارید":isAir&&airCount>=3?"هر سه گروه در پروازند":expense>(room?.fuel??0)?"سوخت کافی نیست":"";
 
   const togglePause=()=>{
     if(room){if(room.moves&&room.host===room.me&&room.turn&&!room.winner)void net.send("speed","",room.rate?0:1);}
@@ -1121,7 +1134,12 @@ export default function WorldCommandPage() {
 .world-shell .ops-shade{position:absolute;inset:0;background:#030c14b8;display:grid;place-items:center;z-index:30;padding:12px}
 .ops-lobby,.ops-bar,.ops-dock,.ops-row{display:flex;align-items:center;gap:8px;font-size:12px;color:#e9e4cf}
 .ops-row{justify-content:space-between}
-.ops-lobby{width:min(430px,94vw);display:grid;max-height:90dvh;overflow:auto;background:linear-gradient(150deg,#203c41,#101c24);border:1px solid #947f55;padding:20px;box-shadow:0 16px 90px #000a;border-radius:14px;line-height:1.9}
+.squad-list,.radio-box{display:grid;gap:6px;padding:10px;background:#091c24;border-radius:8px;border:1px solid #41615f}
+.radio-scroll{max-height:150px;overflow:auto;overflow-wrap:anywhere;line-height:2.1}
+.radio-scroll>div{border-bottom:1px solid #315053;padding:3px}
+.ops-lobby .squad-list button,.ops-lobby .radio-box button{padding:3px 7px;margin:2px}
+.mix input[type=range]{max-width:60%}
+.ops-lobby{width:min(520px,94vw);display:grid;max-height:90dvh;overflow:auto;background:linear-gradient(150deg,#203c41,#101c24);border:1px solid #947f55;padding:20px;box-shadow:0 16px 90px #000a;border-radius:14px;line-height:1.9}
 .ops-lobby strong{color:#efcd84;font-size:16px}
 .ops-lobby p,.ops-lobby small{margin:4px 0;color:#c0d1cc}
 .ops-bar{white-space:nowrap}
@@ -1258,16 +1276,40 @@ export default function WorldCommandPage() {
 
 {net.lobby&&<div className="ops-shade" onClick={()=>net.setLobby(false)}>
   <section role="dialog" aria-label="بازی آنلاین" className="ops-lobby" onClick={e=>e.stopPropagation()}>
-    <div className="ops-row"><strong>{room&&!room.moves?"اتاق کلاسیک":"فرماندهی زنده"} · ۲ تا ۶ نفر</strong><button onClick={()=>net.setLobby(false)}>بستن ×</button></div>
-    {!room?<><label>کشور شما<select value={net.nation} onChange={e=>net.setNation(e.target.value)}>{countries.map(c=><option key={c.name} value={c.name}>{shownName(c.name)}</option>)}</select></label>
+    <div className="ops-row"><strong>{room&&!room.moves?"اتاق کلاسیک":"فرماندهی زنده"} · ۲ تا ۶ نفر</strong><button onClick={()=>net.setLobby(false)}>{room?"نقشه ×":"تک‌نفره"}</button></div>
+    {!room?<><small>نبرد آنلاین هم‌زمان · کشور خودت را انتخاب کن و لینک اتاق را برای دوستانت بفرست. برای بازگشت، همین مرورگر را استفاده کن.</small><label>کشور شما<select value={net.nation} onChange={e=>net.setNation(e.target.value)}>{countries.map(c=><option key={c.name} value={c.name}>{shownName(c.name)}</option>)}</select></label>
       <button className="gold" disabled={net.busy||!countries.length} onClick={()=>net.send("create")}>ساخت اتاق خصوصی</button>
       <label>کد دعوت<input dir="ltr" maxLength={12} value={net.pin} placeholder="۱۲ نویسه" onChange={e=>net.setPin(e.target.value.trim().toUpperCase())}/></label>
       <button disabled={net.busy||net.pin.length!==12||!countries.length} onClick={()=>net.send("join")}>پیوستن یا بازگشت به اتاق</button></>:<>
       <div className="ops-row"><b dir="ltr" style={{letterSpacing:2}}>{room.pin}</b><button onClick={async()=>{try{await navigator.clipboard.writeText(location.origin+location.pathname+"?room="+room.pin);net.setNote("لینک دعوت کپی شد.");}catch{net.setNote("کد بالای صفحه را برای دوستانتان بفرستید.");}}}>کپی لینک دعوت</button></div>
+      {room.comms?<><div className="squad-list">
+        {room.players.map((n,i)=><div className="ops-row" key={n}>
+          <b style={{color:teamColors[i]}}>{room.online.includes(n)?"●":"○"} {shownName(n)} {n===room.me?"· شما":""}</b>
+          <span>{room.host===n?"♛ میزبان":room.turn?Object.values(room.board).filter(v=>v[0]===n).length+" / ۱۲":!room.online.includes(n)?"قطع ارتباط":room.ready.includes(n)?"✓ آماده":"منتظر"}</span>
+          {room.host===room.me&&n!==room.me&&<div>
+            {room.online.includes(n)&&<button disabled={net.busy} onClick={()=>{if(confirm("میزبانی به "+shownName(n)+" منتقل شود؟"))void net.send("transfer",n)}}>واگذاری</button>}
+            {!room.turn&&<button disabled={net.busy} onClick={()=>{if(confirm("حذف "+shownName(n)+" از اتاق و پاک کردن گفت‌وگو؟"))void net.send("remove",n)}}>حذف</button>}
+          </div>}
+        </div>)}
+      </div>
+      {!room.turn?room.host===room.me?<button className="gold" disabled={net.busy||room.players.length<2||room.players.some(n=>n!==room.me&&(!room.ready.includes(n)||!room.online.includes(n)))} onClick={()=>net.send("start")}>شروع نبرد · {1+room.players.filter(n=>n!==room.me&&room.ready.includes(n)&&room.online.includes(n)).length} آماده از {room.players.length}</button>:<button className="gold" disabled={net.busy} onClick={()=>net.send("ready")}>{room.ready.includes(room.me)?"✓ آماده‌ام · لغو آمادگی":"اعلام آمادگی"}</button>:room.winner&&room.host===room.me?<button className="gold" disabled={net.busy} onClick={()=>net.send("rematch")}>دور جدید با همین بازیکن‌ها</button>:<button onClick={()=>net.setLobby(false)}>بازگشت به نقشه</button>}
+      <div className="radio-box">
+        <div className="ops-row"><b>گفت‌وگوی عمومی اتاق</b><small>۳۰ پیام آخر · تازه‌ترین بالا</small></div>
+        <form className="ops-row" onSubmit={e=>{e.preventDefault();if(message.trim()&&!net.busy)void net.send("chat",message.trim()).then(ok=>{if(ok)setMessage("")})}}>
+          <input aria-label="پیام عمومی" value={message} disabled={net.busy} onChange={e=>setMessage(e.target.value)} maxLength={180} placeholder="برای همه بنویس…"/>
+          <button disabled={net.busy||!message.trim()}>ارسال</button>
+        </form>
+        <div className="radio-scroll">{room.comms.map(([n,msg,index,time])=><div key={time}>
+          <b style={{color:teamColors[room.players.indexOf(n)]}}>{shownName(n)}　</b>
+          {index===null?<bdi>{msg}</bdi>:<button onClick={()=>{pick(msg,index);zoomSite(msg,index);net.setLobby(false)}}>◎ {siteTitle(msg,index)} · نمایش</button>}
+        </div>)}</div>
+      </div></>:
+      <>
       {room.players.map((n,i)=><div key={n} className="ops-row"><b style={{color:teamColors[i]}}>{shownName(n)} {n===room.me?"· شما":""} {(room.host||room.players[0])===n?"· میزبان":""}</b><span>{Object.values(room.board).filter(v=>v[0]===n).length} قلمرو {room.ready?.includes(n)?"✓":""}</span></div>)}
       {!room.turn?((room.host||room.players[0])===room.me?<button className="gold" disabled={net.busy||room.players.length<2} onClick={()=>net.send("start")}>شروع بازی با اعضای فعلی</button>:<b>منتظر شروع بازی توسط میزبان</b>):<button onClick={()=>net.setLobby(false)}>بازگشت به نقشه</button>}
+      </>}
       {room.report.map(([n,t,owner,num,idx,kind],i)=><small key={i}>{shownName(n)} · {kind?taskName[kind]:num+" یگان"} به {siteTitle(t,idx??0)} · کنترل {owner?shownName(owner):"بی‌طرف"}</small>)}
-      <button onClick={net.exit}>بازگشت به تک‌نفره</button>
+      <button onClick={net.exit}>بازگشت به ورود آنلاین · حفظ جایگاه</button>
     </>}
     {(!room||room.zones)?<>
       {(!room||room.sea)&&<small>برای عبور از اقیانوس، از دو قلمرو ساحلی و دستور پیاده‌سازی استفاده کنید. محاصرهٔ ۷۵٪ شهرهای فرعی و بستن مسیر دریا، نیروی کمکی مرکز را قطع می‌کند.</small>}
@@ -1303,6 +1345,7 @@ export default function WorldCommandPage() {
      <button disabled={net.busy||net.source===selected||net.count<1||net.count>=(room.board[net.source]?.[1]??0)} onClick={()=>net.send("order",selected)}>{room.board[selected]?.[0]===room.me?"اعزام پشتیبانی":"آغاز حمله"}</button>
     </>:<b>بدون قلمرو</b>}
   </>}
+  {room.comms&&<button onClick={()=>net.setLobby(true)} style={{color:latestTime>readTime?"#ffcb70":"#cbece5"}}>گفت‌وگو {latestTime>readTime?"● "+room.comms.filter(m=>m[3]>readTime).length:""}</button>}
   <button onClick={()=>setIntel(v=>!v)}>{intel?"بستن گزارش":"گزارش عملیات"}</button>
 </div>:
 room?<div className="ops-bar">
@@ -1450,6 +1493,7 @@ room?<div className="ops-bar">
     <button onClick={()=>zoomSite(selected,site)} title="تمرکز روی هدف">◎</button><button onClick={()=>setTheater(false)} title="بستن ستاد">×</button>
   </div>
   <div className="cp-main">
+    {room?.comms&&!!room.turn&&<button disabled={net.busy} onClick={()=>net.send("signal",selected,0,site)}>◎ ارسال موقعیت {siteTitle(selected,site)} برای همه</button>}
     <div className="cp-line"><b>اهداف راهبردی</b><span>{room?defense+" مدافع":atWar?(front.control??[]).filter(v=>v===100).length+" شهر در کنترل":"انتخاب شهر"}</span></div>
     {!room&&atWarWith.length>0&&<select aria-label="جابه‌جایی بین جبهه‌ها" value={atWar?selected:""} onChange={e=>{if(e.target.value){chooseCountry(e.target.value);focus(e.target.value);}}}><option value="">جبهه‌های فعال · {atWarWith.length}</option>{atWarWith.map(n=><option key={n} value={n}>{shownName(n)} · {fronts[n]?.progress??0}٪</option>)}</select>}
     {sites.length?<div className="cp-sites">{sites.map(([label],i)=>{
@@ -1481,6 +1525,13 @@ room?<div className="ops-bar">
       </select>
       <div className="cp-grid">{((room.sea?["order","armor","strike","patrol","blockade","escort","landing"]:["order","armor","strike","patrol"]) as Task[]).map((t,i)=><button key={t} aria-pressed={task===t} onClick={()=>{setTask(t);net.setNote("");}}>{["▤","◆","✈","◈","⚓","◇","⇥"][i]}　{taskName[t]}</button>)}</div>
       {shipOnly?<small>{task==="escort"?"اسکورت ۳۶ ساعت مسیر را باز نگه می‌دارد و نیمی از موج پیاده‌سازی را دفع می‌کند.":"محاصره ۷۲ ساعت راه دریایی را می‌بندد. اسکورت فعال می‌تواند آن را دفع کند."}</small>:isAir?<div className="cp-line"><b>گروه‌های آماده</b><span>{3-airCount} از ۳</span></div>:<div className="cp-line"><input type="range" min="1" max={Math.max(1,(source?.count??1)-1)} aria-label="تعداد نیرو" value={net.count} onChange={e=>net.setCount(+e.target.value)}/><input type="number" min="1" aria-label="یگان‌های اعزامی" value={net.count||""} onChange={e=>net.setCount(+e.target.value)}/></div>}
+      {room.comms&&task==="order"&&<div className="supply-card mix">
+        <div className="cp-line"><b>ترکیب ستون زمینی</b><span>پیاده {Math.max(0,net.count-net.tanks-net.guns)}</span></div>
+        <div className="cp-line">تانک · {net.tanks}<input type="range" aria-label="تانک" min={0} max={6} value={net.tanks} onChange={e=>net.setTanks(+e.target.value)}/></div>
+        <div className="cp-line">توپخانه · {net.guns}<input type="range" aria-label="توپخانه" min={0} max={6} value={net.guns} onChange={e=>net.setGuns(+e.target.value)}/></div>
+        <small>هر جفت تانک یا یک تانک تنها، سقف ضربه را یک واحد افزایش می‌دهد. هر توپ یک مدافع را در آغاز نبرد حذف می‌کند و یک ساعت به مسیر اضافه می‌کند.</small>
+        <button onClick={()=>{net.setTanks(0);net.setGuns(0)}}>فقط پیاده</button>
+      </div>}
       <div className="cp-line"><span>{duration} ساعت حرکت</span><span>{expense} سوخت از {room.fuel}</span></div>
       {shield&&shield[1]>room.elapsed&&<small>پوشش هوایی {shownName(shield[0])} · {Math.ceil(shield[1]-room.elapsed)} ساعت</small>}
       <button disabled={net.busy||!!noOrder} className="cp-primary" onClick={()=>net.send(task,selected,net.count,site)}>{noOrder||((homeSite&&!isAir&&!shipOnly?"تقویت":taskName[task])+" · "+(shipOnly?shownName(selected):siteTitle(selected,site)))}</button>
@@ -1523,8 +1574,9 @@ room?<div className="ops-bar">
   {!Object.keys(room.moves).length&&<small>مبدأ را با کلیک چپ روی نشان خودت انتخاب کن. برای اعزام سریع روی مقصد راست‌کلیک کن.</small>}
   {Object.entries(room.moves).map(([id,m])=><div key={id} className="march" style={{borderRightColor:teamColors[room.players.indexOf(m.owner)]}}>
    <button onClick={()=>focus(m.dst)}>{m.kind?taskName[m.kind]:""} {shownName(m.src)} ← {siteTitle(m.dst,m.city??0)}</button>
+   {!!(m.tanks||m.guns)&&<small>ترکیب اولیه · {m.tanks} تانک و {m.guns} توپ</small>}
    <div className="ops-row">{m.units} یگان · {m.fighting?"درگیری":"حرکت"} · {Math.ceil(m.due-room.elapsed)} ساعت
-    {m.owner===room.me&&!m.fighting&&room.board[m.src]?.[0]===room.me&&<button disabled={net.busy} onClick={()=>net.send("recall",id)}>فراخوان</button>}</div>
+    {m.owner===room.me&&!m.fighting&&(m.base?room.zones?.[m.src+":"+m.base]?.[0]:room.board[m.src]?.[0])===room.me&&<button disabled={net.busy} onClick={()=>net.send("recall",id)}>فراخوان</button>}</div>
   </div>)}
   {!!room.report.length&&<h4>رویدادهای اخیر</h4>}
   {room.report.map(([n,t,owner,num,idx,kind],i)=><p key={i}>{shownName(n)} · {kind?taskName[kind]:num+" یگان"} به {siteTitle(t,idx??0)} · کنترل {owner?shownName(owner):"بی‌طرف"}</p>)}
