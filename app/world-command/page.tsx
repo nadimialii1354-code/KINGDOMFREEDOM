@@ -454,7 +454,7 @@ export default function WorldCommandPage() {
             <g className="world-tactical-units">
               {commanders.filter(c=>commanderSize(c)>0).map(c=>{const place=countries.find(x=>x.name===(c.order==="reserve"?player:(c.positionCountry??player)))??countries.find(x=>x.name===player);if(!place)return null;const basePoint=toMapPoint(place);const stack=commanders.filter(unit=>commanderSize(unit)>0&&(countries.find(x=>x.name===(unit.order==="reserve"?player:(unit.positionCountry??player)))?.name===place.name));const stackIndex=Math.max(0,stack.findIndex(unit=>unit.id===c.id));const stackAngle=(Math.PI*2*stackIndex)/Math.max(1,stack.length);const stackRadius=stack.length>1?16:0;const x=basePoint[0]+Math.cos(stackAngle)*stackRadius;const y=basePoint[1]+Math.sin(stackAngle)*stackRadius;const dominant=(Object.keys(c.units) as UnitType[]).sort((a,b)=>c.units[b]-c.units[a])[0];const tank=dominant==="tank"||dominant==="mechanized";return <g key={"unit-"+c.id} transform={`translate(${x} ${y})`} className={"world-unit-sprite "+(c.order==="attack"?"moving":"")} role="button" tabIndex={0} aria-label={"انتخاب "+c.name} style={{pointerEvents:"all",cursor:"pointer"}} onPointerDown={e=>{e.stopPropagation();setTacticalCommander(c.id);setTab("army");setTradeMessage("فرمانده "+c.name+" انتخاب شد؛ اکنون می‌توانید مسیر مقصد را روی نقشه رسم کنید.");}} onClick={e=>{e.stopPropagation();setTacticalCommander(c.id);setTab("army");setTradeMessage("فرمانده "+c.name+" انتخاب شد؛ اکنون می‌توانید مسیر مقصد را روی نقشه رسم کنید.");}} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();setTacticalCommander(c.id);setTab("army");}}}>
                 <circle r="8.5" fill="transparent" pointerEvents="all"/><g transform="scale(.66)"><circle r="7" className="world-unit-halo"/>{dominant==="tank"?<g className="world-unit-tank"><rect x="-15" y="-7" width="30" height="13" rx="3"/><rect x="-8" y="-12" width="16" height="8" rx="2"/><path d="M0 -8L17 -8" strokeWidth="3"/><circle cx="-9" cy="8" r="3"/><circle cx="9" cy="8" r="3"/></g>:dominant==="mechanized"?<g className="world-unit-mechanized"><rect x="-15" y="-9" width="30" height="18" rx="5"/><rect x="-5" y="-5" width="10" height="10" rx="2"/><path d="M-11 -12V12M11 -12V12M0 -5V-13" /></g>:dominant==="artillery"?<g className="world-unit-artillery"><path d="M-13 7L-9 -7L9 -7L13 7Z"/><circle r="5"/><path d="M0 -3L0 -19" /></g>:dominant==="antiAir"?<g className="world-unit-antiair"><path d="M-12 9L-8 -5L8 -5L12 9Z"/><circle r="4"/><path d="M-3 -3L-10 -18M3 -3L10 -18" /></g>:dominant==="antiTank"?<g className="world-unit-antitank"><path d="M-12 8L-8 -5L8 -5L12 8Z"/><circle r="4"/><path d="M0 -3L18 -16M-3 -4L-13 -15" /></g>:dominant==="fighter"?<g className="world-unit-fighter"><path d="M0 -19L4 -4L16 5L15 9L4 6L3 17L8 20L7 23L0 20L-7 23L-8 20L-3 17L-4 6L-15 9L-16 5L-4 -4Z"/><path d="M0 -12V16"/></g>:<g className="world-unit-infantry"><circle cy="-10" r="4"/><path d="M0 -6L0 7M0 -1L-7 4M0 -1L7 4M0 7L-5 14M0 7L5 14M4 -3L15 -8" /></g>}
-                <text y="31" textAnchor="middle" className="world-unit-label">{c.name} · {commanderSize(c)}</text></g>
+                <text y={31+stackIndex*9} textAnchor="middle" className="world-unit-label">{c.name} · {commanderSize(c)}</text></g>
               </g>;})}
               {isDrawingOrder&&tacticalDraft.length>1&&<polyline points={tacticalDraft.map(p=>p.join(",")).join(" ")} className="world-tactical-draft"/>}
             </g>
@@ -468,12 +468,15 @@ export default function WorldCommandPage() {
                 const routePoints=attacking&&routeCountries.length>1?routeCountries.map(toMapPoint):[toMapPoint(origin),toMapPoint(target)];
                 const markerCountry=countries.find(x=>x.name===(attacking?(c.positionCountry??player):c.frontCountry))??target;
                 const [mx,my]=toMapPoint(markerCountry);
+                const sameMarkerCommanders=commanders.filter(unit=>unit.order!=="reserve"&&unit.frontCountry&&(countries.find(x=>x.name===(unit.order==="attack"?(unit.positionCountry??player):unit.frontCountry))?.name===markerCountry.name));
+                const markerLabelIndex=Math.max(0,sameMarkerCommanders.findIndex(unit=>unit.id===c.id));
+                const markerLabelOffset=(markerLabelIndex-(sameMarkerCommanders.length-1)/2)*10;
                 const routePath=routePoints.map(([x,y],i)=>(i?"L ":"M ")+x+" "+y).join(" ");
                 return <g key={"front-"+c.id}>
                   <path d={routePath} className={attacking?"world-frontline-attack":"world-frontline-defend"}/>
                   <path d={`M ${mx} ${my-6} L ${mx+6} ${my} L ${mx} ${my+6} L ${mx-6} ${my} Z`} className={attacking?"world-commander-marker attacking":"world-commander-marker"}/>
-                  <text x={mx+9} y={my+4} textAnchor="start" className="world-commander-marker-text">{commanderSize(c)}</text>
-                  <text x={mx+17} y={my-15} className="world-frontline-label">{c.name} · {shownName(markerCountry.name)}</text>
+                  <text x={mx+8} y={my+3} textAnchor="start" className="world-commander-marker-text">{commanderSize(c)}</text>
+                  <text x={mx+12} y={my-13+markerLabelOffset} className="world-frontline-label">{c.name} · {shownName(markerCountry.name)}</text>
                 </g>;
               })}
             </g>
