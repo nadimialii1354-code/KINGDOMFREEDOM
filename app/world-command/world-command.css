@@ -243,3 +243,14 @@
 
 /* Make tactical commander markers directly selectable without starting a map drag */
 .world-tactical-units{pointer-events:none}.world-unit-sprite{pointer-events:visiblePainted;cursor:pointer;outline:none}.world-unit-sprite:focus-visible{filter:drop-shadow(0 0 7px #ffe29a)}
+
+
+.world-bilateral-trade{display:grid;gap:10px;margin-top:16px;padding:14px;border:1px solid rgba(111,166,139,.34);border-radius:7px;background:linear-gradient(145deg,rgba(24,49,39,.92),rgba(12,24,22,.96))}
+.world-bilateral-trade .world-market-head{padding-bottom:8px}
+.world-bilateral-trade .world-market-head b{color:#cfe1bd}
+.world-bilateral-stock{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.world-bilateral-stock>div{display:grid;gap:5px;padding:9px 6px;text-align:center;border:1px solid rgba(139,177,145,.2);border-radius:5px;background:#101c18}
+.world-bilateral-stock span{font-size:9px;color:#9da997}
+.world-bilateral-stock b{font-size:12px;color:#e4d2a7}
+.world-bilateral-trade .world-market-actions button:disabled{opacity:.4;cursor:not-allowed}
+@media(max-width:680px){.world-bilateral-trade{padding:10px}.world-bilateral-stock{grid-template-columns:1fr 1fr}.world-bilateral-stock>div:last-child{grid-column:1/-1}}
