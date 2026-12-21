@@ -23,7 +23,7 @@ type MemberNotification = { id: string; title: string; body: string; notificatio
 type OnlinePresence = { user_id: string; display_name: string };
 type DirectMessage = { id: string; conversation_id: string; sender_id: string; body: string; created_at: string };
 type LiveAlert = { id: string; kind: "direct" | "community"; senderId: string; senderName: string; body: string };
-type CallInvite = { id: string; call_session_id: string; invited_by: string; status: "invited" | "accepted" | "declined" | "left"; call_type: "direct" | "group"; caller_id: string; created_at: string };
+type CallInvite = { id: string; call_session_id: string; invited_by: string; status: "invited" | "accepted" | "declined" | "left"; call_type: "direct" | "group" | "pending"; caller_id: string; created_at: string };
 
 export default function Home() {
   const [session, setSession] = useState<Session | null>(null);
@@ -55,6 +55,11 @@ export default function Home() {
   const alertAudioRef = useRef<AudioContext | null>(null);
   const [liveAlert, setLiveAlert] = useState<LiveAlert | null>(null);
   const [callInvites, setCallInvites] = useState<CallInvite[]>([]);
+  const inviteRevision = useRef(0);
+  const inviteDialog = useRef<HTMLDialogElement>(null);
+  const [silenced, setSilenced] = useState<string[]>([]);
+  const [answering, setAnswering] = useState(false);
+  const [answerError, setAnswerError] = useState("");
   const [selectedCallUsers, setSelectedCallUsers] = useState<string[]>([]);
   const [activeCallId, setActiveCallId] = useState<string | null>(null);
   const [camera, setCamera] = useState(true);
@@ -81,6 +86,21 @@ export default function Home() {
       });
     } catch (error) { console.warn("Notification sound could not play:", error); }
   }, []);
+
+  useEffect(() => {
+    function unlockSound() {
+      try {
+        const context=alertAudioRef.current ?? (alertAudioRef.current=new AudioContext());
+        if(context.state==="suspended") void context.resume().catch(()=>{});
+      } catch { /* The visual alert stays available without audio. */ }
+    }
+    window.addEventListener("pointerup",unlockSound,{once:true});
+    window.addEventListener("keydown",unlockSound,{once:true});
+    return ()=>{
+      window.removeEventListener("pointerup",unlockSound);
+      window.removeEventListener("keydown",unlockSound);
+    };
+  },[]);
 
   const announceIncoming = useCallback((alert: LiveAlert) => {
     setLiveAlert(alert); playNotificationSound();
@@ -403,16 +423,19 @@ export default function Home() {
   }, [directConversationId]);
 
   const loadCallInvites = useCallback(async () => {
+    const revision = ++inviteRevision.current;
     if (!supabase || !user) { setCallInvites([]); return; }
     const { data: invitations, error } = await supabase.from("call_participants")
       .select("id,call_session_id,invited_by,status,created_at")
       .eq("user_id", user.id).eq("status", "invited").gte("created_at", new Date(Date.now()-120000).toISOString())
       .order("created_at", { ascending: false }).limit(20);
+    if (revision !== inviteRevision.current) return;
     if (error) { setNotice(error.message); return; }
     if (!invitations?.length) { setCallInvites([]); return; }
     const ids = invitations.map((item) => item.call_session_id);
     const { data: sessions, error: sessionsError } = await supabase.from("call_sessions")
       .select("id,call_type,caller_id,status,created_at").in("id", ids);
+    if (revision !== inviteRevision.current) return;
     if (sessionsError) { setNotice(sessionsError.message); return; }
     const byId = new Map((sessions ?? []).filter((item) => ["ringing", "accepted"].includes(item.status)).map((item) => [item.id, item]));
     setCallInvites(invitations.flatMap((item) => {
@@ -426,30 +449,71 @@ export default function Home() {
     void loadCallInvites();
     const channel = supabase.channel("video-call-invites:" + user.id)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "call_participants", filter: `user_id=eq.${user.id}` }, (payload) => {
-        const incoming = payload.new as { user_id: string; status: string };
-        if (incoming.user_id === user.id && incoming.status === "invited") {
-          playNotificationSound();
-          setNotice("یک دعوت تماس تصویری جدید دریافت کردی.");
-          try {
-            if ("Notification" in window && Notification.permission === "granted") {
-              new Notification("تماس تصویری ورودی", { body: "یکی از اعضای KINGDOMFREEDOM تو را به تماس دعوت کرده است." });
-            }
-          } catch {}
-        }
+        const item = payload.new as Omit<CallInvite,"caller_id"|"call_type"> & {user_id:string};
+        if (item.user_id !== user.id || item.status !== "invited" || Date.now()-Date.parse(item.created_at)>=120000) return;
+        setCallInvites(old => old.some(i=>i.id===item.id) ? old :
+          [{...item, caller_id:item.invited_by, call_type:"pending"}, ...old]);
         void loadCallInvites();
       })
-      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "call_participants", filter: `user_id=eq.${user.id}` }, () => {
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "call_participants", filter: `user_id=eq.${user.id}` }, ({new: item}) => {
+        if (item.status !== "invited") setCallInvites(old=>old.filter(i=>i.id!==item.id));
         void loadCallInvites();
       }).subscribe();
-    const refresh = () => { if (!document.hidden) void loadCallInvites(); };
-    const timer = window.setInterval(refresh, 15000);
+    let refreshing = false;
+    const refresh = () => {
+      if (!document.hidden && !refreshing) {
+        refreshing=true;
+        void loadCallInvites().finally(()=>{refreshing=false;});
+      }
+    };
+    const timer = window.setInterval(refresh, 4000);
     document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("online",refresh);
     return () => {
+      ++inviteRevision.current;
       clearInterval(timer);
       document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("online",refresh);
       void supabase?.removeChannel(channel);
     };
-  }, [user?.id, loadCallInvites, playNotificationSound]);
+  }, [user?.id, loadCallInvites]);
+
+  const incomingCall = user && !activeCallId ? callInvites.find(i=>!silenced.includes(i.id)) : undefined;
+  const ringId = incomingCall?.id;
+  const ringTime = incomingCall?.created_at;
+  useEffect(()=>{
+    if (!ringId || !ringTime) return;
+    setAnswerError("");
+    const dialog = inviteDialog.current;
+    dialog?.showModal();
+    document.getElementById("kf-caller")?.focus({preventScroll:true});
+    const oldTitle = document.title;
+    document.title = "تماس تصویری ورودی • KINGDOMFREEDOM";
+    playNotificationSound();
+    const bell = window.setInterval(playNotificationSound, 3000);
+    const stop = window.setTimeout(()=>clearInterval(bell), 24000);
+    const expiry = window.setTimeout(()=>setCallInvites(old=>old.filter(i=>i.id!==ringId)),
+      Math.max(0, Date.parse(ringTime)+120000-Date.now()));
+    let notification: Notification | undefined;
+    try {
+      if (document.hidden && "Notification" in window && Notification.permission==="granted") {
+        notification = new Notification("تماس تصویری ورودی", {body:"برای پاسخ به KINGDOMFREEDOM برگرد.", tag:ringId});
+        notification.onclick=()=>window.focus();
+      }
+    } catch {}
+    return ()=>{
+      dialog?.close();
+      clearInterval(bell);
+      clearTimeout(stop);
+      clearTimeout(expiry);
+      notification?.close();
+      document.title = oldTitle;
+    };
+  },[ringId,ringTime,playNotificationSound]);
+
+  function silenceCall(id:string) {
+    setSilenced(old=>[id,...old.slice(0,19)]);
+  }
 
   useEffect(() => {
     if (!activeCallId || !user || !supabase) return;
@@ -530,28 +594,35 @@ export default function Home() {
     }
   }
 
-  async function acceptVideoCall(invite: CallInvite) {
-    if (!supabase || !user) return;
-    if (Date.now() - Date.parse(invite.created_at) >= 120000) {
-      setNotice("مهلت این دعوت تمام شده است.");
-      await loadCallInvites();
-      return;
+  async function respond(invite:CallInvite, accept:boolean) {
+    if (!supabase || !user || answering) return;
+    setAnswering(true);
+    setAnswerError("");
+    try {
+      if (Date.now()-Date.parse(invite.created_at)>=120000) {
+        setNotice("مهلت این دعوت تمام شده است.");
+        return;
+      }
+      const {data,error}=await supabase.from("call_participants")
+        .update({status:accept?"accepted":"declined"}).eq("status","invited")
+        .eq("id",invite.id).eq("user_id",user.id).select("id");
+      if(error) throw error;
+      ++inviteRevision.current;
+      setCallInvites(old=>old.filter(i=>i.id!==invite.id));
+      if (!data?.length) {setNotice("این دعوت دیگر فعال نیست.");return;}
+      if (accept) {
+        setTab("calls");
+        setActiveCallId(invite.call_session_id);
+        setNotice("در حال ورود به تماس…");
+      } else setNotice("دعوت تماس رد شد.");
+    } catch {
+      const message="پاسخ ثبت نشد. دوباره تلاش کن.";
+      setAnswerError(message);
+      setNotice(message);
+    } finally {
+      setAnswering(false);
+      void loadCallInvites();
     }
-    const { error } = await supabase.from("call_participants").update({ status: "accepted" }).eq("status","invited")
-      .eq("call_session_id", invite.call_session_id).eq("user_id", user.id);
-    if (error) { setNotice(error.message); return; }
-    setTab("calls");
-    setActiveCallId(invite.call_session_id);
-    setNotice("در حال ورود به تماس…");
-    await loadCallInvites();
-  }
-
-  async function declineVideoCall(invite: CallInvite) {
-    if (!supabase || !user) return;
-    const { error } = await supabase.from("call_participants").update({ status: "declined" }).eq("status","invited")
-      .eq("call_session_id", invite.call_session_id).eq("user_id", user.id);
-    if (error) setNotice(error.message);
-    else { setNotice("دعوت تماس رد شد."); await loadCallInvites(); }
   }
 
   async function leaveVideoCall() {
@@ -637,11 +708,30 @@ export default function Home() {
         </div>
       </header>
 
-      {user && !activeCallId && callInvites[0] && tab !== "calls" && <section className="kf-incoming" role="alert">
-        <strong>تماس از {onlineUsers.find(p => p.user_id === callInvites[0].caller_id)?.display_name || "عضو سایت"}</strong>
-        <button className="gold-button small" onClick={() => { setTab("calls"); requestAnimationFrame(() => document.querySelector(".calls-panel")?.scrollIntoView({block:"start"})); }}>مشاهده و پاسخ</button>
-        <button className="call-leave-button" onClick={() => void declineVideoCall(callInvites[0])}>رد</button>
-      </section>}
+      {incomingCall && <dialog ref={inviteDialog} className="kf-ring" dir="rtl" role="alertdialog"
+        aria-labelledby="kf-caller" aria-describedby="kf-ring-type"
+        onCancel={e=>{e.preventDefault();silenceCall(incomingCall.id);}}>
+        <div className="kf-ring-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" strokeWidth="1.7">
+            <rect x="2" y="5" width="13" height="14" rx="3"/><path d="M15 10l7-4v12l-7-4z"/>
+          </svg>
+        </div>
+        <p id="kf-ring-type">{incomingCall.call_type==="group"?"تماس تصویری گروهی":"تماس تصویری ورودی"}</p>
+        <h2 tabIndex={-1} id="kf-caller"><bdi>{onlineUsers.find(p=>p.user_id===incomingCall.caller_id)?.display_name || "عضو KINGDOMFREEDOM"}</bdi></h2>
+        <div className="kf-prejoin">
+          <label><input type="checkbox" checked={camera} onChange={e=>setCamera(e.target.checked)}/> دوربین</label>
+          <label><input type="checkbox" checked={mic} onChange={e=>setMic(e.target.checked)}/> میکروفون</label>
+        </div>
+        <small>در اتصال مستقیم ممکن است طرف مقابل نشانی IP شما را ببیند.</small>
+        {answerError && <p role="alert">{answerError}</p>}
+        <div className="kf-ring-actions">
+          <button disabled={answering} onClick={()=>void respond(incomingCall,true)}>پاسخ</button>
+          <button disabled={answering} onClick={()=>void respond(incomingCall,false)}>رد تماس</button>
+        </div>
+        <button className="kf-quiet" disabled={answering} onClick={()=>silenceCall(incomingCall.id)}>بی‌صدا و کوچک کردن</button>
+      </dialog>}
+      {user && !activeCallId && !incomingCall && callInvites[0] && <button className="kf-incoming"
+        onClick={()=>setSilenced(old=>old.filter(id=>id!==callInvites[0].id))}>تماس ورودی • نمایش دوباره</button>}
       {user && activeCallId && session && <div className="kf-overlay">
         <LiveKitCallRoom key={activeCallId} callId={activeCallId} accessToken={session.access_token}
           audio={mic} video={camera} onLeave={() => void leaveVideoCall()} />
@@ -698,7 +788,7 @@ export default function Home() {
                   const caller = onlineUsers.find((person) => person.user_id === invite.caller_id);
                   return <div className="call-invite-row" key={invite.id}>
                     <div><b>{invite.call_type === "group" ? "دعوت به تماس گروهی" : "تماس تصویری دونفره"}</b><small>{caller?.display_name || "عضو KINGDOMFREEDOM"}</small></div>
-                    <div className="admin-actions"><button className="approve" onClick={() => void acceptVideoCall(invite)}>پیوستن</button><button className="reject" onClick={() => void declineVideoCall(invite)}>رد دعوت</button></div>
+                    <div className="admin-actions"><button className="approve" onClick={() => void respond(invite,true)}>پیوستن</button><button className="reject" onClick={() => void respond(invite,false)}>رد دعوت</button></div>
                   </div>;
                 }) : <p className="muted">دعوت تماس جدیدی نداری.</p>}
               </div>
