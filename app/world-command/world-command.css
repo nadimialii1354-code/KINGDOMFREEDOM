@@ -199,13 +199,13 @@
 .world-commander-marker{fill:#315b50;stroke:#c9e0bd;stroke-width:1.5;vector-effect:non-scaling-stroke;filter:drop-shadow(0 1px 2px #000)}
 .world-commander-marker.attacking{fill:#9b4032;stroke:#ffd0a3}
 .world-commander-marker-text{fill:#fff7dd;font:700 7px Tahoma,sans-serif}
-.world-frontline-label{fill:#fff0c7;font:700 7px Tahoma,sans-serif;paint-order:stroke;stroke:#10201c;stroke-width:2px;stroke-linejoin:round}
+.world-frontline-label{fill:#fff0c7;font:600 5px Tahoma,sans-serif;paint-order:stroke;stroke:#10201c;stroke-width:1.2px;stroke-linejoin:round}
 
 
 /* Geographic route and advancing unit markers */
 .world-frontline-attack{stroke-dasharray:12 7;animation:world-route-flow 1.2s linear infinite}
 .world-commander-marker{transition:cx .45s ease,cy .45s ease}
-.world-frontline-label{font-size:7px}
+.world-frontline-label{font-size:5px}
 @keyframes world-route-flow{to{stroke-dashoffset:-38}}
 
 /* HOI-inspired strategic atlas: relief, climate and atmospheric scale */
