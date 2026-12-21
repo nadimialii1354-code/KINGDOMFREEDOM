@@ -78,25 +78,3 @@ async function rivers(){
  write("rivers",paths);console.log("Rivers prepared",paths.map(p=>p.length));
 }
 await Promise.all([relief(),rivers()]);
-const codes=(await get("https://download.geonames.org/export/dump/countryInfo.txt")).toString().split("\n").filter(s=>s&&!s.startsWith("#")).map(s=>s.split("\t"));
-const byNumber=new Map(codes.map(row=>[Number(row[2]),row[0]]));
-const read=name=>JSON.parse(readFileSync(dir+"/"+name+".json","utf8"));
-const objectives={};
-const all=read("index").flatMap(read);
-const overrides={"N. Cyprus":"CY","Kosovo":"XK","Somaliland":"SO","W. Sahara":"EH"};
-for(const g of read("map").objects.countries.geometries){
- const n=g.properties.name,code=overrides[n]||byNumber.get(Number(g.id));
- if(!code)continue;
- const rows=all.filter(r=>r[5]===code).sort((a,b)=>b[4]-a[4]||b[3]-a[3]);
- const selected=[];
- for(const r of rows){
-  if(n==="N. Cyprus"&&r[2]>182.7||n==="Cyprus"&&r[2]<182.7)continue;
-  if(n==="Somaliland"&&r[2]>273||n==="Somalia"&&r[2]<273)continue;
-  if(selected.some(v=>Math.hypot(v[1]-r[1],v[2]-r[2])<1.05||v[0]===r[0]))continue;
-  selected.push([r[0],+r[1].toFixed(3),+r[2].toFixed(3)]);
-  if(selected.length===5)break;
- }
- if(selected.length)objectives[n]=selected;
-}
-write("cities-v1",objectives);
-console.log("Strategic cities",Object.keys(objectives).length,Object.values(objectives).flat().length,objectives.Iran);
