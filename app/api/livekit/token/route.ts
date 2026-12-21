@@ -53,7 +53,7 @@ export async function POST(request: NextRequest) {
       .select("id,room_name,status")
       .eq("id", callId)
       .maybeSingle();
-    if (callError || !call || !call.room_name || call.status === "ended" || call.status === "cancelled") {
+    if (callError || !call || !call.room_name || !["ringing", "accepted"].includes(call.status)) {
       return NextResponse.json({ error: "تماس پیدا نشد یا پایان یافته است." }, { status: 404 });
     }
 
@@ -70,9 +70,10 @@ export async function POST(request: NextRequest) {
     const { data: profile } = await supabase.from("profiles").select("display_name").eq("id", authData.user.id).maybeSingle();
     const displayName = profile?.display_name || authData.user.email?.split("@")[0] || "عضو KINGDOMFREEDOM";
     const token = await createParticipantToken(livekitKey, livekitSecret, authData.user.id, displayName, call.room_name);
-    return NextResponse.json({ serverUrl: livekitUrl, token });
+    return NextResponse.json({ serverUrl: livekitUrl.trim().replace(/^https:/i, "wss:"), token });
   } catch (error) {
     console.error("LiveKit token error:", error);
     return NextResponse.json({ error: "ساخت مجوز امن تماس ناموفق بود." }, { status: 500 });
   }
 }
+

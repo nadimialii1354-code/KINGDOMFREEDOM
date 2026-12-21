@@ -1,89 +1,97 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { LiveKitRoom, RoomAudioRenderer, VideoConference } from "@livekit/components-react";
-import type { DisconnectReason, MediaDeviceFailure } from "livekit-client";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { LiveKitRoom, StartAudio, VideoConference, useConnectionState, useParticipants } from "@livekit/components-react";
+import { ConnectionState, DisconnectReason } from "livekit-client";
 import "@livekit/components-styles";
 
 type Props = {
   callId: string;
   accessToken: string;
+  audio: boolean;
+  video: boolean;
   onLeave: () => void;
 };
 
-export default function LiveKitCallRoom({ callId, accessToken, onLeave }: Props) {
-  const [serverUrl, setServerUrl] = useState("");
-  const [token, setToken] = useState("");
+function Status() {
+  const state = useConnectionState();
+  const count = useParticipants().length;
+  return <div className="kf-status" role="status" dir="rtl">
+    {state === ConnectionState.Connected
+      ? count > 1 ? "متصل • " + count.toLocaleString("fa-IR") + " نفر" : "در انتظار ورود دیگران…"
+      : state === ConnectionState.Connecting ? "در حال اتصال…" : "در حال بازیابی اتصال…"}
+    <StartAudio label="فعال کردن صدای تماس" />
+  </div>;
+}
+
+export default function LiveKitCallRoom({ callId, accessToken, audio, video, onLeave }: Props) {
+  const [credentials, setCredentials] = useState<{serverUrl:string; token:string}>();
   const [error, setError] = useState("");
-  const [loading, setLoading] = useState(true);
+  const [warning, setWarning] = useState("");
+  const [attempt, setAttempt] = useState(0);
+  const latestToken = useRef(accessToken);
+  const leave = useRef(onLeave);
+  const connected = useRef(false);
+  useEffect(() => { latestToken.current = accessToken; leave.current = onLeave; }, [accessToken, onLeave]);
 
   useEffect(() => {
-    let cancelled = false;
+    const controller = new AbortController();
+    let disposed = false;
+    const timeout = setTimeout(() => controller.abort(), 15000);
     async function connect() {
-      setLoading(true);
-      setError("");
-      setToken("");
-      setServerUrl("");
       try {
         const response = await fetch("/api/livekit/token", {
           method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${accessToken}`,
-          },
+          signal: controller.signal,
+          headers: { "Content-Type": "application/json", Authorization: "Bearer " + latestToken.current },
           body: JSON.stringify({ callId }),
         });
         const result = await response.json();
-        if (!response.ok) throw new Error(result.error || "اتصال به سرویس تماس ناموفق بود.");
-        if (!result.serverUrl || !result.token) throw new Error("سرور تماس مجوز معتبر برنگرداند.");
-        if (!cancelled) {
-          setServerUrl(result.serverUrl);
-          setToken(result.token);
+        if (disposed) return;
+        if (!response.ok || !result.serverUrl || !result.token) {
+          setError(result.error || "مجوز ورود به تماس دریافت نشد.");
+          return;
         }
-      } catch (cause) {
-        if (!cancelled) setError(cause instanceof Error ? cause.message : "خطای ناشناخته در اتصال");
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
+        setCredentials(result);
+      } catch {
+        if (!disposed) setError("سرور پاسخ نداد. اتصال اینترنت را بررسی کن و دوباره تلاش کن.");
+      } finally { clearTimeout(timeout); }
     }
     void connect();
-    return () => { cancelled = true; };
-  }, [callId, accessToken]);
+    return () => { disposed = true; clearTimeout(timeout); controller.abort(); };
+  }, [callId, attempt]);
 
-  const handleDisconnected = (reason?: DisconnectReason) => {
-    setError(`اتصال تماس قطع شد${reason ? `: ${String(reason)}` : "."} برای تلاش دوباره از تماس خارج شو و مجدداً تماس بگیر.`);
-  };
+  const mediaFailure = useCallback(() => {
+    setWarning("دوربین یا میکروفون در دسترس نیست. مجوز مرورگر را بررسی کن و با دکمه پایین دوباره روشنش کن.");
+  }, []);
+  const handleError = useCallback((cause: Error) => {
+    if (connected.current || /NotAllowed|NotReadable|NotFound|Overconstrained|AbortError/.test(cause.name)) mediaFailure();
+    else setError("ارتباط با سرور تماس برقرار نشد. شبکه را بررسی کن و دوباره تلاش کن.");
+  }, [mediaFailure]);
+  const disconnected = useCallback((reason?: DisconnectReason) => {
+    if (reason === DisconnectReason.CLIENT_INITIATED && connected.current) leave.current();
+    else setError("ارتباط با اتاق قطع شد. دوباره وصل شو یا از تماس خارج شو.");
+    connected.current = false;
+  }, []);
 
-  const handleMediaDeviceFailure = (failure?: MediaDeviceFailure) => {
-    setError(failure
-      ? `دسترسی به دوربین یا میکروفون برقرار نشد: ${String(failure)}`
-      : "دسترسی به دوربین یا میکروفون برقرار نشد. مجوزهای مرورگر را بررسی کن.");
-  };
-
-  if (loading) return <div className="call-loading"><span className="call-spinner" />در حال آماده‌سازی تماس امن...</div>;
-  if (error) return <div className="call-error"><p>{error}</p><button className="outline" onClick={onLeave}>بازگشت</button></div>;
-
-  return (
-    <section className="livekit-call-shell" dir="ltr">
-      <div className="livekit-call-topbar">
-        <span> KINGDOMFREEDOM · VIDEO ROOM</span>
-        <button className="call-leave-button" onClick={onLeave}>خروج از تماس</button>
-      </div>
-      <LiveKitRoom
-        token={token}
-        serverUrl={serverUrl}
-        connect={Boolean(token && serverUrl)}
-        video
-        audio
-        onDisconnected={handleDisconnected}
-        onError={(cause) => setError(cause.message || "اتصال به سرور تماس ناموفق بود.")}
-        onMediaDeviceFailure={handleMediaDeviceFailure}
+  return <section className="livekit-call-shell" dir="ltr">
+    <div className="livekit-call-topbar">
+      <span>KF • LIVE</span>
+      <button className="call-leave-button" onClick={onLeave}>خروج از تماس</button>
+    </div>
+    {error ? <div className="call-error" dir="rtl" role="alert"><p>{error}</p>
+      <button className="gold-button" onClick={() => {
+        setCredentials(undefined); setWarning(""); setError(""); connected.current = false; setAttempt(n => n+1);
+      }}>تلاش دوباره</button></div>
+    : !credentials ? <div className="call-loading"><span className="call-spinner" />در حال دریافت مجوز تماس…</div>
+    : <LiveKitRoom {...credentials} video={video} audio={audio}
+        data-lk-theme="default" className="livekit-room"
         options={{ adaptiveStream: true, dynacast: true }}
-        className="livekit-room"
-      >
+        onConnected={() => { connected.current = true; }}
+        onDisconnected={disconnected} onError={handleError} onMediaDeviceFailure={mediaFailure}>
+        <Status />
+        {warning && <button dir="rtl" className="kf-warning" onClick={() => setWarning("")}>{warning} ×</button>}
         <VideoConference />
-        <RoomAudioRenderer />
-      </LiveKitRoom>
-    </section>
-  );
+      </LiveKitRoom>}
+  </section>;
 }

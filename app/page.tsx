@@ -57,6 +57,8 @@ export default function Home() {
   const [callInvites, setCallInvites] = useState<CallInvite[]>([]);
   const [selectedCallUsers, setSelectedCallUsers] = useState<string[]>([]);
   const [activeCallId, setActiveCallId] = useState<string | null>(null);
+  const [camera, setCamera] = useState(true);
+  const [mic, setMic] = useState(true);
   const [callBusy, setCallBusy] = useState(false);
 
   const user = session?.user ?? null;
@@ -313,6 +315,7 @@ export default function Home() {
 
   async function signOut() {
     if (!supabase) return;
+    if (activeCallId) await leaveVideoCall();
     await supabase.auth.signOut();
     setNotice("از حساب خارج شدی.");
   }
@@ -403,7 +406,7 @@ export default function Home() {
     if (!supabase || !user) { setCallInvites([]); return; }
     const { data: invitations, error } = await supabase.from("call_participants")
       .select("id,call_session_id,invited_by,status,created_at")
-      .eq("user_id", user.id).eq("status", "invited")
+      .eq("user_id", user.id).eq("status", "invited").gte("created_at", new Date(Date.now()-120000).toISOString())
       .order("created_at", { ascending: false }).limit(20);
     if (error) { setNotice(error.message); return; }
     if (!invitations?.length) { setCallInvites([]); return; }
@@ -411,7 +414,7 @@ export default function Home() {
     const { data: sessions, error: sessionsError } = await supabase.from("call_sessions")
       .select("id,call_type,caller_id,status,created_at").in("id", ids);
     if (sessionsError) { setNotice(sessionsError.message); return; }
-    const byId = new Map((sessions ?? []).filter((item) => item.status !== "ended" && item.status !== "cancelled").map((item) => [item.id, item]));
+    const byId = new Map((sessions ?? []).filter((item) => ["ringing", "accepted"].includes(item.status)).map((item) => [item.id, item]));
     setCallInvites(invitations.flatMap((item) => {
       const call = byId.get(item.call_session_id);
       return call ? [{ ...item, call_type: call.call_type as "direct" | "group", caller_id: call.caller_id, created_at: item.created_at }] : [];
@@ -438,8 +441,51 @@ export default function Home() {
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "call_participants", filter: `user_id=eq.${user.id}` }, () => {
         void loadCallInvites();
       }).subscribe();
-    return () => { void supabase?.removeChannel(channel); };
+    const refresh = () => { if (!document.hidden) void loadCallInvites(); };
+    const timer = window.setInterval(refresh, 15000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+      void supabase?.removeChannel(channel);
+    };
   }, [user?.id, loadCallInvites, playNotificationSound]);
+
+  useEffect(() => {
+    if (!activeCallId || !user || !supabase) return;
+    const db = supabase;
+    const id = activeCallId;
+    let stopped = false;
+    let timer: number;
+    async function check() {
+      const { data: room, error } = await db.from("call_sessions")
+        .select("status,caller_id,created_at").eq("id", id).maybeSingle();
+      if (stopped || error) return;
+      let message = "";
+      if (!room || !["ringing", "accepted"].includes(room.status)) message = "تماس پایان یافت.";
+      else if (room.caller_id === user!.id) {
+        const { data } = await db.from("call_participants").select("status")
+          .eq("call_session_id", id).neq("user_id", room.caller_id);
+        if (stopped || !data?.length || data.some(p => p.status === "accepted")) return;
+        if (!data.some(p => p.status === "invited"))
+          message = data.some(p => p.status === "left") ? "تماس پایان یافت." : "دعوت تماس رد شد.";
+        else if (Date.now() - Date.parse(room.created_at) >= 120000) message = "کسی پاسخ نداد.";
+        if (message) await db.from("call_sessions").update({status:"ended"}).eq("id",id);
+      }
+      if (!stopped && message) {
+        setActiveCallId(null);
+        setNotice(message);
+        void db.from("call_participants").update({status:"left"}).eq("call_session_id",id).eq("user_id",user!.id).then(() => {});
+      }
+    }
+    const tick = async () => {
+      try { await check(); } finally { if (!stopped) timer = window.setTimeout(tick, 4000); }
+    };
+    void tick();
+    return () => { stopped = true; clearTimeout(timer); };
+  }, [activeCallId, user?.id]);
+
+  useEffect(() => { setActiveCallId(null); setSelectedCallUsers([]); }, [user?.id]);
 
   async function startVideoCall() {
     if (!supabase || !user || !session?.access_token) {
@@ -486,17 +532,23 @@ export default function Home() {
 
   async function acceptVideoCall(invite: CallInvite) {
     if (!supabase || !user) return;
-    const { error } = await supabase.from("call_participants").update({ status: "accepted" })
+    if (Date.now() - Date.parse(invite.created_at) >= 120000) {
+      setNotice("مهلت این دعوت تمام شده است.");
+      await loadCallInvites();
+      return;
+    }
+    const { error } = await supabase.from("call_participants").update({ status: "accepted" }).eq("status","invited")
       .eq("call_session_id", invite.call_session_id).eq("user_id", user.id);
     if (error) { setNotice(error.message); return; }
+    setTab("calls");
     setActiveCallId(invite.call_session_id);
-    setNotice("به تماس پیوستی.");
+    setNotice("در حال ورود به تماس…");
     await loadCallInvites();
   }
 
   async function declineVideoCall(invite: CallInvite) {
     if (!supabase || !user) return;
-    const { error } = await supabase.from("call_participants").update({ status: "declined" })
+    const { error } = await supabase.from("call_participants").update({ status: "declined" }).eq("status","invited")
       .eq("call_session_id", invite.call_session_id).eq("user_id", user.id);
     if (error) setNotice(error.message);
     else { setNotice("دعوت تماس رد شد."); await loadCallInvites(); }
@@ -505,11 +557,12 @@ export default function Home() {
   async function leaveVideoCall() {
     if (!supabase || !user || !activeCallId) { setActiveCallId(null); return; }
     const callId = activeCallId;
+    setActiveCallId(null);
+    setNotice("از تماس خارج شدی.");
     await supabase.from("call_participants").update({ status: "left" })
       .eq("call_session_id", callId).eq("user_id", user.id);
     await supabase.from("call_sessions").update({ status: "ended" })
       .eq("id", callId).eq("caller_id", user.id);
-    setActiveCallId(null);
     await loadCallInvites();
   }
 
@@ -575,7 +628,7 @@ export default function Home() {
           <button className={tab === "music" ? "active" : ""} onClick={() => setTab("music")}>موسیقی</button>
           <button className={tab === "movies" ? "active" : ""} onClick={() => setTab("movies")}>فیلم و ویدیو</button>
           <button className={tab === "chat" ? "active" : ""} onClick={() => setTab("chat")}>گفت‌وگو</button>
-          {user && <button className={tab === "calls" ? "active" : ""} onClick={() => setTab("calls")}>تماس تصویری</button>}
+          {user && <button className={tab === "calls" ? "active" : ""} onClick={() => { setTab("calls"); requestAnimationFrame(() => document.querySelector(".calls-panel")?.scrollIntoView({block:"start"})); }}>تماس تصویری</button>}
           {user && <button className={tab === "upload" ? "active" : ""} onClick={() => setTab("upload")}>آپلود</button>}
           {isAdmin && <button className={tab === "admin" ? "active" : ""} onClick={() => setTab("admin")}>مدیریت</button>}
         </nav>
@@ -584,6 +637,15 @@ export default function Home() {
         </div>
       </header>
 
+      {user && !activeCallId && callInvites[0] && tab !== "calls" && <section className="kf-incoming" role="alert">
+        <strong>تماس از {onlineUsers.find(p => p.user_id === callInvites[0].caller_id)?.display_name || "عضو سایت"}</strong>
+        <button className="gold-button small" onClick={() => { setTab("calls"); requestAnimationFrame(() => document.querySelector(".calls-panel")?.scrollIntoView({block:"start"})); }}>مشاهده و پاسخ</button>
+        <button className="call-leave-button" onClick={() => void declineVideoCall(callInvites[0])}>رد</button>
+      </section>}
+      {user && activeCallId && session && <div className="kf-overlay">
+        <LiveKitCallRoom key={activeCallId} callId={activeCallId} accessToken={session.access_token}
+          audio={mic} video={camera} onLeave={() => void leaveVideoCall()} />
+      </div>}
       {user && liveAlert && <section className="live-alert" role="alert" aria-live="assertive">
         <div><b>{liveAlert.kind === "direct" ? "پیام خصوصی جدید" : "پیام جدید در گفت‌وگوی عمومی"}</b><p>{liveAlert.senderName}: {liveAlert.body}</p></div>
         <div className="live-alert-actions">
@@ -603,7 +665,7 @@ export default function Home() {
           <p className="eyebrow">A WORLD WITHOUT BORDERS</p>
           <h1>آزادی را <span>زندگی کن.</span></h1>
           <p className="hero-text">خانه‌ای جهانی برای موسیقی، فیلم و ارتباط انسان‌ها؛ جایی برای کشف، شنیدن و به اشتراک گذاشتن.</p>
-          <div className="hero-actions"><button className="gold-button" onClick={() => setTab("music")}>کشف آثار <span>←</span></button><button className="outline" onClick={() => setTab("chat")}>ورود به گفت‌وگو</button>{user && <button className="outline" onClick={() => setTab("calls")}>تماس تصویری ✦</button>}</div>
+          <div className="hero-actions"><button className="gold-button" onClick={() => setTab("music")}>کشف آثار <span>←</span></button><button className="outline" onClick={() => setTab("chat")}>ورود به گفت‌وگو</button>{user && <button className="outline" onClick={() => { setTab("calls"); requestAnimationFrame(() => document.querySelector(".calls-panel")?.scrollIntoView({block:"start"})); }}>تماس تصویری ✦</button>}</div>
         </div>
         <div className="hero-mark"><div className="ring ring-one" /><div className="ring ring-two" /><div className="mark-crown">♛</div><div className="mark-text">KINGDOM<br/><b>FREEDOM</b></div></div>
         <div className="hero-bottom"><span>01 / DISCOVER</span><span>موسیقی · تصویر · جامعه</span></div>
@@ -624,7 +686,12 @@ export default function Home() {
             <p className="eyebrow">LIVE VIDEO · LIVEKIT</p>
             <h2>تماس تصویری KINGDOMFREEDOM</h2>
             <p className="muted">تماس دونفره و گروهی با تصویر و صدا، انتخاب دوربین و میکروفون، اشتراک‌گذاری صفحه و اتصال مجدد خودکار.</p>
-            {activeCallId && session?.access_token ? <LiveKitCallRoom callId={activeCallId} accessToken={session.access_token} onLeave={() => void leaveVideoCall()} /> : <>
+            <div className="kf-devices">
+              <label><input type="checkbox" checked={camera} onChange={e => setCamera(e.target.checked)} /> دوربین هنگام ورود</label>
+              <label><input type="checkbox" checked={mic} onChange={e => setMic(e.target.checked)} /> میکروفون هنگام ورود</label>
+            </div>
+            <p className="muted">دعوت تا دو دقیقه معتبر است. می‌توانی بدون دوربین یا میکروفون هم وارد شوی.</p>
+            {!activeCallId && <>
               <div className="call-section">
                 <h3>دعوت‌های دریافتی {callInvites.length ? `(${callInvites.length})` : ""}</h3>
                 {callInvites.length ? callInvites.map((invite) => {
@@ -710,3 +777,4 @@ export default function Home() {
     </main>
   );
 }
+
