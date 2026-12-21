@@ -78,30 +78,3 @@ async function rivers(){
  write("rivers",paths);console.log("Rivers prepared",paths.map(p=>p.length));
 }
 await Promise.all([relief(),rivers()]);
-// One coastal staging point on the main polygon, plus border connectivity.
-const world=JSON.parse(readFileSync(dir+'/map.json','utf8')), citiesByName=JSON.parse(readFileSync(dir+'/objectives-v1.json','utf8'));
-const names=world.objects.countries.geometries;
-const inland=new Set("Afghanistan|Andorra|Armenia|Austria|Azerbaijan|Belarus|Bhutan|Bolivia|Botswana|Burkina Faso|Burundi|Central African Rep.|Chad|Czechia|eSwatini|Ethiopia|Hungary|Kazakhstan|Kosovo|Kyrgyzstan|Laos|Lesotho|Liechtenstein|Luxembourg|Macedonia|Malawi|Mali|Moldova|Mongolia|Nepal|Niger|Paraguay|Rwanda|San Marino|Serbia|Slovakia|S. Sudan|Switzerland|Tajikistan|Turkmenistan|Uganda|Uzbekistan|Vatican|Zambia|Zimbabwe|Siachen Glacier|Antarctica|Palestine".split("|"));
-const arcs=world.arcs.map(line=>{let x=0,y=0;return line.map(([a,b])=>[(180+world.transform.translate[0]+(x+=a)*world.transform.scale[0])*10/3,(90-world.transform.translate[1]-(y+=b)*world.transform.scale[1])*10/3]);});
-const idx=x=>x<0?~x:x;
-const owners=new Map(),adj={},out={};
-for(const g of names){
- const n=g.properties.name;adj[n]=new Set();
- for(const j of g.arcs.flat(3)){
-  const a=idx(j),v=owners.get(a)||new Set();
-  for(const other of v)if(n!==other){adj[n].add(other);adj[other].add(n);}
-  v.add(n);owners.set(a,v);
- }
-}
-for(const g of names){
- const n=g.properties.name;
- const home=citiesByName[n]?.[0];
- const rings=(g.type==='Polygon'?[g.arcs]:g.arcs).map(p=>p[0]);
- const ports=rings.flatMap(r=>r.filter(j=>owners.get(idx(j)).size===1).flatMap(j=>arcs[idx(j)]));
- const candidates=ports.filter(([x,y])=>!(n==='Iran'&&y<194)&&!(n==='Russia'&&x>735&&x<765&&y>139&&y<168));
- const loc=home?candidates.sort(([x,y],[a,b])=>(x-home[1])**2+(y-home[2])**2-(a-home[1])**2-(b-home[2])**2)[0]:candidates[0];
- const visited=new Set([n]);for(const v of visited)for(const w of adj[v])visited.add(w);
- out[n]=[[...visited].sort()[0],...((inland.has(n)||!loc)?[]:loc.map(x=>+x.toFixed(3)))];
-}
-write('coastal-bases',out);
-console.log("Naval bases",Object.values(out).filter(p=>p.length===3).length,out.Iran,out.Germany);
