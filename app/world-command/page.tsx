@@ -470,13 +470,14 @@ export default function WorldCommandPage() {
                 const [mx,my]=toMapPoint(markerCountry);
                 const sameMarkerCommanders=commanders.filter(unit=>unit.order!=="reserve"&&unit.frontCountry&&(countries.find(x=>x.name===(unit.order==="attack"?(unit.positionCountry??player):unit.frontCountry))?.name===markerCountry.name));
                 const markerLabelIndex=Math.max(0,sameMarkerCommanders.findIndex(unit=>unit.id===c.id));
-                const markerLabelOffset=(markerLabelIndex-(sameMarkerCommanders.length-1)/2)*10;
+                const markerLabelOffset=(markerLabelIndex-(sameMarkerCommanders.length-1)/2)*13;
                 const routePath=routePoints.map(([x,y],i)=>(i?"L ":"M ")+x+" "+y).join(" ");
+                const diamondSize=attacking?3.5:5;
                 return <g key={"front-"+c.id}>
                   <path d={routePath} className={attacking?"world-frontline-attack":"world-frontline-defend"}/>
-                  <path d={`M ${mx} ${my-6} L ${mx+6} ${my} L ${mx} ${my+6} L ${mx-6} ${my} Z`} className={attacking?"world-commander-marker attacking":"world-commander-marker"}/>
-                  <text x={mx+8} y={my+3} textAnchor="start" className="world-commander-marker-text">{commanderSize(c)}</text>
-                  <text x={mx+12} y={my-13+markerLabelOffset} className="world-frontline-label">{c.name} · {shownName(markerCountry.name)}</text>
+                  <path d={`M ${mx} ${my-diamondSize} L ${mx+diamondSize} ${my} L ${mx} ${my+diamondSize} L ${mx-diamondSize} ${my} Z`} className={attacking?"world-commander-marker attacking":"world-commander-marker"}/>
+                  <text x={mx+5} y={my+2} textAnchor="start" className="world-commander-marker-text">{commanderSize(c)}</text>
+                  <text x={mx+8} y={my-9+markerLabelOffset} textAnchor="start" className="world-frontline-label">{c.name} · {shownName(markerCountry.name)}</text>
                 </g>;
               })}
             </g>
