@@ -444,7 +444,7 @@ function Paths({room,points,px,atlas}:{atlas:Atlas;room:Room;points:Map<string,[
     <path d={`M${a[0]} ${a[1]}L${b[0]} ${b[1]}`} stroke="#0a171b" strokeWidth={5*px}/>
     <path d={`M${a[0]} ${a[1]}L${b[0]} ${b[1]}`} stroke={color} strokeDasharray={8*px+" "+5*px} strokeWidth={2.5*px}/>
     <g transform={`translate(${x} ${y}) scale(${px})`}>
-     {m.fighting?<circle r="25" fill="#db683442" stroke="#ffd69a" strokeWidth="2"/>:<path d="M10 0L-6 -6L-3 0L-6 6Z" fill={color} stroke="#131f23" transform={`rotate(${Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI})`}/>}
+     {flying?<path transform={`rotate(${Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI})`} d="M14 0L4 -2L-3 -12H-6L-4 -2H-9L-12 -5V5L-9 2H-4L-6 12H-3L4 2Z" fill={color} stroke="#0e1b24"/>:m.fighting?<circle r="25" fill="#db683442" stroke="#ffd69a" strokeWidth="2"/>:<path d="M10 0L-6 -6L-3 0L-6 6Z" fill={color} stroke="#131f23" transform={`rotate(${Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI})`}/>}
      <rect x="-18" y="-34" width="36" height="19" rx="3" fill="#101f24" stroke={color}/>
      <text y="-20" fontSize="12" fill="white" textAnchor="middle">{flying?"✈":m.fighting?"⚔ ":m.kind==="armor"?"◆ ":"➤ "}{m.units}</text>
     </g>
@@ -698,7 +698,7 @@ export default function WorldCommandPage() {
   const [intel,setIntel]=useState(false);
   const [water,setWater]=useState(true);
   useEffect(()=>{
-    if(window.innerWidth>=1050){setWide(true);setIntel(false);}
+    if(window.innerWidth>=1050){setWide(true);setIntel(false);}else setTheater(false);
     fetch("/atlas/rivers.json").then(r=>r.json()).then(setRivers).catch(()=>setWater(false));
   },[]);
   const points=useMemo(()=>new Map(countries.map(c=>[c.name,[(c.center[0]+180)*10/3,(90-c.center[1])*10/3] as [number,number]])),[countries]);
@@ -800,7 +800,7 @@ export default function WorldCommandPage() {
   };
   const createCommander=()=>{if(commanders.length>=12){setTradeMessage("حداکثر ۱۲ فرمانده مجاز است.");return;}if(treasury<200){setTradeMessage("برای استخدام فرمانده ۲۰۰ خزانه لازم است.");return;}const name=commanderName.trim()||"فرمانده جدید";setTreasury(v=>v-200);setCommanders(prev=>[...prev,{id:"cmd-"+Date.now()+"-"+Math.random().toString(36).slice(2,7),name,units:emptyUnits(),frontCountry:"",order:"reserve"}]);setTradeMessage("فرمانده "+name+" استخدام شد.");};
   const recruitUnit=(id:string)=>{const spec=unitCatalog[unitToRecruit],c=commanders.find(x=>x.id===id);if(!c)return;if(commanderSize(c)>=15){setTradeMessage("ظرفیت فرمانده ۱۵ یگان است و تکمیل شده.");return;}const e=economyByCountry[player]??makeEconomy(player);if(treasury<spec.cost||e.manpower<spec.manpower||e.steel<spec.steel||e.oil<spec.oil||e.aluminum<spec.aluminum){setTradeMessage("منابع کافی نیست: "+spec.cost+" خزانه، "+spec.manpower+" نیروی انسانی، "+spec.steel+" فولاد، "+spec.oil+" نفت، "+spec.aluminum+" آلومینیوم.");return;}setTreasury(v=>v-spec.cost);setEconomyByCountry(prev=>{const x=prev[player]??e;return {...prev,[player]:{...x,manpower:x.manpower-spec.manpower,steel:x.steel-spec.steel,oil:x.oil-spec.oil,aluminum:x.aluminum-spec.aluminum}};});setCommanders(prev=>prev.map(x=>x.id===id?{...x,units:{...x.units,[unitToRecruit]:x.units[unitToRecruit]+1}}:x));setTradeMessage(spec.label+" به فرمانده اضافه شد.");};
-  const issueCommanderOrder=(id:string,order:Commander["order"],front:string)=>{if(order!=="reserve"&&!front){setTradeMessage("کشور مرزی را انتخاب کنید.");return;}if(order==="attack"&&!atWarWith.includes(front)){setTradeMessage("برای حمله ابتدا اعلام جنگ کنید.");return;}const route=order==="attack"?findCountryRoute(countries,player,front):[];if(order==="attack"&&!route.length){setTradeMessage("برای این کشور مسیر زمینی پیوسته‌ای از قلمرو شما پیدا نشد.");return;}setCommanders(prev=>prev.map(c=>c.id===id?{...c,leg:0,airTarget:"",order,dig:0,frontCountry:order==="reserve"?"":front,route,positionCountry:order==="reserve"?"":order==="defend"?front:player}:c));setTradeMessage(order==="reserve"?"نیروها در احتیاط قرار گرفتند.":order==="defend"?"دستور دفاع صادر شد.":"مسیر پیشروی ثبت شد؛ یگان‌ها از فردای بازی حرکت می‌کنند.");};
+  const issueCommanderOrder=(id:string,order:Commander["order"],front:string)=>{if(order!=="reserve"&&!front){setTradeMessage("کشور مرزی را انتخاب کنید.");return;}if(order==="attack"&&!atWarWith.includes(front)){setTradeMessage("برای حمله ابتدا اعلام جنگ کنید.");return;}const currentBase=commanders.find(c=>c.id===id)?.positionCountry||player;const origin=conqueredCountries.includes(currentBase)?currentBase:player;const route=order==="attack"?findCountryRoute(countries,origin,front):[];if(order==="attack"&&!route.length){setTradeMessage("برای این کشور مسیر زمینی پیوسته‌ای از قلمرو شما پیدا نشد.");return;}setCommanders(prev=>prev.map(c=>c.id===id?{...c,leg:0,airTarget:"",order,dig:0,frontCountry:order==="reserve"?"":front,route,positionCountry:order==="reserve"?"":order==="defend"?front:origin}:c));setTradeMessage(order==="reserve"?"نیروها در احتیاط قرار گرفتند.":order==="defend"?"دستور دفاع صادر شد.":"مسیر پیشروی ثبت شد؛ یگان‌ها از فردای بازی حرکت می‌کنند.");};
   const declareWar=()=>{
     if(aiOccupiedBy[selected]){setTradeMessage("کشور اشغال شده است. کشور اشغالگر را انتخاب کنید.");return;}
     if(selected===player){setTradeMessage("ابتدا کشور هدف را روی نقشه انتخاب کنید.");return;}
@@ -886,7 +886,7 @@ export default function WorldCommandPage() {
 
   const sites=atlas[selected]??[];
   const atWar=atWarWith.includes(selected);
-  const site=objective.country===selected&&sites[objective.i]?objective.i:!room&&atWar?front.aim??0:0;
+  const site=!room&&atWar?(front.aim??0):objective.country===selected&&sites[objective.i]?objective.i:0;
   const siteTitle=(n:string,i:number)=>atlas[n]?.[i]?.[0]??shownName(n);
   const cityOwner=(n:string,i:number)=>{
     if(room)return (i?room.zones?.[n+":"+i]?.[0]:null)??room.board[n]?.[0]??"";
@@ -894,7 +894,7 @@ export default function WorldCommandPage() {
     return aiOccupiedBy[n]??n;
   };
   const pick=(n:string,i:number)=>{
-    chooseCountry(n);setObjective({country:n,i});setTheater(true);
+    chooseCountry(n);setObjective({country:n,i});setTheater(true);net.setNote("");
     if(!room&&atWarWith.includes(n)&&atlas[n]?.[i]&&fronts[n]?.control?.[i]!==100){
       setFronts(prev=>({...prev,[n]:{...(prev[n]??freshFront()),aim:i,sectors:atlas[n].length}}));
     }
@@ -944,6 +944,8 @@ export default function WorldCommandPage() {
   const defense=site?room?.zones?.[selected+":"+site]?.[1]??3:room?.board[selected]?.[1]??room?.neutral[selected]??5;
   const shield=room?.cover?.[selected+":"+site];
   const airCount=room?.moves?Object.values(room.moves).filter(m=>m.owner===room.me&&(m.kind==="strike"||m.kind==="patrol")).length:0;
+  const enemyAir=opponent.units.fighter;
+  const supported=commanders.some(c=>c.airTarget===selected&&c.wing==="escort"&&c.units.fighter>0);
   const noOrder=!source?"مبدأ را انتخاب کنید":task==="patrol"&&!homeSite?"شهر خودی را انتخاب کنید":same&&task!=="patrol"?"مقصد دیگری انتخاب کنید":task==="strike"&&homeSite?"هدف غیرخودی را انتخاب کنید":!isAir&&(net.count<1||!Number.isInteger(net.count)||net.count>=source.count)?"یک یگان در مبدأ باقی بگذارید":isAir&&airCount>=3?"هر سه گروه در پروازند":expense>(room?.fuel??0)?"سوخت کافی نیست":"";
 
   const togglePause=()=>{
@@ -1071,6 +1073,8 @@ export default function WorldCommandPage() {
 .world-shell .world-map-controls{top:18px;right:18px}
 .world-shell .world-map-controls button{width:34px;height:34px}
 }
+.cp-intel{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid #536360;background:#112128;padding:6px 0;border-radius:4px;text-align:center}
+.cp-intel b{display:block;font-size:16px;color:#efcf92}.cp-intel div+div{border-right:1px solid #435156}
 .command-pocket{position:absolute;right:12px;top:12px;z-index:3;display:flex;flex-direction:column;width:288px;max-height:calc(100% - 78px);color:#e9e6d3;background:linear-gradient(145deg,#203238fa,#111e24f7);border:1px solid #a79362a3;box-shadow:0 12px 32px #02080955;border-radius:7px;overflow:hidden;font-size:12px;line-height:1.65;cursor:default}
 .world-map-frame:has(.command-pocket) .world-map-controls{right:310px}
 .cp-top,.cp-line,.cp-unit{display:flex;align-items:center;justify-content:space-between;gap:6px}
@@ -1152,7 +1156,7 @@ room?<div className="ops-bar">
  {room.winner?<b>پیروز · {shownName(room.winner)}</b>:!room.turn?<button onClick={()=>net.setLobby(true)}>دعوت و شروع بازی</button>:!net.source?<b>تماشاگر</b>:<>
  {!room.ready.includes(room.me)?<>
  <select aria-label="مبدأ" value={net.source} onChange={e=>net.setSource(e.target.value)}>{Object.entries(room.board).filter(([,v])=>v[0]===room.me).map(([n,v])=><option key={n} value={n}>{shownName(n)} · {v[1]}</option>)}</select>
- <span>به {shownName(selected)} ({room.board[selected]?.[1]??room.neutral?.[selected]??4})</span>
+ <span>به {shownName(selected)} ({room.zones?defense:room.board[selected]?.[1]??room.neutral?.[selected]??4})</span>
  <input aria-label="تعداد نیرو" type="number" min={1} max={(room.board[net.source]?.[1]??1)-1} value={net.count||""} onChange={e=>net.setCount(Number(e.target.value))}/>
  <button disabled={net.busy||net.source===selected||net.count<1||net.count>=(room.board[net.source]?.[1]??0)} onClick={()=>net.send("order",selected)}>{room.board[selected]?.[0]===room.me?"تقویت":"حمله"}</button>
  <button disabled={net.busy} onClick={()=>net.send("pass")}>انتظار</button></>:<span>آماده · {room.ready.length} دستور</span>}
@@ -1236,7 +1240,7 @@ room?<div className="ops-bar">
 {room&&Object.entries(room.board).map(([name,[owner,units]])=>{
  const c=countries.find(x=>x.name===name);if(!c)return null;const [x,y]=room.zones&&atlas[name]?.length?pointOf(atlas[name][0]):toMapPoint(c);
  return <g key={name} className="net-marker" data-city="0" data-place={name} transform={`translate(${x} ${y}) scale(${px})`} style={{cursor:"pointer"}} onClick={()=>{pick(name,0);if(owner===room.me){net.setSource(name);net.setBase(0);}}}>
-   <rect x="-18" y="-11" width="36" height="22" rx="4" fill="#10242b" stroke={net.source===name?"#fff":teamColors[room.players.indexOf(owner)]} strokeWidth="2"/>
+   <rect x="-18" y="-11" width="36" height="22" rx="4" fill="#10242b" stroke={net.source===name&&!net.base?"#fff":teamColors[room.players.indexOf(owner)]} strokeWidth="2"/>
    <text fill="white" textAnchor="middle" fontSize="12" y="4">{units}</text>
  </g>;
 })}
@@ -1244,7 +1248,7 @@ room?<div className="ops-bar">
               {commanders.filter(c=>commanderSize(c)>0).map(c=>{const place=countries.find(x=>x.name===(c.positionCountry||player))??countries.find(x=>x.name===player);if(!place)return null;const basePoint=armyPoint(c,place);const stack=commanders.filter(unit=>commanderSize(unit)>0&&(countries.find(x=>x.name===(unit.positionCountry||player))?.name===place.name));const stackIndex=Math.max(0,stack.findIndex(unit=>unit.id===c.id));const stackAngle=(Math.PI*2*stackIndex)/Math.max(1,stack.length);const stackRadius=stack.length>1?24*px:0;const x=basePoint[0]+Math.cos(stackAngle)*stackRadius;const y=basePoint[1]+Math.sin(stackAngle)*stackRadius;const dominant=(Object.keys(c.units) as UnitType[]).sort((a,b)=>c.units[b]-c.units[a])[0];const tank=dominant==="tank"||dominant==="mechanized";return <g key={"unit-"+c.id} transform={`translate(${x} ${y}) scale(${px})`} className="world-unit-sprite" role="button" tabIndex={0} aria-label={"انتخاب "+c.name} style={{pointerEvents:"all",cursor:"pointer"}} onClick={e=>{e.stopPropagation();setTacticalCommander(c.id);setMode("auto");setHint(c.name);}} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){setTacticalCommander(c.id);setHint(c.name);}}}>
                 <rect x="-20" y="-14" width="40" height="28" rx="4" fill={c.order==="attack"?"#823e33":c.order==="defend"?"#224f65":"#233e37"} stroke={tacticalCommander===c.id?"#ffdf78":"#ede4c9"} strokeWidth={tacticalCommander===c.id?3:1.3}/>
                 <rect x="-16" y="-8" width="17" height="12" fill="none" stroke="white"/>
-                {tank?<ellipse cx="-7.5" cy="-2" rx="7" ry="4" fill="none" stroke="white"/>:dominant==="artillery"?<circle cx="-7.5" cy="-2" r="3" fill="white"/>:<path d="M-16 -8L1 4M1 -8L-16 4" stroke="white"/>}
+                {dominant==="fighter"?<path d="M-8 -9L-6 -4L1 0V2L-6 0L-8 4L-10 0L-16 2V0L-10 -4Z" fill="#b9ebfa"/>:tank?<ellipse cx="-7.5" cy="-2" rx="7" ry="4" fill="none" stroke="white"/>:dominant==="artillery"?<circle cx="-7.5" cy="-2" r="3" fill="white"/>:<path d="M-16 -8L1 4M1 -8L-16 4" stroke="white"/>}
                 <text x="10" y="2" textAnchor="middle" fontSize="11" fill="white">{commanderSize(c)}</text>
                 <rect x="-16" y="8" width="32" height="3" fill="#172023"/><rect x="-16" y="8" width={32*(c.org??100)/100} height="3" fill="#80dfaa"/>
                 <title>{c.name} · {unitCatalog[dominant].label}</title>
@@ -1274,6 +1278,7 @@ room?<div className="ops-bar">
   </div>
   <div className="cp-main">
     <div className="cp-line"><b>اهداف راهبردی</b><span>{room?defense+" مدافع":atWar?(front.control??[]).filter(v=>v===100).length+" شهر در کنترل":"انتخاب شهر"}</span></div>
+    {!room&&atWarWith.length>0&&<select aria-label="جابه‌جایی بین جبهه‌ها" value={atWar?selected:""} onChange={e=>{if(e.target.value){chooseCountry(e.target.value);focus(e.target.value);}}}><option value="">جبهه‌های فعال · {atWarWith.length}</option>{atWarWith.map(n=><option key={n} value={n}>{shownName(n)} · {fronts[n]?.progress??0}٪</option>)}</select>}
     {sites.length?<div className="cp-sites">{sites.map(([label],i)=>{
       const own=cityOwner(selected,i),held=own===(room?.me??player),level=held?100:atWar&&!room?front.control?.[i]??0:0;
       return <button key={i} aria-pressed={i===site} onClick={()=>{pick(selected,i);zoomSite(selected,i);}}>
@@ -1297,7 +1302,9 @@ room?<div className="ops-bar">
     </>}</>:<>
       {!commanders.length&&<button className="cp-primary" onClick={starter}>دریافت رایگان ارتش آغازین · ۳ گروه</button>}
       {selected!==player&&!conqueredCountries.includes(selected)&&!atWar&&<button onClick={declareWar}>اعلام جنگ به {shownName(selected)} · ۱۰۰</button>}
-      {atWar&&<><div className="cp-line"><b>جبهه · {siteTitle(selected,front.aim??0)}</b><span>{front.progress}٪</span></div><progress value={front.progress} max="100"/><small>{front.report} · هدف پیروزی، مرکز و حداقل {required(sites.length)} شهر با احتساب مرکز</small></>}
+      {atWar&&<><div className="cp-line"><b>جبهه · {siteTitle(selected,front.aim??0)}</b><span>{front.progress}٪</span></div><progress value={front.progress} max="100"/>
+      <div className="cp-intel"><div><small>نیروی حاضر</small><b>{arrivedAttackers.reduce((n,c)=>n+commanderSize(c),0)}</b></div><div><small>جنگندهٔ حریف</small><b>{enemyAir}</b></div><div><small>پدافند حریف</small><b>{opponent.units.antiAir}</b></div></div>
+      <div className="cp-line"><span>تلفات ما {front.lost} · حریف {front.killed}</span><span>{supported?"پشتیبانی هوایی":"تدارکات "+clamp(preview.supply*100)+"٪"}</span></div><small>{front.report} · هدف پیروزی، مرکز و حداقل {required(sites.length)} شهر با احتساب مرکز</small></>}
       {!!commanders.length&&<>
       <div className="cp-line"><b>نیروی زمینی</b><button onClick={()=>setTab("army")}>مدیریت ارتش</button></div>
       {commanders.filter(c=>ground(c.units)>0).map(c=><div className="cp-unit" key={c.id}>
@@ -1315,7 +1322,7 @@ room?<div className="ops-bar">
        {wing.airTarget&&<small>{wingName[wing.wing??"grounded"]} · {shownName(wing.airTarget)} · {fronts[wing.airTarget]?.airReport}</small>}
       </>:<small>یک فرمانده با جنگنده در وضعیت احتیاط لازم است.</small>}
       </>}
-      {tradeMessage&&<div className="cp-note">{tradeMessage}</div>}
+      {tradeMessage&&<div className="cp-note" role="status">{tradeMessage}</div>}
       <div className="cp-line"><button onClick={()=>setSpeed(speed?0:6)}>{speed?"توقف":"ادامه"}</button><button onClick={()=>setSpeed(20)}>سرعت ۲۰×</button><button onClick={()=>tick.current()}>روز بعد</button></div>
     </>}
   </div>
@@ -1335,9 +1342,9 @@ room?<div className="ops-bar">
   {room.report.map(([n,t,owner,num,idx,kind],i)=><p key={i}>{shownName(n)} · {kind?taskName[kind]:num+" یگان"} به {siteTitle(t,idx??0)} · کنترل {owner?shownName(owner):"بی‌طرف"}</p>)}
 </section>}
           <div className="ops-dock">
-  {room?.moves&&net.note&&<small role="status">{net.note}</small>}
-  <b>{room?shownName(selected)+" · "+(room.board[selected]?.[1]??room.neutral?.[selected]??4):hint||shownName(selected)}</b>
-  {!room&&commanders.some(c=>commanderSize(c)>0)&&<select aria-label="انتخاب نیروی روی نقشه" value={tacticalCommander} onChange={e=>{setTacticalCommander(e.target.value);setHint("");}}>
+  {room?.moves&&!theater&&net.note&&<small role="status">{net.note}</small>}
+  <b>{room?shownName(selected)+" · "+(room.zones?defense:room.board[selected]?.[1]??room.neutral?.[selected]??4):hint||shownName(selected)}</b>
+  {!room&&!theater&&commanders.some(c=>commanderSize(c)>0)&&<select aria-label="انتخاب نیروی روی نقشه" value={tacticalCommander} onChange={e=>{setTacticalCommander(e.target.value);setHint("");}}>
    <option value="">انتخاب نیرو</option>{commanders.filter(c=>commanderSize(c)>0).map(c=><option key={c.id} value={c.id}>{c.name} · {commanderSize(c)}</option>)}
   </select>}
   {!room&&tacticalCommander&&<>
@@ -1363,7 +1370,7 @@ room?<div className="ops-bar">
         <div className="world-detail-row"><span>مساحت (km²)</span><b>{currentInfo?formatNumber(currentInfo.area):"در حال دریافت"}</b></div>
         <div className="world-detail-row"><span>قاره</span><b>{currentInfo?.region??(current?continentOf(current):"—")}</b></div>
         <div className="world-detail-row"><span>منطقه جغرافیایی</span><b>{currentInfo?.subregion??"—"}</b></div>
-        {room?<b>یگان‌ها · {room.board[selected]?.[1]??room.neutral?.[selected]??4}</b>:<><div className="world-economy-box"><div className="world-economy-title"><span>اقتصاد و منابع بازی</span><small>موجودی · تولید روزانه</small></div>{([["نفت","oil","oilRate"],["فولاد","steel","steelRate"],["زغال‌سنگ","coal","coalRate"],["آلومینیوم","aluminum","aluminumRate"],["نیروی انسانی","manpower","manpowerRate"]] as const).map(([label,key,rate])=><div className="world-economy-row" key={key}><span>{label}</span><b>{formatNumber(currentEconomy[key])}</b><small>+{formatNumber(currentEconomy[rate])}/روز</small></div>)}<div className="world-economy-industry"><span>ظرفیت صنعتی</span><b>{formatNumber(currentEconomy.industry)}</b></div></div>
+        {room?<b>یگان‌ها · {room.zones?defense:room.board[selected]?.[1]??room.neutral?.[selected]??4}</b>:<><div className="world-economy-box"><div className="world-economy-title"><span>اقتصاد و منابع بازی</span><small>موجودی · تولید روزانه</small></div>{([["نفت","oil","oilRate"],["فولاد","steel","steelRate"],["زغال‌سنگ","coal","coalRate"],["آلومینیوم","aluminum","aluminumRate"],["نیروی انسانی","manpower","manpowerRate"]] as const).map(([label,key,rate])=><div className="world-economy-row" key={key}><span>{label}</span><b>{formatNumber(currentEconomy[key])}</b><small>+{formatNumber(currentEconomy[rate])}/روز</small></div>)}<div className="world-economy-industry"><span>ظرفیت صنعتی</span><b>{formatNumber(currentEconomy.industry)}</b></div></div>
         <button disabled={atWarWith.length>0} className="world-select-country" onClick={()=>{setPlayer(selected);setTab("map");}}>♛ انتخاب به‌عنوان کشور من</button>
         </>}<p className="world-detail-hint">کشور دلخواه را از فهرست یا مستقیماً روی نقشه انتخاب کنید.</p>
       </aside>
