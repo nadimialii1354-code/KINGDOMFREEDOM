@@ -240,3 +240,6 @@
 .world-unit-artillery path,.world-unit-antiair path,.world-unit-antitank path{fill:#78896b;stroke:#e0d6a7;stroke-width:2;stroke-linejoin:round}.world-unit-artillery circle,.world-unit-antiair circle,.world-unit-antitank circle{fill:#263a2e;stroke:#e0d6a7;stroke-width:1.5}
 .world-unit-fighter path{fill:#b9c7c0;stroke:#243c3a;stroke-width:1.5;stroke-linejoin:round}
 .world-unit-mechanized,.world-unit-artillery,.world-unit-antiair,.world-unit-antitank,.world-unit-fighter{filter:drop-shadow(0 2px 3px #000)}
+
+/* Make tactical commander markers directly selectable without starting a map drag */
+.world-tactical-units{pointer-events:none}.world-unit-sprite{pointer-events:visiblePainted;cursor:pointer;outline:none}.world-unit-sprite:focus-visible{filter:drop-shadow(0 0 7px #ffe29a)}
