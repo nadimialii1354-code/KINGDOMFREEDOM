@@ -234,3 +234,9 @@
 .world-map-tactical{cursor:crosshair;touch-action:none}.world-tactical-draft{fill:none;stroke:#ffd477;stroke-width:5;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:10 7;filter:drop-shadow(0 0 5px #e8a94b);pointer-events:none}
 .world-tactical-units{pointer-events:none}.world-unit-sprite{filter:drop-shadow(0 3px 4px #000);transition:transform .8s ease}.world-unit-halo{fill:#12251f;stroke:#f0d18c;stroke-width:2;opacity:.9}.world-unit-tank rect{fill:#71845c;stroke:#d2d6a4;stroke-width:1.5}.world-unit-tank path{stroke:#d2d6a4}.world-unit-tank circle{fill:#273a30;stroke:#d2d6a4;stroke-width:1}.world-unit-infantry{fill:#d8d4b2;stroke:#1a2c23;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.world-unit-label{font-size:10px;fill:#fff1c8;paint-order:stroke;stroke:#14221d;stroke-width:3px;stroke-linejoin:round}.world-unit-fire{fill:none;stroke:#ffb65c;stroke-width:2;opacity:0;animation:unit-muzzle 2.8s infinite}.world-unit-sprite.moving .world-unit-halo{stroke:#f5b45f;animation:unit-move-pulse 1.2s infinite}.world-unit-sprite.moving .world-unit-fire{animation-duration:1.4s}
 @keyframes unit-muzzle{0%,72%,100%{opacity:0;r:17px}76%{opacity:1;r:27px}82%{opacity:.2;r:32px}}@keyframes unit-move-pulse{50%{opacity:.45;stroke-width:4}}
+
+/* Distinct top-down silhouettes for every army class */
+.world-unit-mechanized rect{fill:#647c65;stroke:#d5dcae;stroke-width:1.5}.world-unit-mechanized path{stroke:#d5dcae;stroke-width:2;fill:none}
+.world-unit-artillery path,.world-unit-antiair path,.world-unit-antitank path{fill:#78896b;stroke:#e0d6a7;stroke-width:2;stroke-linejoin:round}.world-unit-artillery circle,.world-unit-antiair circle,.world-unit-antitank circle{fill:#263a2e;stroke:#e0d6a7;stroke-width:1.5}
+.world-unit-fighter path{fill:#b9c7c0;stroke:#243c3a;stroke-width:1.5;stroke-linejoin:round}
+.world-unit-mechanized,.world-unit-artillery,.world-unit-antiair,.world-unit-antitank,.world-unit-fighter{filter:drop-shadow(0 2px 3px #000)}
