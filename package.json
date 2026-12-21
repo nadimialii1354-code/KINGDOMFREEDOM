@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "node atlas.mjs && next build",
     "start": "next start",
     "lint": "next lint"
   },
@@ -25,3 +25,4 @@
     "typescript": "5.9.2"
   }
 }
+
