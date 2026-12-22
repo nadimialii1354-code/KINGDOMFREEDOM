@@ -163,7 +163,7 @@ function buildModel(kind: TacticalUnitKind, color: string) {
 }
 type ShotVisual = { mesh: THREE.Mesh; trail: THREE.Line; phase: number };
 type SmokeVisual = { mesh: THREE.Mesh; phase: number };
-type EffectVisual = { group: THREE.Group; kind: TacticalEffectKind; color: string; shots: ShotVisual[]; smoke: SmokeVisual[]; flash: THREE.Mesh; ring: THREE.Mesh; teamRing: THREE.Mesh; light: THREE.PointLight };
+type EffectVisual = { group: THREE.Group; kind: TacticalEffectKind; color: string; shots: ShotVisual[]; smoke: SmokeVisual[]; flash: THREE.Mesh; ring: THREE.Mesh; teamRing: THREE.Mesh };
 function buildEffect(kind: TacticalEffectKind, color: string): EffectVisual {
   const group = new THREE.Group();
   const projectileColor = kind === "air" ? 0x9cecff : kind === "naval" ? 0xb5e8ff : 0xffd48b;
@@ -189,9 +189,7 @@ function buildEffect(kind: TacticalEffectKind, color: string): EffectVisual {
     const mesh = new THREE.Mesh(new THREE.SphereGeometry(3.2 + i * .45, 7, 5), new THREE.MeshBasicMaterial({ color: smokeColor, transparent: true, opacity: 0, depthWrite: false }));
     mesh.visible = false; group.add(mesh); smoke.push({ mesh, phase: i * .095 });
   }
-  const light = new THREE.PointLight(impactColor, 0, 95, 2);
-  light.position.set(0, 0, 12); group.add(light);
-  return { group, kind, color, shots, smoke, flash, ring, teamRing, light };
+  return { group, kind, color, shots, smoke, flash, ring, teamRing };
 }
 function effectSeed(id: string) {
   let value = 0; for (let i = 0; i < id.length; i++) value = (value * 31 + id.charCodeAt(i)) >>> 0;
@@ -295,11 +293,11 @@ export default function Tactical3DLayer({units,effects=[],viewBox,onReady}:Layer
           (visual.ring.material as THREE.MeshBasicMaterial).opacity=(1-impact)*.9;
           visual.teamRing.scale.setScalar(1.15+impact*4.7);
           (visual.teamRing.material as THREE.MeshBasicMaterial).opacity=(1-impact)*.72;
-          visual.light.intensity=(1-impact)*2.8;
+
         }else{
           (visual.flash.material as THREE.MeshBasicMaterial).opacity=0;
           (visual.ring.material as THREE.MeshBasicMaterial).opacity=0;
-          (visual.teamRing.material as THREE.MeshBasicMaterial).opacity=0;visual.light.intensity=0;
+          (visual.teamRing.material as THREE.MeshBasicMaterial).opacity=0;
         }
         visual.smoke.forEach((puff,i)=>{
           const local=impact-puff.phase,visible=local>0&&local<.95;
