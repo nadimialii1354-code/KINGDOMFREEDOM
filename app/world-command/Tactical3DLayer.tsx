@@ -14,20 +14,8 @@ const TILT = 38 * Math.PI / 180, COS_TILT = Math.cos(TILT), SIN_TILT = Math.sin(
 
 function createRenderer() {
   const canvas = document.createElement("canvas");
-  const attributes: WebGLContextAttributes = { alpha: true, antialias: true, powerPreference: "low-power" };
-  let context: WebGL2RenderingContext | WebGLRenderingContext | null = null;
-  try {
-    context = canvas.getContext("webgl2", attributes) as WebGL2RenderingContext | null;
-    if (!context) context = canvas.getContext("webgl", attributes) as WebGLRenderingContext | null;
-  } catch {
-    return null;
-  }
-  if (!context) return null;
-  try {
-    return new THREE.WebGLRenderer({ canvas, context, alpha: true, antialias: true, powerPreference: "low-power" });
-  } catch {
-    return null;
-  }
+  try { if (!canvas.getContext("webgl2")) return null; } catch { return null; }
+  try { return new THREE.WebGLRenderer({ canvas }); } catch { return null; }
 }
 
 function addBox(g: THREE.Group, size: [number,number,number], p: [number,number,number], m: THREE.Material) {
