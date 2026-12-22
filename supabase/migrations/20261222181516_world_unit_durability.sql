@@ -151,7 +151,7 @@ begin
  elsif action='rematch' then
    if r.winner is null or me<>r.host then raise exception 'waiting';end if;
    r.field:='{}';r.fleet:='{}';r.money:='{}';r.next_plan:=12;r.comms:='[]';r.turn:=0;r.elapsed:=0;r.rate:=1;r.winner:=null;r.orders:='{}';r.report:='[]';r.prepared:='{}';
-   r.neutral:='{}';r.sea:='{}';r.zones:='{}';r.cover:='{}';r.board:='{}';
+   r.neutral:='{}';r.neutral_hp:='{}';r.sea:='{}';r.zones:='{}';r.cover:='{}';r.board:='{}';
    foreach p in array r.players loop
      r.board:=r.board||jsonb_build_object(p,jsonb_build_array(p,30));r.fuel:=r.fuel||jsonb_build_object(p,30);
    end loop;
@@ -163,7 +163,7 @@ begin
    foreach p in array r.players loop
      r.money:=r.money||jsonb_build_object(p,60);
      if regions ? p then
-       r.fleet:=r.fleet||jsonb_build_object(gen_random_uuid()::text,jsonb_build_object('owner',p,'port',p,'kind','cargo','capt',0,'ready',0,'zone',-1));
+       r.fleet:=r.fleet||jsonb_build_object(gen_random_uuid()::text,jsonb_build_object('owner',p,'port',p,'kind','cargo','capt',0,'hp',100,'ready',0,'zone',-1));
      end if;
    end loop;
    r.turn:=1;r.opened:=clock_timestamp();
@@ -353,6 +353,7 @@ begin
              r.board:=jsonb_set(r.board,array[dst],jsonb_build_array(r.board->dst->>0,greatest(1,(r.board->dst->>1)::int-3),greatest(100,garrison_hp-300)));
            elsif not(r.board ? dst) then
              r.neutral:=r.neutral||jsonb_build_object(dst,greatest(1,coalesce((r.neutral->>dst)::int,5)-2));
+             r.neutral_hp:=r.neutral_hp||jsonb_build_object(dst,greatest(100,coalesce((r.neutral_hp->>dst)::numeric,coalesce((r.neutral->>dst)::int,5)*100)-200));
            end if;
          end if;
        elsif sent>0 then
