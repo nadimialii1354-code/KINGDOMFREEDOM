@@ -215,7 +215,7 @@ export default function Tactical3DLayer({units,viewBox,onReady}:LayerProps){
           else flame.scale.set(1,.72,1);
         });
         const wakes=g.userData.wakes as THREE.Line[];
-        wakes.forEach(wake=>{(wake.material as THREE.LineBasicMaterial).opacity=unit.moving&&!reducedMotion?.48:.16;});
+        wakes.forEach(wake=>{(wake.material as THREE.LineBasicMaterial).opacity=unit.moving && !reducedMotion ? 0.48 : 0.16;});
         const rotors=g.userData.rotors as THREE.Object3D[];
         rotors.forEach((rotor,i)=>{if(unit.moving&&!reducedMotion)rotor.rotation.z=time*8+i;});
       }
