@@ -573,7 +573,7 @@ function NavalLayer({room,zoom,px,open,selected,inspect}:{room:Room;zoom:number;
   const a=docked?x:s.x+(x-s.x)*f,b=docked?y:s.y+(y-s.y)*f;
   const key=f<1?id:docked?s.port:String(s.zone),slot=slots.get(key)??0;slots.set(key,slot+1);
   const own=room.me===s.owner,hp=Math.max(0,Math.min(100,s.hp??100)),sunk=!!s.sunk;
-  return <g key={id} opacity={sunk?.48:1}>
+  return <g key={id} opacity={sunk ? 0.48 : 1}>
     {f<1&&<line x1={a} y1={b} x2={x} y2={y} stroke={banner(room,s.owner)} strokeDasharray={px*5+" "+px*4} strokeWidth={px*2} pointerEvents="none"/>}
     <g className="vessel-piece" transform={`translate(${a} ${b}) scale(${px*size}) translate(${f===1?((slot%5+1)>>1)*(slot%5%2?1:-1)*59:0} ${f===1?-38-37*Math.floor(slot/5):0})`}
       pointerEvents={open&&own&&!sunk?"all":"none"} style={{cursor:open&&own&&!sunk?"pointer":"default"}} onPointerDown={e=>e.stopPropagation()} onClick={e=>{e.stopPropagation();if(own&&!sunk)inspect(id,s)}}>
