@@ -952,7 +952,7 @@ export default function WorldCommandPage() {
         heading:Math.atan2(-dy/Math.cos(38*Math.PI/180),dx),
         color:banner(room,m.owner),intensity:Math.min(3,Math.max(1,Math.ceil(m.units/4)))
       });
-      if(effects.length>=18)break;
+      if(effects.length>=12)break;
     }
     return effects;
   },[room,tacticalTime,atlas,points]);
