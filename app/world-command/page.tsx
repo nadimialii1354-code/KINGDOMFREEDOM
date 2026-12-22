@@ -1,8 +1,13 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
+import type { TacticalUnit, TacticalUnitKind } from "./Tactical3DLayer";
 import "./world-command.css";
 import { OperationsRoom, allied, banner, teamName, pointsFor, type CoalitionState } from "./OperationsRoom";
+
+const Tactical3DLayer = dynamic(() => import("./Tactical3DLayer"), { ssr: false });
+const Unit3DPreview = dynamic(() => import("./Tactical3DLayer").then(m => m.Unit3DPreview), { ssr: false });
 
 type Arc = [number, number][];
 type Country = { id: string; name: string; path: string; center: [number, number]; neighbors: string[] };
@@ -477,10 +482,16 @@ function useAtlas(zoom:number,pan:{x:number;y:number},show:boolean){
 }
 
 type Movement={roster?:Model[];x?:number;y?:number;tanks?:number;guns?:number;kind?:Task;city?:number;base?:number;owner:string;src:string;dst:string;units:number;initial:number;start:number;due:number;fighting:boolean};
-function useHours(room:Room){
- const [now,setNow]=useState(()=>performance.now());
- useEffect(()=>{setNow(performance.now());if(!room.rate||!room.turn||room.winner)return;const t=setInterval(()=>setNow(performance.now()),90);return()=>clearInterval(t);},[room]);
- return room.elapsed+Math.min(3,Math.max(0,now-room.received)/1000)*room.rate;
+function useHours(room:Room|null){
+ const [now,setNow]=useState(0);
+ useEffect(()=>{
+   if(!room){setNow(0);return;}
+   setNow(performance.now());
+   if(!room.rate||!room.turn||room.winner)return;
+   const t=setInterval(()=>setNow(performance.now()),90);
+   return()=>clearInterval(t);
+ },[room?.pin,room?.rate,room?.turn,room?.winner,room?.received]);
+ return room?room.elapsed+Math.min(3,Math.max(0,now-room.received)/1000)*room.rate:0;
 }
 function LiveTime({room}:{room:Room}){
  const h=useHours(room);
@@ -493,8 +504,15 @@ const miniatureScale=(zoom:number)=>Math.min(1.88,Math.max(.77,.68+Math.log2(zoo
 const tileOffset=(frame:number)=>`${-100*(frame%5)} ${-100*Math.floor(frame/5)}`;
 function Figure({kind,color,shoot=false,walking=false,selected=false}:{kind:Model;color:string;shoot?:boolean;walking?:boolean;selected?:boolean}){
  const tank=kind==="tank",offset=tank?20:kind==="at"?10:0;
- const fire=shoot&&typeof window!=="undefined"&&!window.matchMedia("(prefers-reduced-motion: reduce)").matches;
- const walk=walking&&!shoot&&typeof window!=="undefined"&&!window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+ const [motionEnabled,setMotionEnabled]=useState(false);
+ useEffect(()=>{
+   const preference=window.matchMedia("(prefers-reduced-motion: reduce)");
+   const update=()=>setMotionEnabled(!preference.matches);
+   update();preference.addEventListener("change",update);
+   return()=>preference.removeEventListener("change",update);
+ },[]);
+ const fire=shoot&&motionEnabled;
+ const walk=walking&&!shoot&&motionEnabled;
  const frames=tank?(fire?[1,0,0,0,0,0,0,0,0,0]:walk?[0,2]:[0]):fire?[1]:walk?[2,3,4,5,6,7,8,9]:[0];
  const sequence=frames.map(i=>tileOffset(offset+i));
  const w=tank?64:54,baseline=tank?-.18:-.39;
@@ -517,7 +535,7 @@ function Figure({kind,color,shoot=false,walking=false,selected=false}:{kind:Mode
   </g>}
  </g>;
 }
-function FieldLayer({room,px,ids,toggle,active,zoom}:{zoom:number;room:Room;px:number;ids:string[];toggle:(id:string,add:boolean)=>void;active:boolean}){
+function FieldLayer({room,px,ids,toggle,active,zoom,visual=true}:{zoom:number;room:Room;px:number;ids:string[];toggle:(id:string,add:boolean)=>void;active:boolean;visual?:boolean}){
  const time=useHours(room),stack=new Map<string,number>(),counts=new Map<string,number>(),size=miniatureScale(zoom);
  for(const u of Object.values(room.field??{})){const k=u.x+","+u.y;counts.set(k,(counts.get(k)??0)+1)}
  return <g>{Object.entries(room.field??{}).sort(([a],[b])=>a.localeCompare(b)).map(([id,u])=>{
@@ -535,13 +553,13 @@ function FieldLayer({room,px,ids,toggle,active,zoom}:{zoom:number;room:Room;px:n
        pointerEvents={own&&active?"all":"none"} onClick={e=>{e.stopPropagation();toggle(id,e.shiftKey||e.ctrlKey)}}>
      <title>{corps[u.kind]} · {u.area} {moving?"· "+Math.ceil(u.due-time)+" ساعت":""}</title>
      <rect data-squad={own?id:undefined} x="-27" y="-38" width="54" height="55" fill="transparent"/>
-     <Figure kind={u.kind} color={c} selected={chosen} walking={moving&&!!room.rate}/>
+     {visual&&<Figure kind={u.kind} color={c} selected={chosen} walking={moving&&!!room.rate}/>}
     </g>
    </g>;
  })}</g>
 }
 
-function Paths({room,points,px,atlas,zoom}:{zoom:number;atlas:Atlas;room:Room;points:Map<string,[number,number]>;px:number}){
+function Paths({room,points,px,atlas,zoom,threeD=false}:{zoom:number;atlas:Atlas;room:Room;points:Map<string,[number,number]>;px:number;threeD?:boolean}){
  const h=useHours(room);
  return <g pointerEvents="none">{Object.entries(room.moves).map(([id,m])=>{
    const start=atlas[m.src]?.[m.base??0],finish=atlas[m.dst]?.[m.city??0];
@@ -553,19 +571,19 @@ function Paths({room,points,px,atlas,zoom}:{zoom:number;atlas:Atlas;room:Room;po
    const color=banner(room,m.owner);
    const models:Model[]=m.roster??(m.kind==="armor"?["tank"]:m.tanks?["tank","rifle"]:["rifle"]);
    const enemy=!allied(room,room.zones?.[m.dst+":"+(m.city??0)]?.[0]??room.board[m.dst]?.[0],m.owner);
-   const isGround=!!room.field&&!bySea&&!flying;
-   const size=miniatureScale(zoom);
+   const isGround=!!room.field&&!bySea&&!flying,size=miniatureScale(zoom);
    const firing=!!room.rate&&enemy&&(m.fighting||m.due-h<3);
    return <g key={id}>
-    <path d={`M${a[0]} ${a[1]}L${b[0]} ${b[1]}`} stroke="#0a171b" strokeWidth={5*px}/>
-    <path d={`M${a[0]} ${a[1]}L${b[0]} ${b[1]}`} stroke={color} strokeDasharray={8*px+" "+5*px} strokeWidth={2.5*px}/>
-    <g transform={`translate(${x} ${y}) scale(${px})`}>
-     {isGround?<g transform={`scale(${b[0]<a[0]?-size:size} ${size}) translate(${firing?-40:0} 0)`}>
-       {models.slice(0,Math.min(m.units,4)).map((k,i)=><g key={i} transform={`translate(${-i*43} ${i%2*19})`}><Figure color={color} kind={k} shoot={firing} walking={!m.fighting&&!!room.rate}/></g>)}
-     </g>:flying?<g transform={`rotate(${Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI})`}><path d="M-46 0L-13 0" stroke={color} strokeWidth="2" strokeDasharray="5 4" opacity=".78"/><ellipse cx="0" cy="0" rx="19" ry="13" fill={color} opacity=".09"/><path d="M18 0L9 -2L3 -14L-1 -14L0 -3L-13 -8L-16 -5L-7 0L-16 5L-13 8L0 3L-1 14L3 14L9 2Z" fill={color} stroke="#0e1b24" strokeWidth="1.5" strokeLinejoin="round"/><path d="M4 0L11 0" stroke="#d8f2f3" strokeWidth="2" strokeLinecap="round"/><path d="M-8 -4L-4 0L-8 4" fill="none" stroke="#e9f1d7" strokeWidth="1"/></g>:m.fighting?<circle r="25" fill="#db683442" stroke="#ffd69a" strokeWidth="2"/>:<path d="M10 0L-6 -6L-3 0L-6 6Z" fill={color} stroke="#131f23" transform={`rotate(${Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI})`}/>}
-     <g transform={isGround?`translate(0 ${-38*size+10})`:undefined}>
-     <rect x="-18" y="-34" width="36" height="19" rx="3" fill="#101f24" stroke={color}/>
-     <text y="-20" fontSize="12" fill="white" textAnchor="middle">{bySea?"⚓":flying?"✈":m.fighting?"⚔ ":m.kind==="armor"?"◆ ":"➤ "}{m.units}</text></g>
+    <path d={"M"+a[0]+" "+a[1]+"L"+b[0]+" "+b[1]} stroke="#0a171b" strokeWidth={5*px}/>
+    <path d={"M"+a[0]+" "+a[1]+"L"+b[0]+" "+b[1]} stroke={color} strokeDasharray={8*px+" "+5*px} strokeWidth={2.5*px}/>
+    <g transform={"translate("+x+" "+y+") scale("+px+")"}>
+     {!threeD&&(isGround?<g transform={"scale("+(b[0]<a[0]?-size:size)+" "+size+") translate("+(firing?-40:0)+" 0)"}>
+       {models.slice(0,Math.min(m.units,4)).map((k,i)=><g key={i} transform={"translate("+(-i*43)+" "+(i%2*19)+")"}><Figure color={color} kind={k} shoot={firing} walking={!m.fighting&&!!room.rate}/></g>)}
+     </g>:flying?<g transform={"rotate("+Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI+")"}><path d="M-46 0L-13 0" stroke={color} strokeWidth="2" strokeDasharray="5 4" opacity=".78"/><ellipse cx="0" cy="0" rx="19" ry="13" fill={color} opacity=".09"/><path d="M18 0L9 -2L3 -14L-1 -14L0 -3L-13 -8L-16 -5L-7 0L-16 5L-13 8L0 3L-1 14L3 14L9 2Z" fill={color} stroke="#0e1b24" strokeWidth="1.5" strokeLinejoin="round"/><path d="M4 0L11 0" stroke="#d8f2f3" strokeWidth="2" strokeLinecap="round"/><path d="M-8 -4L-4 0L-8 4" fill="none" stroke="#e9f1d7" strokeWidth="1"/></g>:m.fighting?<circle r="25" fill="#db683442" stroke="#ffd69a" strokeWidth="2"/>:<path d="M10 0L-6 -6L-3 0L-6 6Z" fill={color} stroke="#131f23" transform={"rotate("+Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI+")"}/>)}
+     <g transform={isGround?"translate(0 "+(-38*size+10)+")":undefined}>
+      <rect x="-18" y="-34" width="36" height="19" rx="3" fill="#101f24" stroke={color}/>
+      <text y="-20" fontSize="12" fill="white" textAnchor="middle">{bySea?"⚓":flying?"✈":m.fighting?"⚔ ":m.kind==="armor"?"◆ ":"➤ "}{m.units}</text>
+     </g>
     </g>
    </g>;
  })}</g>;
@@ -669,7 +687,7 @@ function useMatch(){
 }
 
 export default function WorldCommandPage() {
-  const net=useMatch();const {room}=net;
+  const net=useMatch();const {room}=net;const tacticalTime=useHours(room);
   const [message,setMessage]=useState("");
   const [readTime,setReadTime]=useState(0);
   const latestTime=room?.comms?.[0]?.[3]??0;
@@ -839,8 +857,10 @@ export default function WorldCommandPage() {
   const formatNumber=(value:number)=>value?new Intl.NumberFormat("fa-IR").format(Math.round(value)):"—";
   const filtered=useMemo(()=>countries.filter(c=>(continent==="همه قاره‌ها"||continentOf(c)===continent)&&((faNames[c.name]??c.name).toLowerCase().includes(query.toLowerCase())||c.name.toLowerCase().includes(query.toLowerCase()))),[countries,query,continent]);
   const mapCountries=useMemo(()=>continent==="همه قاره‌ها"?countries:countries.filter(c=>continentOf(c)===continent),[countries,continent]);
-  const mapViewBox=`${(1200-1200/zoom)/2+pan.x} ${(600-600/zoom)/2+pan.y} ${1200/zoom} ${600/zoom}`;
+  const mapView={x:(1200-1200/zoom)/2+pan.x,y:(600-600/zoom)/2+pan.y,width:1200/zoom,height:600/zoom};
+  const mapViewBox=mapView.x+" "+mapView.y+" "+mapView.width+" "+mapView.height;
   const [showCities,setShowCities]=useState(true);
+  const [show3DUnits,setShow3DUnits]=useState(true),[threeReady,setThreeReady]=useState(false);
   const [atlas,setAtlas]=useState<Atlas>({});
   const [theater,setTheater]=useState(true);
   const [objective,setObjective]=useState<{country:string;i:number}>({country:"",i:0});
@@ -881,6 +901,46 @@ export default function WorldCommandPage() {
   const [fieldMode,setFieldMode]=useState(false),[troops,setTroops]=useState<string[]>([]),[batch,setBatch]=useState(1);
   const [box,setBox]=useState<number[]|null>(null);
   const chosen=troops.filter(id=>room?.field?.[id]?.owner===room?.me&&!!room?.field?.[id]);
+  const tacticalUnits=useMemo<TacticalUnit[]>(()=>{
+    if(!room?.turn)return [];
+    const units:TacticalUnit[]=[],scale=Math.min(1.75,Math.max(1.05,1.05+Math.log2(zoom)*.1));
+    if(room.field&&(fieldMode||zoom>=7)){
+      const stack=new Map<string,number>(),counts=new Map<string,number>();
+      for(const u of Object.values(room.field)){const key=u.x+","+u.y;counts.set(key,(counts.get(key)??0)+1);}
+      for(const [id,u] of Object.entries(room.field).sort(([a],[b])=>a.localeCompare(b))){
+        const moving=tacticalTime<u.due,f=moving?Math.max(0,Math.min(1,(tacticalTime-u.start)/(u.due-u.start))):1;
+        const sx=u.x0??u.x,sy=u.y0??u.y,x=sx+(u.x-sx)*f,y=sy+(u.y-sy)*f,key=u.x+","+u.y;
+        const slot=stack.get(key)??0;stack.set(key,slot+1);
+        const count=counts.get(key)??1,columns=Math.min(5,count),dx=(slot%columns-(columns-1)/2)*27,dy=-Math.floor(slot/columns)*23;
+        const dxMove=u.x-sx,dyMove=u.y-sy,heading=moving?Math.atan2(-dxMove,-dyMove):0;
+        const kind:TacticalUnitKind=u.kind==="tank"?"tank":u.kind==="at"?"antiTank":"infantry";
+        units.push({id:"field:"+id,kind,x:x+dx,y:y+dy,heading,color:banner(room,u.owner),selected:chosen.includes(id),moving,scale});
+      }
+    }
+    for(const [id,ship] of Object.entries(room.fleet??{})){
+      if(ship.zone<0||!waters[ship.zone])continue;
+      const target=waters[ship.zone],dx=target[1]-ship.x,dy=target[2]-ship.y;
+      const f=ship.ready<=tacticalTime?1:Math.max(0,Math.min(1,(tacticalTime-ship.start)/(ship.ready-ship.start)));
+      const kind:TacticalUnitKind=ship.kind==="carrier"?"carrier":ship.kind==="sub"?"sub":ship.kind==="cargo"?"cargo":"ship";
+      units.push({id:"fleet:"+id,kind,x:ship.x+dx*f,y:ship.y+dy*f,heading:Math.atan2(-dx,-dy),color:banner(room,ship.owner),moving:f<1,scale:Math.min(1.4,scale*1.08)});
+    }
+    for(const [id,m] of Object.entries(room.moves??{})){
+      const start=atlas[m.src]?.[m.base??0],finish=atlas[m.dst]?.[m.city??0],bySea=navalTask(m.kind);
+      const a:[number,number]|undefined=m.roster?[m.x!,m.y!]:bySea?harbor(m.src):room.zones&&start?pointOf(start):points.get(m.src);
+      const b:[number,number]|undefined=bySea&&!m.fighting?harbor(m.dst):room.zones&&finish?pointOf(finish):points.get(m.dst);
+      if(!a||!b)continue;
+      const f=m.fighting?1:Math.max(0,Math.min(1,(tacticalTime-m.start)/(m.due-m.start)));
+      const dx=b[0]-a[0],dy=b[1]-a[1],x=a[0]+dx*f,y=a[1]+dy*f,heading=Math.atan2(-dx,-dy),flying=m.kind==="strike"||m.kind==="patrol";
+      if(flying){units.push({id:"move:"+id+":air",kind:"fighter",x,y,heading,color:banner(room,m.owner),moving:f<1,altitude:34+Math.sin(f*Math.PI)*26,scale:Math.min(1.35,scale*.95)});continue;}
+      if(bySea){units.push({id:"move:"+id+":sea",kind:m.kind==="landing"?"cargo":"ship",x,y,heading,color:banner(room,m.owner),moving:f<1,scale:Math.min(1.35,scale*1.08)});continue;}
+      const models:Model[]=m.roster??(m.kind==="armor"?["tank"]:m.tanks?["tank","rifle"]:["rifle"]),count=Math.min(m.units,4);
+      models.slice(0,count).forEach((model,i)=>{
+        const kind:TacticalUnitKind=model==="tank"?"tank":model==="at"?"antiTank":"infantry";
+        units.push({id:"move:"+id+":"+i,kind,x:x+(i-(count-1)/2)*23,y:y+(i%2)*13,heading,color:banner(room,m.owner),moving:f<1,scale});
+      });
+    }
+    return units;
+  },[room,tacticalTime,fieldMode,zoom,chosen,atlas,points]);
   const toggleUnit=(id:string,add:boolean)=>{setTroops(add?chosen.includes(id)?chosen.filter(k=>k!==id):[...chosen,id]:[id]);net.setNote("")};
   useEffect(()=>{setTroops([]);setFieldMode(false);setBox(null)},[room?.pin,!!room?.turn]);
   const startMapDrag=(e:React.PointerEvent<HTMLDivElement>)=>{
@@ -1426,7 +1486,7 @@ export default function WorldCommandPage() {
 {net.lobby&&<div className="ops-shade" onClick={()=>{if(room)net.setLobby(false)}}>
   <section role="dialog" aria-modal="true" aria-label="بازی آنلاین" className="ops-lobby" onClick={e=>e.stopPropagation()}>
     <div className="ops-row"><strong>{room&&!room.moves?"اتاق کلاسیک":"فرماندهی زنده"} · ۲ تا ۶ نفر</strong>{room&&<button onClick={()=>net.setLobby(false)}>نقشه ×</button>}</div>
-    {!room?<><div className="unit-showcase">{(["rifle","tank","at"] as Model[]).map(k=><div key={k}><svg viewBox="-34 -40 68 60"><Figure kind={k} color="#badba7" walking={k==="rifle"}/></svg>{corps[k]}</div>)}</div><small>نبرد آنلاین هم‌زمان · کنترل مستقیم یگان‌ها · کشتی‌سازی و فرماندهی دریایی · رقابت تیمی یا همکاری مقابل رایانه. کشور خودت را انتخاب کن و لینک اتاق را برای دوستانت بفرست. برای ورود به نقشه، یک اتاق آنلاین بساز یا با کد دعوت دوستت وارد شو.</small><label>کشور شما<select value={net.nation} onChange={e=>net.setNation(e.target.value)}>{countries.map(c=><option key={c.name} value={c.name}>{shownName(c.name)}</option>)}</select></label>
+    {!room?<><Unit3DPreview/><small>نبرد آنلاین هم‌زمان · کنترل مستقیم یگان‌ها · کشتی‌سازی و فرماندهی دریایی · رقابت تیمی یا همکاری مقابل رایانه. کشور خودت را انتخاب کن و لینک اتاق را برای دوستانت بفرست. برای ورود به نقشه، یک اتاق آنلاین بساز یا با کد دعوت دوستت وارد شو.</small><label>کشور شما<select value={net.nation} onChange={e=>net.setNation(e.target.value)}>{countries.map(c=><option key={c.name} value={c.name}>{shownName(c.name)}</option>)}</select></label>
       <button className="gold" disabled={net.busy||!countries.length} onClick={()=>net.send("create")}>ساخت اتاق خصوصی</button>
       <label>کد دعوت<input dir="ltr" maxLength={12} value={net.pin} placeholder="۱۲ نویسه" onChange={e=>net.setPin(e.target.value.trim().toUpperCase())}/></label>
       <button disabled={net.busy||net.pin.length!==12||!countries.length} onClick={()=>net.send("join")}>پیوستن یا بازگشت به اتاق</button></>:<>
@@ -1530,7 +1590,7 @@ room?<div className="ops-bar">
         {!room&&<button title="Space" onClick={togglePause}>{speed?"Ⅱ توقف":"▶ ادامه"}</button>}
         {(!room||room.zones)&&<button aria-pressed={theater} onClick={()=>setTheater(v=>!v)}>ستاد B</button>}<button aria-pressed={relief} onClick={()=>setRelief(v=>!v)}>ناهمواری</button>
         <button aria-pressed={water} onClick={()=>setWater(v=>!v)}>رودها</button>
-        <select aria-label="فیلتر قاره" className="world-continent-filter" value={continent} onChange={e=>setContinent(e.target.value)}><option>همه قاره‌ها</option><option>آسیا</option><option>اروپا</option><option>آفریقا</option><option>آمریکای شمالی</option><option>آمریکای جنوبی</option><option>اقیانوسیه</option></select><button onClick={()=>setShowCities(v=>!v)}>{showCities?"شهرها ✓":"شهرها"}</button><button onClick={()=>setWide(v=>!v)}>{wide?"پنل‌ها":"نقشه بزرگ"}</button></div></div>
+        <select aria-label="فیلتر قاره" className="world-continent-filter" value={continent} onChange={e=>setContinent(e.target.value)}><option>همه قاره‌ها</option><option>آسیا</option><option>اروپا</option><option>آفریقا</option><option>آمریکای شمالی</option><option>آمریکای جنوبی</option><option>اقیانوسیه</option></select><button onClick={()=>setShowCities(v=>!v)}>{showCities?"شهرها ✓":"شهرها"}</button>{room?.turn&&<button aria-pressed={show3DUnits} onClick={()=>{setShow3DUnits(v=>!v);setThreeReady(false);}}>{show3DUnits?"۳بعدی روشن":"۳بعدی خاموش"}</button>}<button onClick={()=>setWide(v=>!v)}>{wide?"پنل‌ها":"نقشه بزرگ"}</button></div></div>
         <div className="world-map-frame" ref={frame} onContextMenu={contextOrder} onWheel={handleMapWheel} onPointerDown={startMapDrag} onPointerMove={moveMapDrag} onPointerUp={stopMapDrag} onPointerCancel={stopMapDrag}>
           {countries.length>0?<svg className={"world-map-svg "+(tacticalCommander?"world-map-tactical":"")} viewBox={mapViewBox} role="group" aria-label="نقشه واقعی مرز کشورهای جهان">
             <defs><pattern id="world-grid" width="60" height="60" patternUnits="userSpaceOnUse"><path d="M60 0H0V60" fill="none" stroke="#8ab2a1" strokeOpacity=".13" strokeWidth="1"/></pattern><filter id="country-glow"><feGaussianBlur stdDeviation="3" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
@@ -1615,7 +1675,7 @@ room?<div className="ops-bar">
     {(zoom>=5||i===waterZone)&&<text fill={color} fontSize="11" textAnchor="middle" y="26" stroke="#0b2637" strokeWidth="3" paintOrder="stroke">{n}</text>}
    </g>
  })}
- {Object.entries(room.fleet).filter(([,s])=>s.zone>=0).map(([id,s],idx)=>{
+ {!(show3DUnits&&threeReady)&&Object.entries(room.fleet).filter(([,s])=>s.zone>=0).map(([id,s],idx)=>{
   const [,x,y]=waters[s.zone],color=banner(room,s.owner),f=s.ready<=room.elapsed?1:Math.max(0,(room.elapsed-s.start)/(s.ready-s.start));
   const a=s.x+(x-s.x)*f,b=s.y+(y-s.y)*f;
   return <g key={id} pointerEvents="none">
@@ -1626,7 +1686,7 @@ room?<div className="ops-bar">
   </g>
  })}
 </g>}
-{room?.moves&&<Paths zoom={zoom} atlas={atlas} room={room} points={points} px={px}/>}
+{room?.moves&&<Paths zoom={zoom} atlas={atlas} room={room} points={points} px={px} threeD={show3DUnits&&threeReady}/>}
 {room&&Object.entries(room.board).map(([name,[owner,units]])=>{
  const c=countries.find(x=>x.name===name);if(!c)return null;const [x,y]=room.zones&&atlas[name]?.length?pointOf(atlas[name][0]):toMapPoint(c);
  return <g key={name} className="net-marker" data-city="0" data-place={name} transform={`translate(${x} ${y}) scale(${px})`} style={{cursor:"pointer"}} onClick={()=>{pick(name,0);if(owner===room.me){net.setSource(name);net.setBase(0);}}}>
@@ -1634,7 +1694,7 @@ room?<div className="ops-bar">
    <text fill="white" textAnchor="middle" fontSize="12" y="4">{units}</text>
  </g>;
 })}
-{room?.field&&!!room.turn&&(fieldMode||zoom>=7)&&<FieldLayer zoom={zoom} room={room} px={px} ids={chosen} toggle={toggleUnit} active={fieldMode}/>}
+{room?.field&&!!room.turn&&(fieldMode||zoom>=7)&&<FieldLayer zoom={zoom} room={room} px={px} ids={chosen} toggle={toggleUnit} active={fieldMode} visual={!(show3DUnits&&threeReady)}/>}
 {room?.teams&&room.comms?.filter(m=>m[2]!==null&&(room.serverTime??0)-m[3]<35).slice(0,4).map(([sender,country,index,t,channel])=>{
  const place=atlas[country]?.[index??0],pos=place?pointOf(place):points.get(country);if(!pos)return null;
  const color=channel?banner(room,sender):"#f9cf76";
@@ -1673,6 +1733,7 @@ room?<div className="ops-bar">
             <defs><marker id="ops-arrow" markerUnits="userSpaceOnUse" markerWidth={12*px} markerHeight={12*px} viewBox="0 0 10 10" refX="10" refY="5" orient="auto"><path d="M0 0L10 5L0 10L3 5Z" fill="#ffe199"/></marker></defs>
           </>}
           </svg>:<div className="world-loading">{loadError||"در حال دریافت نقشه دقیق کشورهای جهان..."}</div>}
+          {room?.turn&&show3DUnits&&<Tactical3DLayer units={tacticalUnits} viewBox={mapView} onReady={setThreeReady}/>}
           <div className="world-map-controls"><button onClick={()=>zoomBy(1.65)} aria-label="بزرگ‌نمایی">＋</button><button onClick={()=>zoomBy(1/1.65)} aria-label="کوچک‌نمایی">−</button><button onClick={()=>{setZoom(1);setPan({x:0,y:0});}} aria-label="بازنشانی نقشه">↺</button><small>{Number(zoom.toFixed(1))}×</small></div><div className="world-map-compass">N<br/>▲</div>
 {theater&&(!room||room.zones)&&tab==="map"&&<section className="command-pocket" onWheel={e=>e.stopPropagation()} onPointerDown={e=>e.stopPropagation()}>
   <div className="cp-top"><div><small>JOINT COMMAND　/　{room?"LIVE":"SOLO"}</small><strong>{shownName(selected)}</strong></div>

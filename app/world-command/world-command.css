@@ -265,3 +265,14 @@
 .world-commander-soldier .commander-helmet-rim{fill:none;stroke:#f4e0a8;stroke-width:1.8}
 .world-commander-soldier .commander-rifle{fill:#302b20;stroke:#e1c58a;stroke-width:1.8}
 .world-commander-soldier .commander-rifle-detail{fill:none;stroke:#e1c58a;stroke-width:1.4}
+
+/* Low-poly Three.js units are rendered in a transparent layer aligned to the SVG map. */
+.tactical-3d-layer{position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none;transform:scale(1.12);transform-origin:50% 50%}
+.tactical-3d-canvas,.unit-showcase-canvas{display:block;width:100%;height:100%;pointer-events:none}
+.world-map-controls,.world-map-compass{z-index:6}
+.command-pocket{z-index:8}
+.world-shell .world-map-tools button[aria-pressed=true]{box-shadow:inset 0 -3px #ecc16b;background:#495344;color:white}
+.unit-showcase-3d{display:grid;gap:4px;width:100%;min-height:132px;padding:7px 5px;background:radial-gradient(ellipse at 50% 40%,#35545a,#142a32 72%);border:1px solid #6d7b6877;border-radius:9px;color:#ead9ae}
+.unit-showcase-3d-stage{position:relative;width:100%;height:112px;overflow:hidden}
+.unit-showcase-3d-labels{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;text-align:center;font-size:10px;font-weight:700;color:#e8d6a9}
+@media(max-width:680px){.tactical-3d-layer{transform:scale(1.04)}.unit-showcase-3d-stage{height:100px}.unit-showcase-3d-labels{font-size:9px}}
