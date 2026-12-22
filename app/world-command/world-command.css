@@ -276,3 +276,5 @@
 .unit-showcase-3d-stage{position:relative;width:100%;height:112px;overflow:hidden}
 .unit-showcase-3d-labels{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;text-align:center;font-size:10px;font-weight:700;color:#e8d6a9}
 @media(max-width:680px){.tactical-3d-layer{transform:scale(1.04)}.unit-showcase-3d-stage{height:100px}.unit-showcase-3d-labels{font-size:9px}}
+.unit-showcase-3d-fallback{position:absolute;inset:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:center;justify-items:center;font-size:34px;color:#c0d9c8;text-shadow:0 3px 12px #0009;pointer-events:none}
+.unit-showcase-3d[data-webgl="ready"] .unit-showcase-3d-fallback{display:none}

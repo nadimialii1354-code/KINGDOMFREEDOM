@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 
 export type TacticalUnitKind = "infantry" | "antiTank" | "tank" | "ship" | "carrier" | "sub" | "cargo" | "fighter";
@@ -11,6 +11,24 @@ export type TacticalUnit = {
 type ViewBox = { x: number; y: number; width: number; height: number };
 type LayerProps = { units: TacticalUnit[]; viewBox: ViewBox; onReady?: (ready: boolean) => void };
 const TILT = 38 * Math.PI / 180, COS_TILT = Math.cos(TILT), SIN_TILT = Math.sin(TILT);
+
+function createRenderer() {
+  const canvas = document.createElement("canvas");
+  const attributes: WebGLContextAttributes = { alpha: true, antialias: true, powerPreference: "low-power" };
+  let context: WebGL2RenderingContext | WebGLRenderingContext | null = null;
+  try {
+    context = canvas.getContext("webgl2", attributes) as WebGL2RenderingContext | null;
+    if (!context) context = canvas.getContext("webgl", attributes) as WebGLRenderingContext | null;
+  } catch {
+    return null;
+  }
+  if (!context) return null;
+  try {
+    return new THREE.WebGLRenderer({ canvas, context, alpha: true, antialias: true, powerPreference: "low-power" });
+  } catch {
+    return null;
+  }
+}
 
 function addBox(g: THREE.Group, size: [number,number,number], p: [number,number,number], m: THREE.Material) {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), m);
@@ -86,9 +104,9 @@ export default function Tactical3DLayer({units,viewBox,onReady}:LayerProps){
   unitsRef.current=units;viewRef.current=viewBox;readyRef.current=onReady;
   useEffect(()=>{
     const node=host.current;if(!node)return;
-    let renderer:THREE.WebGLRenderer;
-    try{renderer=new THREE.WebGLRenderer({alpha:true,antialias:true,powerPreference:"low-power"});}
-    catch{readyRef.current?.(false);return;}
+    const created=createRenderer();
+    if(!created){readyRef.current?.(false);return;}
+    const renderer=created;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));renderer.setClearColor(0x000000,0);
     renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;
     renderer.domElement.className="tactical-3d-canvas";node.appendChild(renderer.domElement);
@@ -137,9 +155,11 @@ export default function Tactical3DLayer({units,viewBox,onReady}:LayerProps){
 
 export function Unit3DPreview(){
   const host=useRef<HTMLDivElement>(null);
+  const [available,setAvailable]=useState(false);
   useEffect(()=>{
-    const node=host.current;if(!node)return;let renderer:THREE.WebGLRenderer;
-    try{renderer=new THREE.WebGLRenderer({alpha:true,antialias:true,powerPreference:"low-power"});}catch{return;}
+    const node=host.current;if(!node)return;
+    const created=createRenderer();if(!created){setAvailable(false);return;}
+    const renderer=created;setAvailable(true);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));renderer.setClearColor(0x000000,0);renderer.outputColorSpace=THREE.SRGBColorSpace;
     renderer.domElement.className="unit-showcase-canvas";node.appendChild(renderer.domElement);
     const scene=new THREE.Scene();scene.add(new THREE.HemisphereLight(0xd8e8ef,0x24362e,1.7));
@@ -160,6 +180,6 @@ export function Unit3DPreview(){
     resize();tick();
     return()=>{disposed=true;cancelAnimationFrame(raf);observer.disconnect();models.forEach(m=>{scene.remove(m);disposeGroup(m);});renderer.dispose();renderer.domElement.remove();};
   },[]);
-  return <div className="unit-showcase-3d"><div ref={host} className="unit-showcase-3d-stage" aria-hidden="true"/><div className="unit-showcase-3d-labels"><span>پیاده‌نظام</span><span>تانک</span><span>ناو جنگی</span><span>جنگنده</span></div></div>;
+  return <div className="unit-showcase-3d" data-webgl={available?"ready":"fallback"}><div ref={host} className="unit-showcase-3d-stage" aria-hidden="true"><div className="unit-showcase-3d-fallback"><span>♟</span><span>▣</span><span>⚓</span><span>✈</span></div></div><div className="unit-showcase-3d-labels"><span>پیاده‌نظام</span><span>تانک</span><span>ناو جنگی</span><span>جنگنده</span></div></div>;
 }
 

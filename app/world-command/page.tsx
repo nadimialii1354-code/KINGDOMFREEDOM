@@ -766,13 +766,6 @@ export default function WorldCommandPage() {
     return()=>{active=false;};
   },[]);
 
-  useEffect(()=>{
-    if(!selected||getCountryInfo(selected,countryFacts))return;
-    let active=true;const name=countryAliases[selected]??selected;
-    fetch("https://restcountries.com/v3.1/name/"+encodeURIComponent(name),{cache:"no-store"}).then(r=>{if(!r.ok)throw new Error("country lookup");return r.json();}).then((rows:RestCountry[])=>{
-      if(!active||!Array.isArray(rows))return;setCountryFacts(prev=>{const next={...prev};for(const row of rows){const common=row.name?.common,cca2=row.cca2?.toUpperCase();if(!common)continue;next[normalizeCountryName(common)]={capital:row.capital?.[0]??"—",population:row.population??0,area:row.area??0,region:row.region??"—",subregion:row.subregion??"—",common,cca2:cca2??"",flag:row.flags?.svg??row.flags?.png??(cca2?"https://flagcdn.com/w320/"+cca2.toLowerCase()+".png":"")};}return next;});
-    }).catch(()=>{});return()=>{active=false;};
-  },[selected,countryFacts]);
 
   useEffect(()=>{
     try{
