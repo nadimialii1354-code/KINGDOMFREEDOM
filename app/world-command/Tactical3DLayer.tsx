@@ -8,8 +8,10 @@ export type TacticalUnit = {
   id: string; kind: TacticalUnitKind; x: number; y: number; heading: number; color: string;
   selected?: boolean; moving?: boolean; altitude?: number; scale?: number;
 };
+export type TacticalEffectKind = "ground" | "air" | "naval";
+export type TacticalEffect = { id: string; kind: TacticalEffectKind; x: number; y: number; heading: number; color: string; intensity: number };
 type ViewBox = { x: number; y: number; width: number; height: number };
-type LayerProps = { units: TacticalUnit[]; viewBox: ViewBox; onReady?: (ready: boolean) => void };
+type LayerProps = { units: TacticalUnit[]; effects?: TacticalEffect[]; viewBox: ViewBox; onReady?: (ready: boolean) => void };
 type Limb = { mesh: THREE.Mesh; base: number; phase: number };
 const TILT = 38 * Math.PI / 180, COS_TILT = Math.cos(TILT), SIN_TILT = Math.sin(TILT);
 
@@ -159,6 +161,40 @@ function buildModel(kind: TacticalUnitKind, color: string) {
   }
   g.userData.kind=kind;return g;
 }
+type ShotVisual = { mesh: THREE.Mesh; trail: THREE.Line; phase: number };
+type SmokeVisual = { mesh: THREE.Mesh; phase: number };
+type EffectVisual = { group: THREE.Group; kind: TacticalEffectKind; color: string; shots: ShotVisual[]; smoke: SmokeVisual[]; flash: THREE.Mesh; ring: THREE.Mesh; light: THREE.PointLight };
+function buildEffect(kind: TacticalEffectKind, color: string): EffectVisual {
+  const group = new THREE.Group();
+  const projectileColor = kind === "air" ? 0x9cecff : kind === "naval" ? 0xb5e8ff : 0xffd48b;
+  const impactColor = kind === "air" ? 0x8bdfff : kind === "naval" ? 0x8edbf3 : 0xffa04d;
+  const smokeColor = kind === "naval" ? 0x91bdc8 : 0x59666b;
+  const shots: ShotVisual[] = [];
+  for (let i = 0; i < 3; i++) {
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(kind === "air" ? 2.1 : 1.75, 7, 5), new THREE.MeshBasicMaterial({ color: projectileColor }));
+    group.add(mesh);
+    const trailGeometry = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-58, 0, 8), new THREE.Vector3(-58, 0, 8)]);
+    const trail = new THREE.Line(trailGeometry, new THREE.LineBasicMaterial({ color: projectileColor, transparent: true, opacity: .82, depthWrite: false }));
+    group.add(trail);
+    shots.push({ mesh, trail, phase: i * .13 });
+  }
+  const flash = new THREE.Mesh(new THREE.SphereGeometry(5, 9, 7), new THREE.MeshBasicMaterial({ color: impactColor, transparent: true, opacity: 0, depthWrite: false }));
+  flash.visible = false; group.add(flash);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(3, 5, 20), new THREE.MeshBasicMaterial({ color: impactColor, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false }));
+  ring.position.z = 1; group.add(ring);
+  const smoke: SmokeVisual[] = [];
+  for (let i = 0; i < 5; i++) {
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(3.2 + i * .45, 7, 5), new THREE.MeshBasicMaterial({ color: smokeColor, transparent: true, opacity: 0, depthWrite: false }));
+    mesh.visible = false; group.add(mesh); smoke.push({ mesh, phase: i * .095 });
+  }
+  const light = new THREE.PointLight(impactColor, 0, 95, 2);
+  light.position.set(0, 0, 12); group.add(light);
+  return { group, kind, color, shots, smoke, flash, ring, light };
+}
+function effectSeed(id: string) {
+  let value = 0; for (let i = 0; i < id.length; i++) value = (value * 31 + id.charCodeAt(i)) >>> 0;
+  return (value % 1000) / 1000;
+}
 function disposeGroup(g: THREE.Group){
   g.traverse(object=>{
     const resource=object as THREE.Mesh;
@@ -167,9 +203,9 @@ function disposeGroup(g: THREE.Group){
   });
 }
 
-export default function Tactical3DLayer({units,viewBox,onReady}:LayerProps){
-  const host=useRef<HTMLDivElement>(null),unitsRef=useRef(units),viewRef=useRef(viewBox),readyRef=useRef(onReady);
-  unitsRef.current=units;viewRef.current=viewBox;readyRef.current=onReady;
+export default function Tactical3DLayer({units,effects=[],viewBox,onReady}:LayerProps){
+  const host=useRef<HTMLDivElement>(null),unitsRef=useRef(units),effectsRef=useRef(effects),viewRef=useRef(viewBox),readyRef=useRef(onReady);
+  unitsRef.current=units;effectsRef.current=effects;viewRef.current=viewBox;readyRef.current=onReady;
   useEffect(()=>{
     const node=host.current;if(!node)return;
     const created=createRenderer();
@@ -184,6 +220,7 @@ export default function Tactical3DLayer({units,viewBox,onReady}:LayerProps){
     const fill=new THREE.DirectionalLight(0x8ec9df,.7);fill.position.set(300,260,280);scene.add(fill);
     const camera=new THREE.OrthographicCamera(-600,600,300,-300,.1,5000);camera.up.set(0,COS_TILT,SIN_TILT);
     const objects=new Map<string,{group:THREE.Group;kind:TacticalUnitKind;color:string}>();
+    const effectObjects=new Map<string,EffectVisual>();
     let raf=0,disposed=false,lastW=0,lastH=0,lastFrame=0;
     const reducedMotion=window.matchMedia?.("(prefers-reduced-motion: reduce)").matches??false;
     const frameInterval=reducedMotion?1000/24:1000/50;
@@ -221,6 +258,56 @@ export default function Tactical3DLayer({units,viewBox,onReady}:LayerProps){
       }
       for(const [id,item] of objects)if(!live.has(id)){scene.remove(item.group);disposeGroup(item.group);objects.delete(id);}
     };
+    const syncEffects=(time:number)=>{
+      const live=new Set<string>();
+      for(const effect of effectsRef.current){
+        live.add(effect.id);let visual=effectObjects.get(effect.id);
+        if(!visual||visual.kind!==effect.kind||visual.color!==effect.color){
+          if(visual){scene.remove(visual.group);disposeGroup(visual.group);}
+          visual=buildEffect(effect.kind,effect.color);scene.add(visual.group);effectObjects.set(effect.id,visual);
+        }
+        const g=visual.group;
+        g.position.set(effect.x,-effect.y/COS_TILT,0);
+        g.rotation.z=effect.heading;
+        g.scale.setScalar(.78+Math.min(3,Math.max(1,effect.intensity))*.1);
+        const cycle=(time*(effect.kind==="air"?.92:.72)+effectSeed(effect.id))%1;
+        for(const shot of visual.shots){
+          const p=(cycle+shot.phase)%1,active=p<.76,progress=Math.min(1,p/.76);
+          shot.mesh.visible=active;shot.trail.visible=active;
+          if(active){
+            const x=-58+progress*66,arc=Math.sin(progress*Math.PI),z=(effect.kind==="air"?28:effect.kind==="naval"?10:7)+arc*(effect.kind==="air"?17:effect.kind==="naval"?13:19);
+            const y=arc*(effect.kind==="air"?4:effect.kind==="naval"?8:5);
+            shot.mesh.position.set(x,y,z);
+            const attr=shot.trail.geometry.getAttribute("position") as THREE.BufferAttribute;
+            attr.setXYZ(0,x-16,y,z-1);attr.setXYZ(1,x,y,z-1);attr.needsUpdate=true;
+            shot.trail.geometry.computeBoundingSphere();
+          }
+        }
+        const impact=cycle>=.76?(cycle-.76)/.24:0;
+        visual.flash.visible=impact>0;
+        if(impact>0){
+          visual.flash.position.set(3,0,effect.kind==="air"?29:effect.kind==="naval"?9:7);
+          visual.flash.scale.setScalar(.35+impact*2.6);
+          (visual.flash.material as THREE.MeshBasicMaterial).opacity=(1-impact)*.88;
+          visual.ring.scale.setScalar(.8+impact*4.2);
+          (visual.ring.material as THREE.MeshBasicMaterial).opacity=(1-impact)*.9;
+          visual.light.intensity=(1-impact)*2.8;
+        }else{
+          (visual.flash.material as THREE.MeshBasicMaterial).opacity=0;
+          (visual.ring.material as THREE.MeshBasicMaterial).opacity=0;visual.light.intensity=0;
+        }
+        visual.smoke.forEach((puff,i)=>{
+          const local=impact-puff.phase,visible=local>0&&local<.95;
+          puff.mesh.visible=visible;
+          const material=puff.mesh.material as THREE.MeshBasicMaterial;
+          if(visible){
+            puff.mesh.position.set(2+Math.sin(i*2.1)*7+local*5,Math.cos(i*1.7)*6,8+local*31+i*1.3);
+            puff.mesh.scale.setScalar(.5+local*2.1+i*.09);material.opacity=(1-local/.95)*.48;
+          }else material.opacity=0;
+        });
+      }
+      for(const [id,visual] of effectObjects)if(!live.has(id)){scene.remove(visual.group);disposeGroup(visual.group);effectObjects.delete(id);}
+    };
     const resize=()=>{
       const width=Math.max(1,node.clientWidth),height=Math.max(1,node.clientHeight);if(width===lastW&&height===lastH)return;
       lastW=width;lastH=height;renderer.setSize(width,height,false);
@@ -237,7 +324,7 @@ export default function Tactical3DLayer({units,viewBox,onReady}:LayerProps){
       camera.left=-box.width/2;camera.right=box.width/2;camera.top=box.height/2;camera.bottom=-box.height/2;camera.updateProjectionMatrix();
       const cx=box.x+box.width/2,cy=-(box.y+box.height/2)/COS_TILT;
       camera.position.set(cx,cy-SIN_TILT*1800,COS_TILT*1800);camera.lookAt(cx,cy,0);
-      sync(stamp/1000);renderer.render(scene,camera);
+      sync(stamp/1000);syncEffects(stamp/1000);renderer.render(scene,camera);
     };
     const visibility=()=>{if(document.hidden){cancelAnimationFrame(raf);}else{lastFrame=0;raf=requestAnimationFrame(draw);}};
     const contextLost=(event:Event)=>{event.preventDefault();cancelAnimationFrame(raf);readyRef.current?.(false);};
@@ -250,7 +337,9 @@ export default function Tactical3DLayer({units,viewBox,onReady}:LayerProps){
     return()=>{
       disposed=true;cancelAnimationFrame(raf);observer.disconnect();document.removeEventListener("visibilitychange",visibility);
       renderer.domElement.removeEventListener("webglcontextlost",contextLost);renderer.domElement.removeEventListener("webglcontextrestored",contextRestored);
-      for(const item of objects.values()){scene.remove(item.group);disposeGroup(item.group);}objects.clear();renderer.dispose();renderer.domElement.remove();readyRef.current?.(false);
+      for(const item of objects.values()){scene.remove(item.group);disposeGroup(item.group);}objects.clear();
+      for(const item of effectObjects.values()){scene.remove(item.group);disposeGroup(item.group);}effectObjects.clear();
+      renderer.dispose();renderer.domElement.remove();readyRef.current?.(false);
     };
   },[]);
   return <div ref={host} className="tactical-3d-layer" aria-hidden="true"/>;
