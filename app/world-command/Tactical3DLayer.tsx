@@ -7,6 +7,7 @@ export type TacticalUnitKind = "infantry" | "antiTank" | "tank" | "ship" | "carr
 export type TacticalUnit = {
   id: string; kind: TacticalUnitKind; x: number; y: number; heading: number; color: string;
   selected?: boolean; moving?: boolean; altitude?: number; scale?: number;
+  health?: number; destroyed?: boolean;
 };
 export type TacticalEffectKind = "ground" | "air" | "naval";
 export type TacticalEffect = { id: string; kind: TacticalEffectKind; x: number; y: number; heading: number; color: string; intensity: number };
@@ -159,6 +160,12 @@ function buildModel(kind: TacticalUnitKind, color: string) {
     const trailMaterial=new THREE.LineBasicMaterial({color:0x8edcff,transparent:true,opacity:0,depthWrite:false});
     (g.userData.wakes as THREE.Line[]).push(addWake(g,-2.2,trailMaterial),addWake(g,2.2,trailMaterial));
   }
+  const healthBack=new THREE.Mesh(new THREE.BoxGeometry(38,3,1.1),new THREE.MeshBasicMaterial({color:0x07131a,transparent:true,opacity:.92,depthWrite:false}));
+  healthBack.position.set(0,0,48);healthBack.renderOrder=10;g.add(healthBack);g.userData.healthBack=healthBack;
+  const healthFill=new THREE.Mesh(new THREE.BoxGeometry(34,1.6,1.2),new THREE.MeshBasicMaterial({color:0x5bd6a7,depthWrite:false}));
+  healthFill.position.set(0,0,49);healthFill.renderOrder=11;g.add(healthFill);g.userData.healthFill=healthFill;
+  const damageSmoke=new THREE.Mesh(new THREE.SphereGeometry(3.6,8,6),new THREE.MeshBasicMaterial({color:0x6b777c,transparent:true,opacity:0,depthWrite:false}));
+  damageSmoke.position.set(4,0,55);damageSmoke.renderOrder=12;g.add(damageSmoke);g.userData.damageSmoke=damageSmoke;
   g.userData.kind=kind;return g;
 }
 type ShotVisual = { mesh: THREE.Mesh; trail: THREE.Line; phase: number };
@@ -234,8 +241,26 @@ export default function Tactical3DLayer({units,effects=[],viewBox,onReady}:Layer
         }
         const g=item.group;
         const bob=unit.kind==="fighter"?Math.sin(time*3.2+unit.x)*2.1:["ship","carrier","sub","cargo"].includes(unit.kind)?Math.sin(time*1.8+unit.y)*.7:0;
-        g.position.set(unit.x,-unit.y/COS_TILT,(unit.altitude??0)+(reducedMotion?0:bob));
-        g.rotation.set(0,0,unit.heading+(!reducedMotion&&["ship","carrier"].includes(unit.kind)?Math.sin(time*1.3+unit.y)*.012:0));
+        const health=Math.max(0,Math.min(100,unit.health??100));
+        g.position.set(unit.x,-unit.y/COS_TILT,(unit.altitude??0)+(reducedMotion?0:bob)-(unit.destroyed?3:0));
+        g.rotation.set(unit.destroyed?0.48:0,0,unit.heading+(!reducedMotion&&["ship","carrier"].includes(unit.kind)?Math.sin(time*1.3+unit.y)*.012:0));
+        const healthBack=g.userData.healthBack as THREE.Mesh|undefined;
+        const healthFill=g.userData.healthFill as THREE.Mesh|undefined;
+        if(healthBack)healthBack.visible=health<100||!!unit.destroyed;
+        if(healthFill){
+          healthFill.visible=health>0&&!unit.destroyed;
+          healthFill.scale.x=Math.max(.001,health/100);
+          healthFill.position.x=-17*(1-health/100);
+          const material=healthFill.material as THREE.MeshBasicMaterial;
+          material.color.set(unit.destroyed?0x6b7280:health<30?0xf87171:health<65?0xfbbf24:0x5bd6a7);
+        }
+        const damageSmoke=g.userData.damageSmoke as THREE.Mesh|undefined;
+        if(damageSmoke){
+          damageSmoke.visible=!!unit.destroyed||health<35;
+          const material=damageSmoke.material as THREE.MeshBasicMaterial;
+          material.opacity=unit.destroyed ? .76 : health<35?Math.min(.7,(35-health)/35*.65):0;
+          if(!reducedMotion)damageSmoke.scale.setScalar((unit.destroyed?1.35:.72)+Math.sin(time*4+unit.x)*.12);
+        }
         g.scale.setScalar(unit.scale??1);
         const ring=g.userData.selectedRing as THREE.Mesh|undefined;
         if(ring){
