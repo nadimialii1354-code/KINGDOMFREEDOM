@@ -482,7 +482,7 @@ function useAtlas(zoom:number,pan:{x:number;y:number},show:boolean){
   return {frame,px,cities,failed};
 }
 
-type Movement={roster?:Model[];x?:number;y?:number;tanks?:number;guns?:number;kind?:Task;city?:number;base?:number;owner:string;src:string;dst:string;units:number;initial:number;start:number;due:number;fighting:boolean};
+type Movement={hp?:number;roster?:Model[];x?:number;y?:number;tanks?:number;guns?:number;kind?:Task;city?:number;base?:number;owner:string;src:string;dst:string;units:number;initial:number;start:number;due:number;fighting:boolean};
 function useHours(room:Room|null){
  const [now,setNow]=useState(0);
  useEffect(()=>{
@@ -499,7 +499,7 @@ function LiveTime({room}:{room:Room}){
  return <span className="campaign-time" dir="ltr">{String(Math.floor(h)%24).padStart(2,"0")}:{String(Math.floor(h%1*60)).padStart(2,"0")}</span>;
 }
 type Model="rifle"|"tank"|"at";
-type Soldier={owner:string;area:string;kind:Model;x:number;y:number;x0?:number;y0?:number;start:number;due:number};
+type Soldier={owner:string;area:string;kind:Model;hp?:number;x:number;y:number;x0?:number;y0?:number;start:number;due:number};
 const corps:Record<Model,string>={rifle:"پیاده‌نظام",tank:"تانک",at:"ضدتانک"};
 const miniatureScale=(zoom:number)=>Math.min(1.88,Math.max(.77,.68+Math.log2(zoom)*.137));
 const tileOffset=(frame:number)=>`${-100*(frame%5)} ${-100*Math.floor(frame/5)}`;
@@ -547,12 +547,13 @@ function FieldLayer({room,px,ids,toggle,active,zoom,visual=true}:{zoom:number;ro
    const count=counts.get(key)??1;
    const width=Math.min(6,count-6*Math.floor(slot/6)),scale=Math.min(size,count>12?1:count>4?1.24:1.88);
    const dx=(slot%6-(width-1)/2)*56;
-   const flip=u.x<(u.x0??u.x)?-1:1;
+   const flip=u.x<(u.x0??u.x)?-1:1,hp=Math.max(0,Math.min(100,u.hp??100));
    return <g key={id}>
     {moving&&<line pointerEvents="none" x1={x} y1={y} x2={u.x} y2={u.y} stroke={c} strokeWidth={2*px} strokeDasharray={px*4+" "+px*3}/>}
     <g className="field-piece" transform={`translate(${x} ${y}) scale(${px*scale}) translate(${dx} ${-31-57*Math.floor(slot/6)}) scale(${flip} 1)`}
        pointerEvents={own&&active?"all":"none"} onClick={e=>{e.stopPropagation();toggle(id,e.shiftKey||e.ctrlKey)}}>
-     <title>{corps[u.kind]} · {u.area} {moving?"· "+Math.ceil(u.due-time)+" ساعت":""}</title>
+     <title>{corps[u.kind]} · {u.area} · سلامت {Math.round(hp)}٪ {moving?"· "+Math.ceil(u.due-time)+" ساعت":""}</title>
+     {hp<100&&<g pointerEvents="none"><rect x="-20" y="-47" width="40" height="3.5" rx="1.5" fill="#0b171d"/><rect x="-20" y="-47" width={40*hp/100} height="3.5" rx="1.5" fill={hp<30?"#f87171":hp<65?"#fbbf24":"#5bd6a7"}/></g>}
      <rect data-squad={own?id:undefined} x="-27" y="-38" width="54" height="55" fill="transparent"/>
      {visual&&<Figure kind={u.kind} color={c} selected={chosen} walking={moving&&!!room.rate}/>}
     </g>
@@ -571,13 +572,14 @@ function NavalLayer({room,zoom,px,open,selected,inspect}:{room:Room;zoom:number;
   const f=docked||s.ready<=time?1:Math.max(0,(time-s.start)/(s.ready-s.start));
   const a=docked?x:s.x+(x-s.x)*f,b=docked?y:s.y+(y-s.y)*f;
   const key=f<1?id:docked?s.port:String(s.zone),slot=slots.get(key)??0;slots.set(key,slot+1);
-  const own=room.me===s.owner;
-  return <g key={id}>
+  const own=room.me===s.owner,hp=Math.max(0,Math.min(100,s.hp??100)),sunk=!!s.sunk;
+  return <g key={id} opacity={sunk?.48:1}>
     {f<1&&<line x1={a} y1={b} x2={x} y2={y} stroke={banner(room,s.owner)} strokeDasharray={px*5+" "+px*4} strokeWidth={px*2} pointerEvents="none"/>}
     <g className="vessel-piece" transform={`translate(${a} ${b}) scale(${px*size}) translate(${f===1?((slot%5+1)>>1)*(slot%5%2?1:-1)*59:0} ${f===1?-38-37*Math.floor(slot/5):0})`}
-      pointerEvents={open&&own?"all":"none"} style={{cursor:"pointer"}} onPointerDown={e=>e.stopPropagation()} onClick={e=>{e.stopPropagation();if(own)inspect(id,s)}}>
-      <title>{shipbook[s.kind][0]} · {admirals[s.capt]} · {docked?s.port:waters[s.zone][0]}</title>
-      <ShipIcon kind={s.kind} color={banner(room,s.owner)} dx={docked?2:x-s.x} dy={docked?1:y-s.y} moving={f<1&&!!room.rate} chosen={selected===id}/>
+      pointerEvents={open&&own&&!sunk?"all":"none"} style={{cursor:open&&own&&!sunk?"pointer":"default"}} onPointerDown={e=>e.stopPropagation()} onClick={e=>{e.stopPropagation();if(own&&!sunk)inspect(id,s)}}>
+      <title>{shipbook[s.kind][0]} · {admirals[s.capt]} · {docked?s.port:waters[s.zone][0]} · سلامت {Math.round(hp)}٪ {sunk?"· غرق‌شده":""}</title>
+      <ShipIcon kind={s.kind} color={banner(room,s.owner)} dx={docked?2:x-s.x} dy={docked?1:y-s.y} moving={f<1&&!!room.rate&&!sunk} chosen={selected===id}/>
+      {hp<100&&<g pointerEvents="none"><rect x="-20" y="34" width="40" height="3.5" rx="1.5" fill="#0b171d"/><rect x="-20" y="34" width={40*hp/100} height="3.5" rx="1.5" fill={sunk?"#7d8791":hp<30?"#f87171":hp<65?"#fbbf24":"#5bd6a7"}/></g>}
     </g>
   </g>
  })}</g>
@@ -615,10 +617,10 @@ function Paths({room,points,px,atlas,zoom,threeD=false}:{zoom:number;atlas:Atlas
 const waters:[string,number,number][]=[["خلیج فارس",773.33,211.67],["دریای عمان",796.67,220.0],["دریای عرب",816.67,250.0],["دریای سرخ",726.67,233.33],["مدیترانه شرقی",700.0,186.67],["مدیترانه غربی",620.0,173.33],["دریای سیاه",713.33,156.67],["دریای شمال",610.0,113.33],["بالتیک",663.33,110.0],["مانش",593.33,133.33],["اطلس شمالی",493.33,143.33],["اطلس شرقی",546.67,193.33],["خلیج گینه",606.67,306.67],["دماغه امید",663.33,423.33],["موزامبیک",740.0,360.0],["اقیانوس هند",850.0,360.0],["بنگال",893.33,256.67],["مالاکا",930.0,283.33],["دریای چین",980.0,250.0],["دریای ژاپن",1050.0,170.0],["اقیانوس آرام غربی",1120.0,226.67],["دریای مرجان",1113.33,360.0],["جنوب استرالیا",1040.0,426.67],["آرام مرکزی",66.67,286.67],["آرام شمالی",120.0,153.33],["ساحل کالیفرنیا",196.67,196.67],["آرام جنوبی",283.33,386.67],["اطلس جنوبی",500.0,393.33],["کارائیب",353.33,250.0],["خلیج مکزیک",300.0,220.0],["اطلس غربی",380.0,176.67],["نروژ",606.67,73.33],["برینگ",16.67,110.0],["دریای جاوه",970.0,316.67],["آرژانتین",406.67,443.33],["شمال کانادا",316.67,100.0],["تاسمان",1136.67,433.33],["گینه نو",1083.33,313.33],["خزر",770.0,163.33],["آدریاتیک",653.33,156.67],["آلاسکا",106.67,113.33],["دریای زرد",1010.0,183.33]];
 const sector:Record<string,number>={"Yemen":3,"Vietnam":18,"Venezuela":28,"Vanuatu":21,"Uruguay":34,"Micronesia":20,"Marshall Is.":20,"N. Mariana Is.":20,"U.S. Virgin Is.":28,"Guam":20,"American Samoa":23,"Puerto Rico":28,"United States of America":30,"S. Geo. and the Is.":34,"Br. Indian Ocean Ter.":15,"Saint Helena":12,"Pitcairn Is.":26,"Anguilla":28,"Falkland Is.":34,"Cayman Is.":28,"Bermuda":30,"British Virgin Is.":28,"Turks and Caicos Is.":28,"Montserrat":28,"Jersey":9,"Guernsey":9,"Isle of Man":9,"United Kingdom":9,"United Arab Emirates":0,"Ukraine":6,"Turkey":6,"Tunisia":5,"Trinidad and Tobago":28,"Tonga":23,"Togo":12,"Timor-Leste":33,"Thailand":17,"Tanzania":14,"Taiwan":41,"Syria":4,"Sweden":8,"Suriname":28,"Sudan":3,"Sri Lanka":16,"Spain":9,"South Korea":41,"South Africa":14,"Somalia":3,"Somaliland":3,"Solomon Is.":21,"Slovenia":39,"Singapore":17,"Sierra Leone":12,"Seychelles":14,"Senegal":11,"Saudi Arabia":3,"São Tomé and Principe":12,"Samoa":23,"St. Vin. and Gren.":28,"Saint Lucia":28,"St. Kitts and Nevis":28,"Russia":8,"Romania":6,"Qatar":0,"Portugal":11,"Poland":8,"Philippines":18,"Peru":26,"Papua New Guinea":37,"Panama":28,"Palau":37,"Pakistan":1,"Oman":1,"Norway":7,"North Korea":41,"Nigeria":12,"Nicaragua":29,"New Zealand":36,"Niue":23,"Cook Is.":23,"Netherlands":7,"Aruba":28,"Curaçao":28,"Nauru":21,"Namibia":13,"Mozambique":14,"Morocco":11,"W. Sahara":11,"Montenegro":39,"Monaco":5,"Mexico":29,"Mauritius":14,"Mauritania":11,"Malta":39,"Maldives":2,"Malaysia":17,"Madagascar":14,"Lithuania":8,"Libya":5,"Liberia":12,"Lebanon":4,"Latvia":8,"Kuwait":0,"Kiribati":20,"Kenya":14,"Jordan":4,"Japan":19,"Jamaica":28,"Italy":39,"Israel":4,"Palestine":4,"Ireland":9,"Iraq":0,"Iran":0,"Indonesia":33,"India":2,"Iceland":10,"Honduras":29,"Haiti":28,"Guyana":28,"Guinea-Bissau":11,"Guinea":12,"Guatemala":29,"Grenada":28,"Greece":4,"Ghana":12,"Germany":7,"Georgia":6,"Gambia":11,"Gabon":12,"France":9,"St. Pierre and Miquelon":30,"Wallis and Futuna Is.":23,"St-Martin":28,"St-Barthélemy":28,"Fr. Polynesia":23,"New Caledonia":21,"Fr. S. Antarctic Lands":15,"Åland":8,"Finland":8,"Fiji":21,"Estonia":8,"Eritrea":3,"Eq. Guinea":12,"El Salvador":29,"Egypt":4,"Ecuador":28,"Dominican Rep.":28,"Dominica":28,"Djibouti":3,"Greenland":10,"Faeroe Is.":31,"Denmark":8,"N. Cyprus":4,"Cyprus":4,"Cuba":29,"Croatia":39,"Côte d'Ivoire":12,"Costa Rica":28,"Dem. Rep. Congo":12,"Congo":12,"Comoros":14,"Colombia":28,"China":41,"Macao":18,"Hong Kong":18,"Chile":34,"Cabo Verde":11,"Canada":30,"Cameroon":12,"Cambodia":17,"Myanmar":16,"Bulgaria":6,"Brunei":18,"Brazil":27,"Bosnia and Herz.":39,"Benin":12,"Belize":29,"Belgium":7,"Barbados":28,"Bangladesh":16,"Bahrain":0,"Bahamas":28,"Australia":36,"Indian Ocean Ter.":33,"Heard I. and McDonald Is.":15,"Norfolk Island":36,"Ashmore and Cartier Is.":33,"Argentina":34,"Antigua and Barb.":28,"Angola":12,"Algeria":5,"Albania":39,"Sint Maarten":28};
 
-type Ship={owner:string;port:string;kind:string;capt:number;ready:number;zone:number;start:number;x:number;y:number};
+type Ship={owner:string;port:string;kind:string;capt:number;ready:number;zone:number;start:number;x:number;y:number;hp?:number;sunk?:boolean;sunkAt?:number};
 const shipbook:Record<string,[string,number]>={war:["ناو جنگی",20],cargo:["ترابری",12],carrier:["ناو هواپیمابر",48],sub:["زیردریایی",24],dock:["اسکله تجاری",18]};
 const admirals=["دریادار راد","دریادار کیان","دریادار مهر"];
-type Room=CoalitionState & {field?:Record<string,Soldier>;fleet?:Record<string,Ship>;money?:number;sea?:Record<string,[string,number,"blockade"|"escort"]>;zones?:Record<string,[string|null,number]>;cover?:Record<string,[string,number]>;fuel?:number;moves:Record<string,Movement>;neutral:Record<string,number>;rate:number;host:string;online:string[];elapsed:number;received:number;pin:string;me:string;players:string[];turn:number;ready:string[];board:Record<string,[string,number]>;report:[string,string,string|null,number,number?,(Task|"intercepted")?][];winner:string|null;wait:number};
+type Room=CoalitionState & {field?:Record<string,Soldier>;fleet?:Record<string,Ship>;money?:number;sea?:Record<string,[string,number,"blockade"|"escort"]>;zones?:Record<string,[string|null,number,number?]>;cover?:Record<string,[string,number]>;fuel?:number;moves:Record<string,Movement>;neutral:Record<string,number>;neutralHp?:Record<string,number>;rate:number;host:string;online:string[];elapsed:number;received:number;pin:string;me:string;players:string[];turn:number;ready:string[];board:Record<string,[string,number,number?]>;report:[string,string,string|null,number,number?,(Task|"intercepted")?][];winner:string|null;wait:number};
 const teamColors=["#47bda2","#de795d","#8c92ec","#e1b452","#d480b9","#61bce8"];
 const shortId=()=>crypto.randomUUID().replaceAll("-","");
 function useMatch(){
@@ -933,7 +935,7 @@ export default function WorldCommandPage() {
         const count=counts.get(key)??1,columns=Math.min(5,count),dx=(slot%columns-(columns-1)/2)*27,dy=-Math.floor(slot/columns)*23;
         const dxMove=u.x-sx,dyMove=u.y-sy,heading=moving?Math.atan2(-dxMove,-dyMove):0;
         const kind:TacticalUnitKind=u.kind==="tank"?"tank":u.kind==="at"?"antiTank":"infantry";
-        units.push({id:"field:"+id,kind,x:x+dx,y:y+dy,heading,color:banner(room,u.owner),selected:chosen.includes(id),moving,scale});
+        units.push({id:"field:"+id,kind,x:x+dx,y:y+dy,heading,color:banner(room,u.owner),selected:chosen.includes(id),moving,scale,health:u.hp??100});
       }
     }
     for(const [id,ship] of Object.entries(room.fleet??{})){
@@ -941,7 +943,7 @@ export default function WorldCommandPage() {
       const target=waters[ship.zone],dx=target[1]-ship.x,dy=target[2]-ship.y;
       const f=ship.ready<=tacticalTime?1:Math.max(0,Math.min(1,(tacticalTime-ship.start)/(ship.ready-ship.start)));
       const kind:TacticalUnitKind=ship.kind==="carrier"?"carrier":ship.kind==="sub"?"sub":ship.kind==="cargo"?"cargo":"ship";
-      units.push({id:"fleet:"+id,kind,x:ship.x+dx*f,y:ship.y+dy*f,heading:Math.atan2(-dx,-dy),color:banner(room,ship.owner),moving:f<1,scale:Math.min(1.4,scale*1.08)});
+      units.push({id:"fleet:"+id,kind,x:ship.x+dx*f,y:ship.y+dy*f,heading:Math.atan2(-dx,-dy),color:banner(room,ship.owner),moving:f<1&&!ship.sunk,scale:Math.min(1.4,scale*1.08),health:ship.hp??100,destroyed:!!ship.sunk});
     }
     for(const [id,m] of Object.entries(room.moves??{})){
       const start=atlas[m.src]?.[m.base??0],finish=atlas[m.dst]?.[m.city??0],bySea=navalTask(m.kind);
@@ -963,6 +965,11 @@ export default function WorldCommandPage() {
   const tacticalEffects=useMemo<TacticalEffect[]>(()=>{
     if(!room?.turn||!room.rate)return [];
     const effects:TacticalEffect[]=[];
+    const activeShips=Object.values(room.fleet??{}).filter(ship=>ship.zone>=0&&ship.ready<=tacticalTime&&!ship.sunk&&(ship.hp??100)>0);
+    for(const zone of new Set(activeShips.map(ship=>ship.zone))){
+      const group=activeShips.filter(ship=>ship.zone===zone),attacker=group.find(ship=>group.some(other=>!allied(room,ship.owner,other.owner)));
+      if(attacker&&waters[zone])effects.push({id:"naval-zone:"+zone,kind:"naval",x:waters[zone][1],y:waters[zone][2],heading:0,color:banner(room,attacker.owner),intensity:Math.min(3,Math.max(1,group.length))});
+    }
     for(const [id,m] of Object.entries(room.moves??{})){
       const start=atlas[m.src]?.[m.base??0],finish=atlas[m.dst]?.[m.city??0],bySea=navalTask(m.kind);
       const a:[number,number]|undefined=m.roster?[m.x!,m.y!]:bySea?harbor(m.src):room.zones&&start?pointOf(start):points.get(m.src);
@@ -1264,9 +1271,10 @@ export default function WorldCommandPage() {
   const [vessel,setVessel]=useState(""),[portChoice,setPortChoice]=useState("");
   const ports=room?.fleet?Object.keys(room.board).filter(n=>room.board[n][0]===room.me&&sector[n]!=null):[];
   const port=ports.includes(portChoice)?portChoice:ports[0]??"";
-  const owned=Object.entries(room?.fleet??{}).filter(([,s])=>s.owner===room?.me);
+  const owned=Object.entries(room?.fleet??{}).filter(([,s])=>s.owner===room?.me&&!s.sunk&&(s.hp??100)>0);
+  const wrecks=Object.entries(room?.fleet??{}).filter(([,s])=>s.owner===room?.me&&s.sunk);
   const chosenShip=room?.fleet?.[vessel];
-  const power=(z:number)=>!room?0:Object.values(room.fleet??{}).reduce((v,s)=>s.zone!==z||s.ready>room.elapsed?v:v+(allied(room,room.me,s.owner)?1:-1)*((s.kind==="carrier"?6:s.kind==="sub"?4:3)+(s.capt===1?1:0)),0);
+  const power=(z:number)=>!room?0:Object.values(room.fleet??{}).reduce((v,s)=>s.zone!==z||s.ready>room.elapsed||s.sunk||(s.hp??100)<=0?v:v+(allied(room,room.me,s.owner)?1:-1)*((s.kind==="carrier"?6:s.kind==="sub"?4:3)+(s.capt===1?1:0)),0);
   const shipping=room?.sea?.[selected];
   const onDuty=room&&shipping&&shipping[1]>room.elapsed?shipping:undefined;
   const outside=room?.sea?sites.slice(1).filter((_,i)=>{
@@ -1825,7 +1833,7 @@ room?<div className="ops-bar">
     </div>}
 {room?.fleet&&!!room.turn&&<details className="admiralty" open={ocean} onToggle={e=>setOcean(e.currentTarget.open)}>
   <summary>⚓ فرماندهی دریایی　·　{room.money} اعتبار</summary>
-  {ocean&&<ShipShow initial={room.fleet?.[vessel]?.kind??"war"}/> }
+  {ocean&&<ShipShow initial={chosenShip?.kind??"war"} health={chosenShip?.hp??100} destroyed={!!chosenShip?.sunk}/> }
   <div className="cp-line"><b>کشتی‌سازی</b><small>روزانه ۴ اعتبار پایه</small></div>
   <select aria-label="بندر ساخت" value={port} onChange={e=>setPortChoice(e.target.value)}>
     {ports.map(n=><option key={n} value={n}>{shownName(n)} · {waters[sector[n]][0]}</option>)}
@@ -1848,6 +1856,7 @@ room?<div className="ops-bar">
     }}>{shipbook[s.kind][0]} · {shownName(s.port)} {isDock?"":"· "+admirals[s.capt]}
     <small>{left>0?(s.zone>=0?"حرکت":cargo?"آماده‌سازی یا بازگشت":"ساخت")+" · "+left+" ساعت":isDock?room.board[s.port]?.[0]!==room.me?"بندر از دست رفت":blocked?"تجارت متوقف":"تجارت فعال":cargo?"حمل تا "+(s.capt===2?18:12)+" یگان · انتخاب مبدأ":s.zone<0?"آماده در بندر":waters[z][0]}</small></button>
   })}
+  {!!wrecks.length&&<small style={{color:"#f4b4a0"}}>شناورهای غرق‌شده: {wrecks.map(([,s])=>shipbook[s.kind][0]).join("، ")}</small>}
   <b>کنترل دریا · {waters[waterZone][0]}</b>
   <select aria-label="محدوده محاصره" value={waterZone} onChange={e=>setWaterZone(+e.target.value)}>{waters.map(([n],i)=><option key={n} value={i}>{n}</option>)}</select>
   <small>برتری تیم {power(waterZone)} · {Object.keys(sector).filter(n=>sector[n]===waterZone).map(shownName).join("، ")||"آب‌های آزاد"}</small>
