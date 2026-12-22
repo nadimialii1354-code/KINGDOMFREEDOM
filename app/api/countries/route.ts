@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-export const revalidate = 3600;
+export const dynamic = "force-dynamic";
 
 type CountryRow = { name:string; capital:string; population:number; area:number; region:string; subregion:string; cca2:string; flag:string };
 
