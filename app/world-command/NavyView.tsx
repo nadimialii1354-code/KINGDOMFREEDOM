@@ -49,11 +49,18 @@ function Model({kind,small=false}:{kind:string;small?:boolean}){
  />
 }
 
-export function ShipShow({initial="carrier"}:{initial?:string}){
+export function ShipShow({initial="carrier",health=100,destroyed=false}:{initial?:string;health?:number;destroyed?:boolean}){
  const [kind,setKind]=useState(initial);
  useEffect(()=>{if(vessels[initial])setKind(initial)},[initial]);
+ const condition=Math.max(0,Math.min(100,health));
+ const tone=destroyed?"#7d8791":condition<30?"#f87171":condition<65?"#fbbf24":"#5bd6a7";
  return <section className="ship-inspector">
-  <div className="ship-stage"><Model kind={kind}/><b>{vessels[kind]}</b><span>3D</span></div>
+  <div className="ship-stage"><Model kind={kind}/><b>{destroyed?"غرق‌شده":vessels[kind]}</b><span>3D</span>
+   {(condition<100||destroyed)&&<div aria-label={"سلامت شناور "+Math.round(condition)+" درصد"} style={{position:"absolute",left:8,right:8,bottom:7,zIndex:2,display:"grid",gap:3,padding:"4px 7px",borderRadius:5,background:"#071a22d9",color:"#e5f2ee"}}>
+    <div style={{display:"flex",justifyContent:"space-between",fontSize:10}}><small>سلامت شناور</small><strong>{destroyed?"غرق‌شده":Math.round(condition)+"٪"}</strong></div>
+    <div style={{height:4,background:"#0b141a",borderRadius:4,overflow:"hidden"}}><i style={{display:"block",height:"100%",width:condition+"%",background:tone}}/></div>
+   </div>}
+  </div>
   <div className="ship-choices">{Object.entries(vessels).map(([k,name])=><button key={k} aria-pressed={kind===k} onClick={()=>setKind(k)}>{name}</button>)}</div>
   <small>با کشیدن موس بچرخان · دو کلیک برای نمای اولیه</small>
  </section>

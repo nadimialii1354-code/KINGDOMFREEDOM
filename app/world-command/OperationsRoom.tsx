@@ -8,7 +8,7 @@ export type CoalitionState = {
   goal?: number;
   serverTime?: number;
   comms?: [string,string,number|null,number,("blue"|"red"|null)?][];
-  board: Record<string,[string,number]>;
+  board: Record<string,[string,number,number?]>;
   players: string[];
   online: string[];
   ready: string[];
