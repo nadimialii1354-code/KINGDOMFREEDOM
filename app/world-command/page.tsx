@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import type { TacticalEffect, TacticalUnit, TacticalUnitKind } from "./Tactical3DLayer";
 import "./world-command.css";
+import { ShipIcon, ShipShow, MapRadio } from "./NavyView";
 import { OperationsRoom, allied, banner, teamName, pointsFor, type CoalitionState } from "./OperationsRoom";
 
 const Tactical3DLayer = dynamic(() => import("./Tactical3DLayer"), { ssr: false });
@@ -559,6 +560,29 @@ function FieldLayer({room,px,ids,toggle,active,zoom,visual=true}:{zoom:number;ro
  })}</g>
 }
 
+function NavalLayer({room,zoom,px,open,selected,inspect}:{room:Room;zoom:number;px:number;open:boolean;selected:string;inspect:(id:string,s:Ship)=>void}){
+ const time=useHours(room),slots=new Map<string,number>();
+ const size=Math.max(.6,Math.min(1.6,miniatureScale(zoom)*.91));
+ return <g>{Object.entries(room.fleet??{}).map(([id,s])=>{
+  if(s.kind==="dock")return null;
+  const docked=s.zone<0,port=harbor(s.port);
+  if(docked&&(!open||!port||s.ready>time||s.owner!==room.me))return null;
+  const x=docked?port![0]:waters[s.zone][1],y=docked?port![1]:waters[s.zone][2];
+  const f=docked||s.ready<=time?1:Math.max(0,(time-s.start)/(s.ready-s.start));
+  const a=docked?x:s.x+(x-s.x)*f,b=docked?y:s.y+(y-s.y)*f;
+  const key=f<1?id:docked?s.port:String(s.zone),slot=slots.get(key)??0;slots.set(key,slot+1);
+  const own=room.me===s.owner;
+  return <g key={id}>
+    {f<1&&<line x1={a} y1={b} x2={x} y2={y} stroke={banner(room,s.owner)} strokeDasharray={px*5+" "+px*4} strokeWidth={px*2} pointerEvents="none"/>}
+    <g className="vessel-piece" transform={`translate(${a} ${b}) scale(${px*size}) translate(${f===1?((slot%5+1)>>1)*(slot%5%2?1:-1)*59:0} ${f===1?-38-37*Math.floor(slot/5):0})`}
+      pointerEvents={open&&own?"all":"none"} style={{cursor:"pointer"}} onPointerDown={e=>e.stopPropagation()} onClick={e=>{e.stopPropagation();if(own)inspect(id,s)}}>
+      <title>{shipbook[s.kind][0]} · {admirals[s.capt]} · {docked?s.port:waters[s.zone][0]}</title>
+      <ShipIcon kind={s.kind} color={banner(room,s.owner)} dx={docked?2:x-s.x} dy={docked?1:y-s.y} moving={f<1&&!!room.rate} chosen={selected===id}/>
+    </g>
+  </g>
+ })}</g>
+}
+
 function Paths({room,points,px,atlas,zoom,threeD=false}:{zoom:number;atlas:Atlas;room:Room;points:Map<string,[number,number]>;px:number;threeD?:boolean}){
  const h=useHours(room);
  return <g pointerEvents="none">{Object.entries(room.moves).map(([id,m])=>{
@@ -577,7 +601,7 @@ function Paths({room,points,px,atlas,zoom,threeD=false}:{zoom:number;atlas:Atlas
     <path d={"M"+a[0]+" "+a[1]+"L"+b[0]+" "+b[1]} stroke="#0a171b" strokeWidth={5*px}/>
     <path d={"M"+a[0]+" "+a[1]+"L"+b[0]+" "+b[1]} stroke={color} strokeDasharray={8*px+" "+5*px} strokeWidth={2.5*px}/>
     <g transform={"translate("+x+" "+y+") scale("+px+")"}>
-     {!threeD&&(isGround?<g transform={"scale("+(b[0]<a[0]?-size:size)+" "+size+") translate("+(firing?-40:0)+" 0)"}>
+     {bySea&&!m.fighting?<g transform={"scale("+size*.92+")"}><ShipIcon kind={m.kind==="landing"?"cargo":"war"} color={color} dx={b[0]-a[0]} dy={b[1]-a[1]} moving={!!room.rate}/></g>:!threeD&&(isGround?<g transform={"scale("+(b[0]<a[0]?-size:size)+" "+size+") translate("+(firing?-40:0)+" 0)"}>
        {models.slice(0,Math.min(m.units,4)).map((k,i)=><g key={i} transform={"translate("+(-i*43)+" "+(i%2*19)+")"}><Figure color={color} kind={k} shoot={firing} walking={!m.fighting&&!!room.rate}/></g>)}
      </g>:flying?<g transform={"rotate("+Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI+")"}><path d="M-46 0L-13 0" stroke={color} strokeWidth="2" strokeDasharray="5 4" opacity=".78"/><ellipse cx="0" cy="0" rx="19" ry="13" fill={color} opacity=".09"/><path d="M18 0L9 -2L3 -14L-1 -14L0 -3L-13 -8L-16 -5L-7 0L-16 5L-13 8L0 3L-1 14L3 14L9 2Z" fill={color} stroke="#0e1b24" strokeWidth="1.5" strokeLinejoin="round"/><path d="M4 0L11 0" stroke="#d8f2f3" strokeWidth="2" strokeLinecap="round"/><path d="M-8 -4L-4 0L-8 4" fill="none" stroke="#e9f1d7" strokeWidth="1"/></g>:m.fighting?<circle r="25" fill="#db683442" stroke="#ffd69a" strokeWidth="2"/>:<path d="M10 0L-6 -6L-3 0L-6 6Z" fill={color} stroke="#131f23" transform={"rotate("+Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI+")"}/>)}
      <g transform={isGround?"translate(0 "+(-38*size+10)+")":undefined}>
@@ -689,10 +713,12 @@ function useMatch(){
 export default function WorldCommandPage() {
   const net=useMatch();const {room}=net;const tacticalTime=useHours(room);
   const [message,setMessage]=useState("");
+  const [radioOpen,setRadioOpen]=useState(false);
+  const [gallery,setGallery]=useState(false);
   const [readTime,setReadTime]=useState(0);
   const latestTime=room?.comms?.[0]?.[3]??0;
-  useEffect(()=>{setMessage("");setReadTime(0)},[room?.pin]);
-  useEffect(()=>{if(net.lobby)setReadTime(latestTime)},[net.lobby,latestTime]);
+  useEffect(()=>{setMessage("");setRadioOpen(false);setReadTime(0)},[room?.pin]);
+  useEffect(()=>{if(net.lobby||radioOpen)setReadTime(latestTime)},[net.lobby,radioOpen,latestTime]);
   const [countries,setCountries]=useState<Country[]>([]);
   const [countryFacts,setCountryFacts]=useState<Record<string,CountryInfo>>({});
   const [economyByCountry,setEconomyByCountry]=useState<Record<string,Economy>>({});
@@ -1305,7 +1331,7 @@ export default function WorldCommandPage() {
   useEffect(()=>{
     const key=(e:KeyboardEvent)=>{
       if(e.ctrlKey||e.altKey||e.metaKey||(e.target as Element)?.closest?.("input,textarea,select,[contenteditable]"))return;
-      if(e.code==="Escape"){if(net.lobby&&!room)return;setTroops([]);setBox(null);setFieldMode(false);setDesigning(false);net.setLobby(false);setTab("map");setTacticalCommander("");setHint("");return;}
+      if(e.code==="Escape"){setRadioOpen(false);if(net.lobby&&!room)return;setTroops([]);setBox(null);setFieldMode(false);setDesigning(false);net.setLobby(false);setTab("map");setTacticalCommander("");setHint("");return;}
       if(net.lobby||designing||tab!=="map")return;
       const d=46*px;
       switch(e.code){
@@ -1314,6 +1340,7 @@ export default function WorldCommandPage() {
         case "KeyA":case "ArrowLeft":setPan(p=>bound(p.x-d,p.y,zoom));break;
         case "KeyD":case "ArrowRight":setPan(p=>bound(p.x+d,p.y,zoom));break;
         case "KeyF":focus(selected);break;
+        case "KeyC":if(room?.comms&&room.turn){setIntel(false);setRadioOpen(v=>!v)}break;
         case "KeyB":setTheater(v=>!v);break;
         case "KeyM":setWide(v=>!v);break;
         case "Equal":case "NumpadAdd":zoomBy(1.4);break;
@@ -1340,6 +1367,36 @@ export default function WorldCommandPage() {
 .unit-showcase{display:flex;justify-content:space-evenly;align-items:end;background:radial-gradient(ellipse at bottom,#576050 0%,#203334 62%,#102029);border:1px solid #6d7b6877;border-radius:9px;padding:8px 4px;color:#ead9ae}
 .unit-showcase>div{text-align:center;width:32%;font-weight:bold}
 .unit-showcase svg{display:block;width:100%;height:83px}
+
+.ship-inspector{padding:6px;background:#0b202c;border:1px solid #405c67;border-radius:8px;min-width:0}
+.ship-stage{position:relative;display:grid;align-items:center;overflow:hidden;aspect-ratio:1.65;background:linear-gradient(#6998a51a 1px,transparent 1px),linear-gradient(90deg,#6998a51a 1px,transparent 1px),radial-gradient(ellipse,#316475,#102a39 80%);background-size:26px 26px,26px 26px,100% 100%}
+.ship-stage canvas{position:absolute;top:50%;transform:translateY(-50%);filter:drop-shadow(0 9px 6px #00111ed9)}
+.ship-stage b,.ship-stage span{position:absolute;top:5px;color:#dfebde;font-size:12px;right:9px;pointer-events:none}
+.ship-stage span{right:auto;left:7px;color:#a2e7e4;font:bold 11px monospace;letter-spacing:2px}
+.ship-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin:4px 0}
+.world-shell .ship-choices button,.world-shell .map-radio button{font:inherit;font-size:11px;color:#e8f0e7;border-radius:5px;cursor:pointer;border:1px solid #4a696b;padding:5px;background:#203840}
+.world-shell .ship-choices button[aria-pressed=true],.world-shell .map-radio button[aria-pressed=true]{background:#24605e;color:#c2ffeb;border-color:#76c8ba}
+.ship-inspector small{color:#adcbc8;font-size:10px}
+.world-shell .map-radio{position:absolute;left:12px;bottom:14px;max-height:calc(100% - 25px);width:min(332px,92%);display:flex;flex-direction:column;z-index:8;color:#ecf1e9;font-size:12px;line-height:1.7;border-radius:12px;border:1px solid #749290;background:linear-gradient(135deg,#183842fa,#0a1924fa);box-shadow:-3px 5px 0 #0c171b,0 14px 40px #0008;perspective:760px;user-select:text;animation:radioOpen .2s ease-out}
+@keyframes radioOpen{from{transform:perspective(760px) rotateY(14deg) translateY(16px);opacity:.3}}
+.radio-head,.radio-entry,.channels{display:flex;align-items:center;gap:6px}
+.radio-head{border-bottom:1px solid #42616a;padding:4px 8px}
+.radio-head button{margin-right:auto;min-width:28px}
+.radio-head b{font-size:14px;color:#f1d394}
+.radio-head small{display:block;color:#96dece}
+.radio-feed{padding:8px 11px;overflow:auto;overscroll-behavior:contain;height:220px;scrollbar-width:thin;perspective:750px;overflow-wrap:anywhere}
+.radio-feed article{width:88%;padding:6px 10px;background:#25404d;border-radius:9px 2px 9px 9px;margin:5px 0 10px;box-shadow:0 3px 0 #091924;transform:rotateY(-3deg);transition:transform .2s}
+.radio-feed article.private{background:#16433f;border-right:2px solid #73c1a1}
+.radio-feed article.mine{margin-right:auto;transform:rotateY(3deg);border-radius:2px 9px 9px 9px}
+.radio-feed article:hover{transform:translateZ(12px)}
+.radio-feed article div{color:#adbdc3;font-size:10px}
+.radio-feed time{float:left}
+.map-radio form{padding:9px;display:grid;gap:5px;background:#0719247a;border-radius:0 0 12px 12px}
+.map-radio input{min-width:0;flex:1;background:#081820;border:1px solid #648685;color:white;user-select:text;font:inherit;padding:6px;border-radius:6px}
+.map-radio button:disabled{opacity:.6}
+.radio-alert{position:absolute;bottom:18px;left:16px;z-index:7;background:#112e38;color:#fbdc93;border:1px solid #9db4ab;font:inherit;padding:9px 12px;box-shadow:0 4px 0 #0d191f;border-radius:6px;cursor:pointer}
+@media(prefers-reduced-motion:reduce){.world-shell .map-radio{animation:none}.radio-feed article{transform:none!important}}
+@media(max-width:640px){.world-shell .map-radio{left:6px;bottom:8px;width:min(320px,calc(100% - 12px));max-height:58%;}.radio-feed{height:160px}.ship-stage{aspect-ratio:1.9}}
 .world-shell .world-map-svg{transform:none;overflow:hidden}
 .world-shell .world-country-shape{filter:none;transition:fill .15s;cursor:pointer}
 .world-shell .world-country-shape:hover{filter:brightness(1.12)}
@@ -1501,7 +1558,7 @@ export default function WorldCommandPage() {
 {net.lobby&&<div className="ops-shade" onClick={()=>{if(room)net.setLobby(false)}}>
   <section role="dialog" aria-modal="true" aria-label="بازی آنلاین" className="ops-lobby" onClick={e=>e.stopPropagation()}>
     <div className="ops-row"><strong>{room&&!room.moves?"اتاق کلاسیک":"فرماندهی زنده"} · ۲ تا ۶ نفر</strong>{room&&<button onClick={()=>net.setLobby(false)}>نقشه ×</button>}</div>
-    {!room?<><Unit3DPreview/><small>نبرد آنلاین هم‌زمان · کنترل مستقیم یگان‌ها · کشتی‌سازی و فرماندهی دریایی · رقابت تیمی یا همکاری مقابل رایانه. کشور خودت را انتخاب کن و لینک اتاق را برای دوستانت بفرست. برای ورود به نقشه، یک اتاق آنلاین بساز یا با کد دعوت دوستت وارد شو.</small><label>کشور شما<select value={net.nation} onChange={e=>net.setNation(e.target.value)}>{countries.map(c=><option key={c.name} value={c.name}>{shownName(c.name)}</option>)}</select></label>
+    {!room?<><button aria-expanded={gallery} onClick={()=>setGallery(!gallery)}>{gallery?"بازگشت به نیروهای زمینی":"⚓ نمایش سه‌بعدی ناوگان"}</button>{gallery?<ShipShow/>:<Unit3DPreview/>}<small>نبرد آنلاین هم‌زمان · کنترل مستقیم یگان‌ها · کشتی‌سازی و فرماندهی دریایی · رقابت تیمی یا همکاری مقابل رایانه. کشور خودت را انتخاب کن و لینک اتاق را برای دوستانت بفرست. برای ورود به نقشه، یک اتاق آنلاین بساز یا با کد دعوت دوستت وارد شو.</small><label>کشور شما<select value={net.nation} onChange={e=>net.setNation(e.target.value)}>{countries.map(c=><option key={c.name} value={c.name}>{shownName(c.name)}</option>)}</select></label>
       <button className="gold" disabled={net.busy||!countries.length} onClick={()=>net.send("create")}>ساخت اتاق خصوصی</button>
       <label>کد دعوت<input dir="ltr" maxLength={12} value={net.pin} placeholder="۱۲ نویسه" onChange={e=>net.setPin(e.target.value.trim().toUpperCase())}/></label>
       <button disabled={net.busy||net.pin.length!==12||!countries.length} onClick={()=>net.send("join")}>پیوستن یا بازگشت به اتاق</button></>:<>
@@ -1573,7 +1630,7 @@ export default function WorldCommandPage() {
   </>}
   {room.field&&!!room.turn&&<button aria-pressed={fieldMode} onClick={()=>{setTheater(true);setOcean(false);setFieldMode(!fieldMode);setTroops([]);net.setNote("");}}>⚔ یگان‌ها {fieldMode?chosen.length:""}</button>}
   {room.fleet&&!!room.turn&&<button aria-pressed={ocean} onClick={()=>{setTheater(true);setFieldMode(false);setOcean(!ocean);}}>⚓ ناوگان</button>}
-  {room.comms&&<button onClick={()=>net.setLobby(true)} style={{color:latestTime>readTime?"#ffcb70":"#cbece5"}}>گفت‌وگو {latestTime>readTime?"● "+room.comms.filter(m=>m[3]>readTime).length:""}</button>}
+  {room.comms&&<button aria-pressed={radioOpen} onClick={()=>{if(!room.turn)net.setLobby(true);else{setIntel(false);setRadioOpen(v=>!v)}}} style={{color:latestTime>readTime?"#ffcb70":"#cbece5"}}>بی‌سیم C {latestTime>readTime?"● "+room.comms.filter(m=>m[3]>readTime).length:""}</button>}
   <button onClick={()=>setIntel(v=>!v)}>{intel?"بستن گزارش":"گزارش عملیات"}</button>
 </div>:
 room?<div className="ops-bar">
@@ -1690,16 +1747,11 @@ room?<div className="ops-bar">
     {(zoom>=5||i===waterZone)&&<text fill={color} fontSize="11" textAnchor="middle" y="26" stroke="#0b2637" strokeWidth="3" paintOrder="stroke">{n}</text>}
    </g>
  })}
- {!(show3DUnits&&threeReady)&&Object.entries(room.fleet).filter(([,s])=>s.zone>=0).map(([id,s],idx)=>{
-  const [,x,y]=waters[s.zone],color=banner(room,s.owner),f=s.ready<=room.elapsed?1:Math.max(0,(room.elapsed-s.start)/(s.ready-s.start));
-  const a=s.x+(x-s.x)*f,b=s.y+(y-s.y)*f;
-  return <g key={id} pointerEvents="none">
-   {f<1&&<line x1={a} y1={b} x2={x} y2={y} stroke={color} strokeDasharray={px*4+" "+px*4} strokeWidth={px*2}/>}
-   <g transform={`translate(${a} ${b}) scale(${px}) translate(${(idx%3-1)*22} ${-22-(idx%2)*13})`}>
-    <path d={s.kind==="sub"?"M-11 0Q-7 -4 0 -3V-7H4V-3Q16 -2 9 2Q2 6 -11 0Z":s.kind==="carrier"?"M-14 -4H14L10 4H-10ZM-5 -5V-10H0V-5":"M-11 -2H12L7 4H-7ZM-4 -2V-7H3V-2M2 -7L9 -9"} fill={color} stroke="#071d28" strokeWidth="1.3"/>
-   </g>
-  </g>
- })}
+ <NavalLayer room={room} zoom={zoom} px={px} open={ocean&&theater} selected={vessel} inspect={(id,s)=>{
+    if(s.ready>room.elapsed){net.setNote("شناور هنوز در مسیر است.");return;}
+    if(s.kind==="cargo"){net.setSource(s.port);net.setBase(0);setTask("landing");setOcean(false);net.setNote("شهر مقصد را انتخاب کن.");return;}
+    setVessel(id);setWaterZone(s.zone<0?sector[s.port]:s.zone);net.setNote("");
+ }}/>
 </g>}
 {room?.moves&&<Paths zoom={zoom} atlas={atlas} room={room} points={points} px={px} threeD={show3DUnits&&threeReady}/>}
 {room&&Object.entries(room.board).map(([name,[owner,units]])=>{
@@ -1773,6 +1825,7 @@ room?<div className="ops-bar">
     </div>}
 {room?.fleet&&!!room.turn&&<details className="admiralty" open={ocean} onToggle={e=>setOcean(e.currentTarget.open)}>
   <summary>⚓ فرماندهی دریایی　·　{room.money} اعتبار</summary>
+  {ocean&&<ShipShow initial={room.fleet?.[vessel]?.kind??"war"}/> }
   <div className="cp-line"><b>کشتی‌سازی</b><small>روزانه ۴ اعتبار پایه</small></div>
   <select aria-label="بندر ساخت" value={port} onChange={e=>setPortChoice(e.target.value)}>
     {ports.map(n=><option key={n} value={n}>{shownName(n)} · {waters[sector[n]][0]}</option>)}
@@ -1882,6 +1935,8 @@ room?<div className="ops-bar">
   </div>
 </section>}
 
+{room?.comms&&!!room.turn&&!net.lobby&&(radioOpen?<MapRadio key={room.pin} room={room} send={net.send} busy={net.busy} note={net.note} close={()=>setRadioOpen(false)} name={shownName} place={siteTitle} focus={(n,i)=>{pick(n,i);zoomSite(n,i)}}/>:
+ latestTime>readTime&&room.comms[0]?.[0]!==room.me&&<button className="radio-alert" onClick={()=>{setIntel(false);setRadioOpen(true)}}>◉ {room.comms[0]?.[4]?"پیام تیمی":"پیام عمومی"} · {shownName(room.comms[0][0])}</button>)}
 {room?.moves&&intel&&<section className="war-log" onPointerDown={e=>e.stopPropagation()} onWheel={e=>e.stopPropagation()}>
   <div className="ops-row"><strong>مرکز عملیات</strong><button onClick={()=>setIntel(false)}>×</button></div>
   {room.players.map((n,i)=><div key={n} className="ops-row"><span style={{color:banner(room,n)}}>{room.bots?.includes(n)?"⚙":room.online.includes(n)?"●":"○"} {shownName(n)} {room.host===n?"♛":""}</span><span>{Object.values(room.board).filter(a=>a[0]===n).length} قلمرو</span></div>)}
