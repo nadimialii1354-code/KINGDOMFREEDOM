@@ -594,6 +594,7 @@ function useMatch(){
   const ticket=useRef("");
   const version=useRef(0);
   const pending=useRef(false);
+  const autoJoinAttempted=useRef("");
   useEffect(()=>{
     const code=new URLSearchParams(location.search).get("room")?.toUpperCase();
     const saved=localStorage.getItem("world-last-room");
@@ -653,6 +654,13 @@ function useMatch(){
     }catch{if(serial===version.current)setNote("ارتباط با سرور قطع شد. دوباره تلاش کنید.");}
     finally{if(serial===version.current){pending.current=false;setBusy(false);}}
   }
+  useEffect(()=>{
+    const code=pin.trim().toUpperCase();
+    if(room||! /^[A-F0-9]{12}$/.test(code)||autoJoinAttempted.current===code)return;
+    if(!localStorage.getItem("world-ticket-"+code))return;
+    autoJoinAttempted.current=code;
+    void send("join");
+  },[pin,room?.pin,send]);
   const poll=useRef(()=>{});
   useEffect(()=>{poll.current=()=>{if(!document.hidden)void send("poll");};});
   useEffect(()=>{if(!room?.pin||(room.winner&&!room.comms))return;const t=setInterval(()=>poll.current(),room.winner?4000:room.moves?1250:3500);const refresh=()=>poll.current();document.addEventListener("visibilitychange",refresh);return()=>{clearInterval(t);document.removeEventListener("visibilitychange",refresh);};},[room?.pin,room?.winner,!!room?.comms]);
@@ -1222,7 +1230,7 @@ export default function WorldCommandPage() {
   useEffect(()=>{
     const key=(e:KeyboardEvent)=>{
       if(e.ctrlKey||e.altKey||e.metaKey||(e.target as Element)?.closest?.("input,textarea,select,[contenteditable]"))return;
-      if(e.code==="Escape"){setTroops([]);setBox(null);setFieldMode(false);setDesigning(false);net.setLobby(false);setTab("map");setTacticalCommander("");setHint("");return;}
+      if(e.code==="Escape"){if(net.lobby&&!room)return;setTroops([]);setBox(null);setFieldMode(false);setDesigning(false);net.setLobby(false);setTab("map");setTacticalCommander("");setHint("");return;}
       if(net.lobby||designing||tab!=="map")return;
       const d=46*px;
       switch(e.code){
@@ -1764,6 +1772,7 @@ room?<div className="ops-bar">
       {helping&&!isAir&&!shipOnly&&<small>با رسیدن به شهر متحد، فرماندهی این نیروها به او منتقل می‌شود.</small>}
       <div className="cp-line"><span>{duration} ساعت حرکت</span><span>{expense} سوخت از {room.fuel}</span></div>
       {shield&&shield[1]>room.elapsed&&<small>پوشش هوایی {shownName(shield[0])} · {Math.ceil(shield[1]-room.elapsed)} ساعت</small>}
+      {(isAir||Object.values(room.moves??{}).some(m=>m.kind==="strike"||m.kind==="patrol"))&&<div className="supply-card mix air-ops" aria-live="polite"><div className="cp-line"><b>عملیات هوایی آنلاین</b><span>{airCount} / ۳ گروه شما</span></div>{Object.entries(room.moves??{}).filter(([,m])=>m.kind==="strike"||m.kind==="patrol").slice(0,6).map(([id,m])=><div className="cp-line" key={id}><span>{m.kind==="strike"?"حمله هوایی":"گشت دفاعی"} · {siteTitle(m.dst,m.city??0)} · {shownName(m.owner)}</span><b>{m.fighting?"درگیری":Math.max(0,Math.ceil(m.due-room.elapsed))+" ساعت"}</b></div>)}{!Object.values(room.moves??{}).some(m=>m.kind==="strike"||m.kind==="patrol")&&<small>در حال حاضر هیچ پرواز فعالی وجود ندارد.</small>}<small>گشت دفاعی می‌تواند حمله هوایی دشمن را رهگیری کند؛ وضعیت مأموریت‌ها بین همه بازیکنان همگام می‌شود.</small></div>}
       <button disabled={net.busy||!!noOrder} className="cp-primary" onClick={()=>net.send(task,selected,net.count,site)}>{noOrder||((homeSite&&!isAir&&!shipOnly?(helping?"واگذاری به متحد":"تقویت"):taskName[task])+" · "+(shipOnly?shownName(selected):siteTitle(selected,site)))}</button>
       <small>{shipOnly?"حداکثر دو مأموریت دریایی هم‌زمان":task==="landing"?"پیش از پیاده‌سازی ساحل را محاصره کن تا هنگام ورود یک یگان از دست ندهی.":task==="strike"?"تا ۳ مدافع را از نبرد خارج می‌کند. گشت دشمن می‌تواند حمله را دفع کند.":task==="patrol"?"۳۲ ساعت پوشش دفاعی بر فراز شهر خودی.":site?"فتح شهر، دفاع مرکز را تضعیف می‌کند و مبدأ تازه‌ای می‌دهد.":"با تصرف مرکز، کنترل کشور تغییر می‌کند."}</small>
       {net.note&&<div className="cp-note">{net.note}</div>}
