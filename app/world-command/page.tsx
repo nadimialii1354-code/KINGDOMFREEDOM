@@ -476,7 +476,7 @@ function useAtlas(zoom:number,pan:{x:number;y:number},show:boolean){
   return {frame,px,cities,failed};
 }
 
-type Movement={tanks?:number;guns?:number;kind?:Task;city?:number;base?:number;owner:string;src:string;dst:string;units:number;initial:number;start:number;due:number;fighting:boolean};
+type Movement={roster?:Model[];x?:number;y?:number;tanks?:number;guns?:number;kind?:Task;city?:number;base?:number;owner:string;src:string;dst:string;units:number;initial:number;start:number;due:number;fighting:boolean};
 function useHours(room:Room){
  const [now,setNow]=useState(()=>performance.now());
  useEffect(()=>{setNow(performance.now());if(!room.rate||!room.turn||room.winner)return;const t=setInterval(()=>setNow(performance.now()),90);return()=>clearInterval(t);},[room]);
@@ -486,21 +486,74 @@ function LiveTime({room}:{room:Room}){
  const h=useHours(room);
  return <span className="campaign-time" dir="ltr">{String(Math.floor(h)%24).padStart(2,"0")}:{String(Math.floor(h%1*60)).padStart(2,"0")}</span>;
 }
+type Model="rifle"|"tank"|"at";
+type Soldier={owner:string;area:string;kind:Model;x:number;y:number;x0?:number;y0?:number;start:number;due:number};
+const corps:Record<Model,string>={rifle:"پیاده‌نظام",tank:"تانک",at:"ضدتانک"};
+function Figure({kind,color,shoot=false,walking=false}:{kind:Model;color:string;shoot?:boolean;walking?:boolean}){
+ const tip=kind==="tank"?23:kind==="at"?19:17;
+ return <g stroke="#101d20" strokeWidth="1.1" strokeLinejoin="round">
+  <ellipse cy="10" rx="16" ry="4.5" fill="#07111699" stroke="none"/>
+  {kind==="tank"?<>
+   <rect x="-16" y="0" width="32" height="11" rx="5" fill="#1d2928" stroke="#859082"/>
+   {[-11,-5.5,0,5.5,11].map(x=><g key={x} transform={`translate(${x} 5.5)`}><circle r="2.9" fill="#70806b"/><circle r="1" fill="#26302b" stroke="none"/></g>)}
+   <path d="M-17 2L-13 -5H9L17 1L15 4H-16Z" fill="#728157"/><path d="M-14 -3H7L14 0H-15Z" fill="#b2b98a" stroke="none"/>
+   <g className={shoot?"kick":""}><path d="M-10 -4L-7 -11H4L9 -6V-3Z" fill="#657855"/><path d="M-6 -10H4L6 -8H-7" fill="#bfca8e" stroke="none"/><path d="M6 -9H23V-6H6Z" fill="#91a07c"/><rect x="-6" y="-8" width="6" height="4" fill={color}/><path d="M-8 -8L-10 -18" stroke="#d2dfbc"/></g>
+  </>:<>
+   <g transform={kind==="at"?"translate(-5 3) scale(.82)":"translate(0 0)"}>
+    <g className={walking?"stride":""} stroke="#344335" strokeWidth="5" fill="none"><path d="M-2 0L-7 10"/><path d="M0 0L6 9"/></g>
+    <path d="M-11 12L-9 8H-5L-2 12ZM3 12L4 8H7L11 12Z" fill="#18201b"/>
+    <path d="M-9 -11L-5 -12L-6 -1H-11Z" fill="#736348"/>
+    <path d="M-6 -11L1 -12L4 2H-7Z" fill="#849367"/><path d="M-6 -3H3V0H-6Z" fill="#443e30"/>
+    <path d="M-4 -16H3L4 -11L1 -9H-3Z" fill="#d9af7b"/><path d="M-6 -14Q-6 -23 2 -20L6 -15Z" fill="#808e63"/><path d="M-4 -18L1 -19" stroke="#cfdaae"/>
+    <path d="M-4 -10L0 -6L8 -8" stroke="#596a49" strokeWidth="4" fill="none"/><path d="M-5 -9L-2 -7" stroke={color} strokeWidth="3"/>
+    {kind==="rifle"&&<path className={shoot?"kick":""} d="M-2 -11H10V-9H17V-8H7L6 -4H4V-8H-2Z" fill="#383d37"/>}
+   </g>
+   {kind==="at"&&<g className={shoot?"kick":""}><path d="M-14 -3H19V1H-14Z" fill="#607457"/><path d="M-14 -4H18" stroke="#b8c89b"/><path d="M15 -5H19V2H15Z" fill="#4b5947"/><path d="M-3 0L-11 10M-3 0L7 10" strokeWidth="2.5"/><rect x="-9" y="-3" width="5" height="3" fill={color}/></g>}
+  </>}
+  {shoot&&<g transform={`translate(${tip} ${kind==="at"?-1:-8})`}><g className="muzzle"><path d="M0 0L8 -6L6 -2L18 0L6 2L9 6Z" fill="#fff7b5" stroke="#ff9e30"/><path d="M14 0H43" stroke="#ffe887" strokeWidth="2"/></g><circle className="smoke" cx="6" r="4" fill="#c8c9bb" stroke="none"/></g>}
+ </g>
+}
+function FieldLayer({room,px,ids,toggle,active}:{room:Room;px:number;ids:string[];toggle:(id:string,add:boolean)=>void;active:boolean}){
+ const time=useHours(room),stack=new Map<string,number>();
+ return <g>{Object.entries(room.field??{}).sort(([a],[b])=>a.localeCompare(b)).map(([id,u])=>{
+   const moving=time<u.due,f=moving?Math.min(1,Math.max(0,(time-u.start)/(u.due-u.start))):1;
+   const x=(u.x0??u.x)*(1-f)+u.x*f,y=(u.y0??u.y)*(1-f)+u.y*f;
+   const key=u.x+","+u.y,slot=stack.get(key)??0;stack.set(key,slot+1);
+   const chosen=ids.includes(id),own=u.owner===room.me,c=banner(room,u.owner);
+   const dx=((slot%6)-Math.min(2,Math.floor((Object.values(room.field??{}).filter(v=>v.x===u.x&&v.y===u.y).length-1)/2)))*43;
+   return <g key={id}>
+    {moving&&<line pointerEvents="none" x1={x} y1={y} x2={u.x} y2={u.y} stroke={c} strokeWidth={2*px} strokeDasharray={px*4+" "+px*3}/>}
+    <g className="field-piece" data-squad={own?id:undefined} transform={`translate(${x} ${y}) scale(${px}) translate(${dx} ${-33-39*Math.floor(slot/6)})`}
+       pointerEvents={own&&active?"all":"none"} onClick={e=>{e.stopPropagation();toggle(id,e.shiftKey||e.ctrlKey)}}>
+     <title>{corps[u.kind]} · {u.area} {moving?"· "+Math.ceil(u.due-time)+" ساعت":""}</title>
+     <rect x="-19" y="-21" width="39" height="37" rx="9" fill={chosen?"#123c38dc":"#071c2b88"} stroke={chosen?"#ffdf7f":c} strokeWidth={chosen?2.5:1}/>
+     <Figure kind={u.kind} color={c} walking={moving&&!!room.rate}/>
+     <path d="M-12 13H12" stroke={chosen?"#ffdf7f":c} strokeWidth="2.5"/>
+    </g>
+   </g>;
+ })}</g>
+}
+
 function Paths({room,points,px,atlas}:{atlas:Atlas;room:Room;points:Map<string,[number,number]>;px:number}){
  const h=useHours(room);
  return <g pointerEvents="none">{Object.entries(room.moves).map(([id,m])=>{
    const start=atlas[m.src]?.[m.base??0],finish=atlas[m.dst]?.[m.city??0];
    const bySea=navalTask(m.kind);
-   const a=bySea?harbor(m.src):room.zones&&start?pointOf(start):points.get(m.src),b=bySea&&!m.fighting?harbor(m.dst):room.zones&&finish?pointOf(finish):points.get(m.dst);
+   const a:[number,number]|undefined=m.roster?[m.x!,m.y!]:bySea?harbor(m.src):room.zones&&start?pointOf(start):points.get(m.src),b=bySea&&!m.fighting?harbor(m.dst):room.zones&&finish?pointOf(finish):points.get(m.dst);
    const flying=m.kind==="strike"||m.kind==="patrol";if(!a||!b)return null;
    const f=m.fighting?1:Math.max(0,Math.min(1,(h-m.start)/(m.due-m.start)));
    const x=a[0]+(b[0]-a[0])*f,y=a[1]+(b[1]-a[1])*f-(flying?Math.sin(f*Math.PI)*Math.min(35*px,Math.hypot(b[0]-a[0],b[1]-a[1])*.25):0);
    const color=banner(room,m.owner);
+   const models:Model[]=m.roster??(m.kind==="armor"?["tank"]:m.tanks?["tank","rifle"]:["rifle"]);
+   const enemy=!allied(room,room.zones?.[m.dst+":"+(m.city??0)]?.[0]??room.board[m.dst]?.[0],m.owner);
+   const firing=!!room.rate&&enemy&&(m.fighting||m.due-h<3);
    return <g key={id}>
     <path d={`M${a[0]} ${a[1]}L${b[0]} ${b[1]}`} stroke="#0a171b" strokeWidth={5*px}/>
     <path d={`M${a[0]} ${a[1]}L${b[0]} ${b[1]}`} stroke={color} strokeDasharray={8*px+" "+5*px} strokeWidth={2.5*px}/>
     <g transform={`translate(${x} ${y}) scale(${px})`}>
-     {flying?<path transform={`rotate(${Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI})`} d="M14 0L4 -2L-3 -12H-6L-4 -2H-9L-12 -5V5L-9 2H-4L-6 12H-3L4 2Z" fill={color} stroke="#0e1b24"/>:m.fighting?<circle r="25" fill="#db683442" stroke="#ffd69a" strokeWidth="2"/>:<path d="M10 0L-6 -6L-3 0L-6 6Z" fill={color} stroke="#131f23" transform={`rotate(${Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI})`}/>}
+     {room.field&&!bySea&&!flying?<g transform={`scale(${b[0]<a[0]?-1:1} 1) translate(${firing?-35:0} 0)`}>
+       {models.slice(0,Math.min(m.units,4)).map((k,i)=><g key={i} transform={`translate(${-i*24} ${i%2*14})`}><Figure color={color} kind={k} shoot={firing} walking={!m.fighting&&!!room.rate}/></g>)}
+     </g>:flying?<path transform={`rotate(${Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI})`} d="M14 0L4 -2L-3 -12H-6L-4 -2H-9L-12 -5V5L-9 2H-4L-6 12H-3L4 2Z" fill={color} stroke="#0e1b24"/>:m.fighting?<circle r="25" fill="#db683442" stroke="#ffd69a" strokeWidth="2"/>:<path d="M10 0L-6 -6L-3 0L-6 6Z" fill={color} stroke="#131f23" transform={`rotate(${Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI})`}/>}
      <rect x="-18" y="-34" width="36" height="19" rx="3" fill="#101f24" stroke={color}/>
      <text y="-20" fontSize="12" fill="white" textAnchor="middle">{bySea?"⚓":flying?"✈":m.fighting?"⚔ ":m.kind==="armor"?"◆ ":"➤ "}{m.units}</text>
     </g>
@@ -513,7 +566,7 @@ const sector:Record<string,number>={"Yemen":3,"Vietnam":18,"Venezuela":28,"Vanua
 type Ship={owner:string;port:string;kind:string;capt:number;ready:number;zone:number;start:number;x:number;y:number};
 const shipbook:Record<string,[string,number]>={war:["ناو جنگی",20],cargo:["ترابری",12],carrier:["ناو هواپیمابر",48],sub:["زیردریایی",24],dock:["اسکله تجاری",18]};
 const admirals=["دریادار راد","دریادار کیان","دریادار مهر"];
-type Room=CoalitionState & {fleet?:Record<string,Ship>;money?:number;sea?:Record<string,[string,number,"blockade"|"escort"]>;zones?:Record<string,[string|null,number]>;cover?:Record<string,[string,number]>;fuel?:number;moves:Record<string,Movement>;neutral:Record<string,number>;rate:number;host:string;online:string[];elapsed:number;received:number;pin:string;me:string;players:string[];turn:number;ready:string[];board:Record<string,[string,number]>;report:[string,string,string|null,number,number?,(Task|"intercepted")?][];winner:string|null;wait:number};
+type Room=CoalitionState & {field?:Record<string,Soldier>;fleet?:Record<string,Ship>;money?:number;sea?:Record<string,[string,number,"blockade"|"escort"]>;zones?:Record<string,[string|null,number]>;cover?:Record<string,[string,number]>;fuel?:number;moves:Record<string,Movement>;neutral:Record<string,number>;rate:number;host:string;online:string[];elapsed:number;received:number;pin:string;me:string;players:string[];turn:number;ready:string[];board:Record<string,[string,number]>;report:[string,string,string|null,number,number?,(Task|"intercepted")?][];winner:string|null;wait:number};
 const teamColors=["#47bda2","#de795d","#8c92ec","#e1b452","#d480b9","#61bce8"];
 const shortId=()=>crypto.randomUUID().replaceAll("-","");
 function useMatch(){
@@ -537,7 +590,7 @@ function useMatch(){
     if(code&&/^[A-F0-9]{12}$/.test(code)){setPin(code);setLobby(true);}
     else if(saved)setPin(saved);
   },[]);
-  async function send(action:string,target="",value=count,city=0,shipPort=""){
+  async function send(action:string,target="",value=count,city=0,shipPort="",xy?:[number,number]){
     if(action==="poll"&&pending.current)return;
     if(action!=="poll"&&busy)return;
     const serial=++version.current;
@@ -551,9 +604,10 @@ function useMatch(){
       const request=(rpc:string)=>fetch(url+"/rest/v1/rpc/"+rpc,{method:"POST",
         headers:{apikey:api,"Content-Type":"application/json"},
         signal:AbortSignal.timeout(14000),
-        body:JSON.stringify({action,pin:code,ticket:key,nation,origin:shipPort||source,destination:target,amount:["build","speed","side","goal","order","armor","landing"].includes(action)?value:0,expected:room?.turn??-1,...((rpc==="world_ocean_v7"||rpc==="world_command_v5"||rpc==="world_coalition_v6")?{base,city,tanks:action==="order"?tanks:0,guns:action==="order"?guns:0}:{}),...((rpc==="world_air_v3"||rpc==="world_fleet_v4")?{base,city}:{})})});
-      let res=await request(!room||room.fleet?"world_ocean_v7":room.teams?"world_coalition_v6":room.comms?"world_command_v5":room.sea?"world_fleet_v4":room.zones?"world_air_v3":room.moves?"world_live_v2":"world_orders_v1");
+        body:JSON.stringify({action,pin:code,ticket:key,nation,origin:shipPort||source,destination:target,amount:["muster","build","speed","side","goal","order","armor","landing"].includes(action)?value:0,expected:room?.turn??-1,...((rpc==="world_field_v8"||rpc==="world_ocean_v7"||rpc==="world_command_v5"||rpc==="world_coalition_v6")?{base,city,tanks:xy?Math.round(xy[0]*1000):action==="order"?tanks:0,guns:xy?Math.round(xy[1]*1000):action==="order"?guns:0}:{}),...((rpc==="world_air_v3"||rpc==="world_fleet_v4")?{base,city}:{})})});
+      let res=await request(!room||room.field?"world_field_v8":room.fleet?"world_ocean_v7":room.teams?"world_coalition_v6":room.comms?"world_command_v5":room.sea?"world_fleet_v4":room.zones?"world_air_v3":room.moves?"world_live_v2":"world_orders_v1");
       let data=await res.json();
+      if(!room&&action==="join"&&data.message==="missing"){res=await request("world_ocean_v7");data=await res.json();}
       if(!room&&action==="join"&&data.message==="missing"){res=await request("world_coalition_v6");data=await res.json();}
       if(!room&&action==="join"&&data.message==="missing"){res=await request("world_command_v5");data=await res.json();}
       if(!room&&action==="join"&&data.message==="missing"){res=await request("world_fleet_v4");data=await res.json();}
@@ -562,7 +616,7 @@ function useMatch(){
       if(!room&&action==="join"&&data.message==="missing"){res=await request("world_orders_v1");data=await res.json();}
       if(serial!==version.current)return;
       if(!res.ok){
-        const messages:Record<string,string>={yard:"مرکز یک کشور ساحلی را بگیر.",shiplimit:"ظرفیت ناوگان پر است.",cash:"اعتبار کافی نیست.",ship:"شناور یا محدوده را عوض کن.",transport:"ترابری آماده با ظرفیت کافی در مبدأ لازم است.",dock:"این بندر اسکله دارد.",humans:"حداقل دو بازیکن واقعی لازم است.",rivals:"حداقل دو طرف مستقل لازم است.",formation:"حداقل یک پیاده در ستون لازم است.",slow:"بین دو پیام یک ثانیه صبر کن.",unready:"همهٔ مهمان‌ها باید آنلاین و آماده باشند.",coast:"هر دو کشور باید پایگاه ساحلی داشته باشند.",sea_required:"برای عبور از دریا پیاده‌سازی را انتخاب کنید.",naval_limit:"هر دو ناوگروه در مأموریت هستند.",target:"برای گشت شهر خودی و برای حمله شهر غیرخودی انتخاب کن.",fuel:"سوخت کافی نیست.",wings:"هر سه اسکادران در پرواز هستند.",late:"فرصت فراخوان تمام شده.",limit:"حداکثر ۸ عملیات هم‌زمان مجاز است.",missing:"کد اتاق اشتباه است یا اتاق منقضی شده.",closed:"اتاق پر است یا بازی شروع شده.",occupied:"این کشور قبلاً انتخاب شده است.",waiting:"هنوز زمان این اقدام نرسیده.",stale:"نوبت تغییر کرده یا دستور قبلاً ثبت شده.",invalid:"مقصد یا تعداد نیرو معتبر نیست. یک یگان در مبدأ نگه دارید."};
+        const messages:Record<string,string>={choose:"نیروی در حال حرکت یا غیرفعال را از انتخاب خارج کن.",samebase:"برای حمله نیروهای یک کشور را انتخاب کن.",fieldlimit:"حداکثر ۴۸ یگان مستقل مجاز است.",yard:"مرکز یک کشور ساحلی را بگیر.",shiplimit:"ظرفیت ناوگان پر است.",cash:"اعتبار کافی نیست.",ship:"شناور یا محدوده را عوض کن.",transport:"ترابری آماده با ظرفیت کافی در مبدأ لازم است.",dock:"این بندر اسکله دارد.",humans:"حداقل دو بازیکن واقعی لازم است.",rivals:"حداقل دو طرف مستقل لازم است.",formation:"حداقل یک پیاده در ستون لازم است.",slow:"بین دو پیام یک ثانیه صبر کن.",unready:"همهٔ مهمان‌ها باید آنلاین و آماده باشند.",coast:"هر دو کشور باید پایگاه ساحلی داشته باشند.",sea_required:"برای عبور از دریا پیاده‌سازی را انتخاب کنید.",naval_limit:"هر دو ناوگروه در مأموریت هستند.",target:"برای گشت شهر خودی و برای حمله شهر غیرخودی انتخاب کن.",fuel:"سوخت کافی نیست.",wings:"هر سه اسکادران در پرواز هستند.",late:"فرصت فراخوان تمام شده.",limit:"حداکثر ۸ عملیات هم‌زمان مجاز است.",missing:"کد اتاق اشتباه است یا اتاق منقضی شده.",closed:"اتاق پر است یا بازی شروع شده.",occupied:"این کشور قبلاً انتخاب شده است.",waiting:"هنوز زمان این اقدام نرسیده.",stale:"نوبت تغییر کرده یا دستور قبلاً ثبت شده.",invalid:"مقصد یا تعداد نیرو معتبر نیست. یک یگان در مبدأ نگه دارید."};
         if(room?.comms&&data.message==="missing"){exit();setNote("عضویت شما پایان یافت یا اتاق منقضی شد.");return;}
         setNote(messages[data.message]||"اتصال به اتاق برقرار نشد.");return;
       }
@@ -573,6 +627,7 @@ function useMatch(){
       if(!room){setSource(next.me);setLobby(true);history.replaceState(null,"",location.pathname+"?room="+next.pin);}
       if(room?.turn&&!next.turn||next.teams&&next.winner&&!room?.winner)setLobby(true);
       if(action==="sail"||action==="build")setNote(action==="sail"?"ناو اعزام شد.":"ساخت آغاز شد.");
+      if(["assault","return","muster","march"].includes(action))setNote(action==="muster"?"نیرو در مرکز مستقر شد.":"فرمان ثبت شد.");
       if(action==="ping")setNote("نشان فقط برای هم‌تیمی‌ها ارسال شد.");
       if(action==="signal")setNote("موقعیت برای همهٔ اتاق ارسال شد.");
       if(action==="poll")setNote(n=>n.startsWith("ارتباط")?"":n);
@@ -805,8 +860,15 @@ export default function WorldCommandPage() {
     const rect=frame.current!.getBoundingClientRect();
     return [600+pan.x+(x-rect.left-rect.width/2)*px,300+pan.y+(y-rect.top-rect.height/2)*px];
   };
+  const [fieldMode,setFieldMode]=useState(false),[troops,setTroops]=useState<string[]>([]),[batch,setBatch]=useState(1);
+  const [box,setBox]=useState<number[]|null>(null);
+  const chosen=troops.filter(id=>room?.field?.[id]?.owner===room?.me&&!!room?.field?.[id]);
+  const toggleUnit=(id:string,add:boolean)=>{setTroops(add?chosen.includes(id)?chosen.filter(k=>k!==id):[...chosen,id]:[id]);net.setNote("")};
+  useEffect(()=>{setTroops([]);setFieldMode(false);setBox(null)},[room?.pin,!!room?.turn]);
   const startMapDrag=(e:React.PointerEvent<HTMLDivElement>)=>{
-    if(e.button!==0||(e.target as Element).closest(".command-pocket,.site-flag"))return;
+    if(e.button!==0||(e.target as Element).closest(".command-pocket,.field-piece,.war-log,button,input,select"))return;
+    if(fieldMode&&room?.field&&!e.altKey){e.currentTarget.setPointerCapture(e.pointerId);setBox([e.clientX,e.clientY,e.clientX,e.clientY]);return;}
+    if((e.target as Element).closest(".site-flag"))return;
     if((e.target as Element).closest("button,select,input,.ops-dock,.world-map-controls,.world-unit-sprite,.net-marker"))return;
     e.currentTarget.setPointerCapture(e.pointerId);
     pointers.current.set(e.pointerId,[e.clientX,e.clientY]);
@@ -816,6 +878,7 @@ export default function WorldCommandPage() {
     if(tacticalCommander&&!room){setIsDrawingOrder(true);setTacticalDraft([point(e.clientX,e.clientY)]);}
   };
   const moveMapDrag=(e:React.PointerEvent<HTMLDivElement>)=>{
+    if(box){setBox([box[0],box[1],e.clientX,e.clientY]);return;}
     if(!pointers.current.has(e.pointerId))return;
     pointers.current.set(e.pointerId,[e.clientX,e.clientY]);
     if(pointers.current.size===2){
@@ -830,6 +893,20 @@ export default function WorldCommandPage() {
     if(moved.current)setPan(bound(start.panX-dx*px,start.panY-dy*px,zoom));
   };
   const stopMapDrag=(e:React.PointerEvent<HTMLDivElement>)=>{
+    if(box){
+      setBox(null);if(e.type==="pointercancel")return;
+      const [x,y]=box,X=e.clientX,Y=e.clientY;
+      if(Math.hypot(X-x,Y-y)<5){
+        const el=document.elementFromPoint(X,Y)?.closest("[data-place]");
+        const name=el?.getAttribute("data-place");if(name)pick(name,Number(el?.getAttribute("data-city")??0));
+        return;
+      }
+      const list=Array.from(e.currentTarget.querySelectorAll<SVGGElement>("[data-squad]")).filter(el=>{
+        const r=el.getBoundingClientRect(),a=r.x+r.width/2,b=r.y+r.height/2;
+        return a>=Math.min(x,X)&&a<=Math.max(x,X)&&b>=Math.min(y,Y)&&b<=Math.max(y,Y);
+      }).map(el=>el.dataset.squad!);
+      setTroops(e.shiftKey?Array.from(new Set([...chosen,...list])):list);net.setNote("");return;
+    }
     if(!pointers.current.delete(e.pointerId))return;
     lastDistance.current=0;
     const active=dragStart.current;
@@ -1109,6 +1186,16 @@ export default function WorldCommandPage() {
     else setSpeed(v=>v?0:1);
   };
   const contextOrder=(e:React.MouseEvent<HTMLDivElement>)=>{
+    if(fieldMode&&room?.field&&room.turn&&!room.winner){
+      e.preventDefault();if(!chosen.length){net.setNote("ابتدا یگان‌ها را انتخاب کن.");return;}
+      const el=(e.target as Element).closest("[data-place]");
+      const dest=el?.getAttribute("data-place");
+      if(!dest){net.setNote("روی خاک یا شهر مقصد راست‌کلیک کن.");return;}
+      const i=Number(el?.getAttribute("data-city")??0);
+      const walk=room.board[dest]?.[0]===room.me&&!el?.hasAttribute("data-city");
+      void net.send(walk?"march":"assault",dest,0,i,JSON.stringify(chosen),walk?point(e.clientX,e.clientY):undefined).then(ok=>{if(ok&&!walk)setTroops([])});
+      return;
+    }
     if(!room&&tacticalCommander){
       const el=(e.target as Element).closest("[data-place]");const dest=el?.getAttribute("data-place");
       if(dest){e.preventDefault();pick(dest,Number(el?.getAttribute("data-city")??0));assign(tacticalCommander,dest);}
@@ -1125,7 +1212,7 @@ export default function WorldCommandPage() {
   useEffect(()=>{
     const key=(e:KeyboardEvent)=>{
       if(e.ctrlKey||e.altKey||e.metaKey||(e.target as Element)?.closest?.("input,textarea,select,[contenteditable]"))return;
-      if(e.code==="Escape"){setDesigning(false);net.setLobby(false);setTab("map");setTacticalCommander("");setHint("");return;}
+      if(e.code==="Escape"){setTroops([]);setBox(null);setFieldMode(false);setDesigning(false);net.setLobby(false);setTab("map");setTacticalCommander("");setHint("");return;}
       if(net.lobby||designing||tab!=="map")return;
       const d=46*px;
       switch(e.code){
@@ -1151,7 +1238,14 @@ export default function WorldCommandPage() {
     <button style={{borderRadius:6,padding:6,cursor:"pointer"}} onClick={()=>tick.current()}>روز بعد</button>
   </div>;
   return <main className="world-shell" dir="rtl">
-    <style>{`.world-shell .world-map-svg{transform:none;overflow:hidden}
+    <style>{`@keyframes tracer{0%,24%{opacity:1}25%,100%{opacity:0}}
+@keyframes kick{0%,30%,100%{transform:translateX(0)}10%{transform:translateX(-3px)}}
+@keyframes drift{0%{opacity:.7;transform:translate(0,0)}100%{opacity:0;transform:translate(10px,-12px)}}
+@keyframes march{to{transform:skewX(24deg)}}
+.field-piece{cursor:pointer}.field-piece:hover rect{stroke:white}
+.muzzle{animation:tracer .68s infinite}.kick{animation:kick .68s infinite}.smoke{animation:drift .68s infinite}.stride{animation:march .3s infinite alternate}
+@media(prefers-reduced-motion:reduce){.kick,.muzzle,.stride,.smoke{animation:none}}
+.world-shell .world-map-svg{transform:none;overflow:hidden}
 .world-shell .world-country-shape{filter:none;transition:fill .15s;cursor:pointer}
 .world-shell .world-country-shape:hover{filter:brightness(1.12)}
 .world-shell .world-map-area{min-width:0}
@@ -1312,7 +1406,7 @@ export default function WorldCommandPage() {
 {net.lobby&&<div className="ops-shade" onClick={()=>net.setLobby(false)}>
   <section role="dialog" aria-label="بازی آنلاین" className="ops-lobby" onClick={e=>e.stopPropagation()}>
     <div className="ops-row"><strong>{room&&!room.moves?"اتاق کلاسیک":"فرماندهی زنده"} · ۲ تا ۶ نفر</strong><button onClick={()=>net.setLobby(false)}>{room?"نقشه ×":"تک‌نفره"}</button></div>
-    {!room?<><small>نبرد آنلاین هم‌زمان · کشتی‌سازی و فرماندهی دریایی · رقابت تیمی یا همکاری مقابل رایانه. کشور خودت را انتخاب کن و لینک اتاق را برای دوستانت بفرست. برای بازگشت، همین مرورگر را استفاده کن.</small><label>کشور شما<select value={net.nation} onChange={e=>net.setNation(e.target.value)}>{countries.map(c=><option key={c.name} value={c.name}>{shownName(c.name)}</option>)}</select></label>
+    {!room?<><small>نبرد آنلاین هم‌زمان · کنترل مستقیم یگان‌ها · کشتی‌سازی و فرماندهی دریایی · رقابت تیمی یا همکاری مقابل رایانه. کشور خودت را انتخاب کن و لینک اتاق را برای دوستانت بفرست. برای بازگشت، همین مرورگر را استفاده کن.</small><label>کشور شما<select value={net.nation} onChange={e=>net.setNation(e.target.value)}>{countries.map(c=><option key={c.name} value={c.name}>{shownName(c.name)}</option>)}</select></label>
       <button className="gold" disabled={net.busy||!countries.length} onClick={()=>net.send("create")}>ساخت اتاق خصوصی</button>
       <label>کد دعوت<input dir="ltr" maxLength={12} value={net.pin} placeholder="۱۲ نویسه" onChange={e=>net.setPin(e.target.value.trim().toUpperCase())}/></label>
       <button disabled={net.busy||net.pin.length!==12||!countries.length} onClick={()=>net.send("join")}>پیوستن یا بازگشت به اتاق</button></>:<>
@@ -1361,6 +1455,7 @@ export default function WorldCommandPage() {
     {net.note&&<b role="status">{net.note}</b>}
   </section>
 </div>}
+    {box&&<div style={{position:"fixed",pointerEvents:"none",zIndex:40,left:Math.min(box[0],box[2]),top:Math.min(box[1],box[3]),width:Math.abs(box[2]-box[0]),height:Math.abs(box[3]-box[1]),border:"1px solid #ffda76",background:"#efd27433"}}/>}
     <header className="world-topbar">
       <a className="world-logo" href="/">♛ <span>KINGDOMS OF WAR</span></a>
       <div className="world-era"><span className="live-dot"/> {room?.moves?"فرماندهی زنده":room?"عملیات دوستانه":"فرماندهی جهانی"} <b>{room?.moves?(room.turn?"روز "+room.turn:"آماده‌سازی"):room?"نوبت "+room.turn:"روز "+day}</b></div>
@@ -1381,7 +1476,8 @@ export default function WorldCommandPage() {
      <button disabled={net.busy||net.source===selected||net.count<1||net.count>=(room.board[net.source]?.[1]??0)} onClick={()=>net.send("order",selected)}>{room.board[selected]?.[0]===room.me?"اعزام پشتیبانی":"آغاز حمله"}</button>
     </>:<b>بدون قلمرو</b>}
   </>}
-  {room.fleet&&!!room.turn&&<button aria-pressed={ocean} onClick={()=>{setTheater(true);setOcean(!ocean);}}>⚓ ناوگان</button>}
+  {room.field&&!!room.turn&&<button aria-pressed={fieldMode} onClick={()=>{setTheater(true);setOcean(false);setFieldMode(!fieldMode);setTroops([]);net.setNote("");}}>⚔ یگان‌ها {fieldMode?chosen.length:""}</button>}
+  {room.fleet&&!!room.turn&&<button aria-pressed={ocean} onClick={()=>{setTheater(true);setFieldMode(false);setOcean(!ocean);}}>⚓ ناوگان</button>}
   {room.comms&&<button onClick={()=>net.setLobby(true)} style={{color:latestTime>readTime?"#ffcb70":"#cbece5"}}>گفت‌وگو {latestTime>readTime?"● "+room.comms.filter(m=>m[3]>readTime).length:""}</button>}
   <button onClick={()=>setIntel(v=>!v)}>{intel?"بستن گزارش":"گزارش عملیات"}</button>
 </div>:
@@ -1518,6 +1614,7 @@ room?<div className="ops-bar">
    <text fill="white" textAnchor="middle" fontSize="12" y="4">{units}</text>
  </g>;
 })}
+{room?.field&&!!room.turn&&(fieldMode||zoom>=7)&&<FieldLayer room={room} px={px} ids={chosen} toggle={toggleUnit} active={fieldMode}/>}
 {room?.teams&&room.comms?.filter(m=>m[2]!==null&&(room.serverTime??0)-m[3]<35).slice(0,4).map(([sender,country,index,t,channel])=>{
  const place=atlas[country]?.[index??0],pos=place?pointOf(place):points.get(country);if(!pos)return null;
  const color=channel?banner(room,sender):"#f9cf76";
@@ -1562,6 +1659,22 @@ room?<div className="ops-bar">
     <button onClick={()=>zoomSite(selected,site)} title="تمرکز روی هدف">◎</button><button onClick={()=>setTheater(false)} title="بستن ستاد">×</button>
   </div>
   <div className="cp-main">
+    {room?.field&&!!room.turn&&!room.winner&&<div className="supply-card">
+      <button aria-pressed={fieldMode} onClick={()=>{setOcean(false);setFieldMode(!fieldMode);setTroops([])}}>{fieldMode?"پایان کنترل مستقیم":"⚔ کنترل مستقیم یگان‌ها"}</button>
+      {fieldMode&&<>
+       <div className="cp-line"><b>پادگان {shownName(selected)}</b><span>{room.board[selected]?.[0]===room.me?room.board[selected][1]:0} یگان</span></div>
+       <small>مرکز خودی را انتخاب کن. هر یگان از پادگان جدا می‌شود. تانک ۲ و ضدتانک ۱ سوخت مصرف می‌کند.</small>
+       <div className="cp-line">تعداد {batch}<input type="range" min="1" max="8" value={batch} onChange={e=>setBatch(+e.target.value)}/></div>
+       <div style={{display:"flex",gap:3}}>{(Object.keys(corps) as Model[]).map(k=><button style={{flex:1,padding:3}} key={k} disabled={net.busy||room.board[selected]?.[0]!==room.me||room.board[selected]?.[1]<=batch} onClick={()=>net.send("muster",k,batch,0,selected)}>
+        <svg viewBox="-25 -24 50 42" width="47" height="40"><Figure kind={k} color={banner(room,room.me)}/></svg><br/>{corps[k]}</button>)}</div>
+       <b>انتخاب شده · {chosen.length}</b>
+       <small>کلیک یا کشیدن کادر برای انتخاب، Shift برای افزودن، Alt و کشیدن برای جابه‌جایی نقشه. روی خاک خودی برای حرکت و روی شهر برای حمله یا پیوستن به پادگان راست‌کلیک کن.</small>
+       <small>یگان‌های نزدیک شهر هنگام حمله به دفاع می‌پیوندند. ضدتانک یک زرهی را متوقف می‌کند.</small>
+       <div className="cp-line"><button onClick={()=>setTroops(Object.keys(room.field??{}).filter(id=>room.field?.[id].owner===room.me&&room.field[id].area===selected))}>همهٔ این کشور</button><button onClick={()=>setTroops([])}>لغو انتخاب</button></div>
+       {chosen.length>0&&<button disabled={net.busy} onClick={()=>net.send("return",room.field![chosen[0]].area,0,0,JSON.stringify(chosen))}>بازگشت به پادگان</button>}
+       {net.note&&<b role="status">{net.note}</b>}
+      </>}
+    </div>}
 {room?.fleet&&!!room.turn&&<details className="admiralty" open={ocean} onToggle={e=>setOcean(e.currentTarget.open)}>
   <summary>⚓ فرماندهی دریایی　·　{room.money} اعتبار</summary>
   <div className="cp-line"><b>کشتی‌سازی</b><small>روزانه ۴ اعتبار پایه</small></div>
