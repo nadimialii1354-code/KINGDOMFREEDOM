@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import type { TacticalUnit, TacticalUnitKind } from "./Tactical3DLayer";
+import type { TacticalEffect, TacticalUnit, TacticalUnitKind } from "./Tactical3DLayer";
 import "./world-command.css";
 import { OperationsRoom, allied, banner, teamName, pointsFor, type CoalitionState } from "./OperationsRoom";
 
@@ -934,6 +934,28 @@ export default function WorldCommandPage() {
     }
     return units;
   },[room,tacticalTime,fieldMode,zoom,chosen,atlas,points]);
+  const tacticalEffects=useMemo<TacticalEffect[]>(()=>{
+    if(!room?.turn||!room.rate)return [];
+    const effects:TacticalEffect[]=[];
+    for(const [id,m] of Object.entries(room.moves??{})){
+      const start=atlas[m.src]?.[m.base??0],finish=atlas[m.dst]?.[m.city??0],bySea=navalTask(m.kind);
+      const a:[number,number]|undefined=m.roster?[m.x!,m.y!]:bySea?harbor(m.src):room.zones&&start?pointOf(start):points.get(m.src);
+      const b:[number,number]|undefined=bySea&&!m.fighting?harbor(m.dst):room.zones&&finish?pointOf(finish):points.get(m.dst);
+      if(!a||!b)continue;
+      const targetOwner=room.zones?.[m.dst+":"+(m.city??0)]?.[0]??room.board[m.dst]?.[0];
+      const enemy=!allied(room,targetOwner,m.owner);
+      if(!enemy||!(m.fighting||m.due-tacticalTime<3))continue;
+      const dx=b[0]-a[0],dy=b[1]-a[1],f=m.fighting?1:Math.max(0,Math.min(1,(tacticalTime-m.start)/(m.due-m.start)));
+      const kind:TacticalEffect["kind"]=m.kind==="strike"||m.kind==="patrol"?"air":bySea?"naval":"ground";
+      effects.push({
+        id:"battle:"+id,kind,x:a[0]+dx*f,y:a[1]+dy*f,
+        heading:Math.atan2(-dy/Math.cos(38*Math.PI/180),dx),
+        color:banner(room,m.owner),intensity:Math.min(3,Math.max(1,Math.ceil(m.units/4)))
+      });
+      if(effects.length>=18)break;
+    }
+    return effects;
+  },[room,tacticalTime,atlas,points]);
   const toggleUnit=(id:string,add:boolean)=>{setTroops(add?chosen.includes(id)?chosen.filter(k=>k!==id):[...chosen,id]:[id]);net.setNote("")};
   useEffect(()=>{setTroops([]);setFieldMode(false);setBox(null)},[room?.pin,!!room?.turn]);
   const startMapDrag=(e:React.PointerEvent<HTMLDivElement>)=>{
@@ -1726,7 +1748,7 @@ room?<div className="ops-bar">
             <defs><marker id="ops-arrow" markerUnits="userSpaceOnUse" markerWidth={12*px} markerHeight={12*px} viewBox="0 0 10 10" refX="10" refY="5" orient="auto"><path d="M0 0L10 5L0 10L3 5Z" fill="#ffe199"/></marker></defs>
           </>}
           </svg>:<div className="world-loading">{loadError||"در حال دریافت نقشه دقیق کشورهای جهان..."}</div>}
-          {room?.turn&&show3DUnits&&<Tactical3DLayer units={tacticalUnits} viewBox={mapView} onReady={setThreeReady}/>}
+          {room?.turn&&show3DUnits&&<Tactical3DLayer units={tacticalUnits} effects={tacticalEffects} viewBox={mapView} onReady={setThreeReady}/>}
           <div className="world-map-controls"><button onClick={()=>zoomBy(1.65)} aria-label="بزرگ‌نمایی">＋</button><button onClick={()=>zoomBy(1/1.65)} aria-label="کوچک‌نمایی">−</button><button onClick={()=>{setZoom(1);setPan({x:0,y:0});}} aria-label="بازنشانی نقشه">↺</button><small>{Number(zoom.toFixed(1))}×</small></div><div className="world-map-compass">N<br/>▲</div>
 {theater&&(!room||room.zones)&&tab==="map"&&<section className="command-pocket" onWheel={e=>e.stopPropagation()} onPointerDown={e=>e.stopPropagation()}>
   <div className="cp-top"><div><small>JOINT COMMAND　/　{room?"LIVE":"SOLO"}</small><strong>{shownName(selected)}</strong></div>
