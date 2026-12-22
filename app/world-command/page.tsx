@@ -1415,10 +1415,10 @@ export default function WorldCommandPage() {
  </section>
 </div>}
 
-{net.lobby&&<div className="ops-shade" onClick={()=>net.setLobby(false)}>
-  <section role="dialog" aria-label="بازی آنلاین" className="ops-lobby" onClick={e=>e.stopPropagation()}>
-    <div className="ops-row"><strong>{room&&!room.moves?"اتاق کلاسیک":"فرماندهی زنده"} · ۲ تا ۶ نفر</strong><button onClick={()=>net.setLobby(false)}>{room?"نقشه ×":"تک‌نفره"}</button></div>
-    {!room?<><div className="unit-showcase">{(["rifle","tank","at"] as Model[]).map(k=><div key={k}><svg viewBox="-34 -40 68 60"><Figure kind={k} color="#badba7" walking={k==="rifle"}/></svg>{corps[k]}</div>)}</div><small>نبرد آنلاین هم‌زمان · کنترل مستقیم یگان‌ها · کشتی‌سازی و فرماندهی دریایی · رقابت تیمی یا همکاری مقابل رایانه. کشور خودت را انتخاب کن و لینک اتاق را برای دوستانت بفرست. برای بازگشت، همین مرورگر را استفاده کن.</small><label>کشور شما<select value={net.nation} onChange={e=>net.setNation(e.target.value)}>{countries.map(c=><option key={c.name} value={c.name}>{shownName(c.name)}</option>)}</select></label>
+{net.lobby&&<div className="ops-shade" onClick={()=>{if(room)net.setLobby(false)}}>
+  <section role="dialog" aria-modal="true" aria-label="بازی آنلاین" className="ops-lobby" onClick={e=>e.stopPropagation()}>
+    <div className="ops-row"><strong>{room&&!room.moves?"اتاق کلاسیک":"فرماندهی زنده"} · ۲ تا ۶ نفر</strong>{room&&<button onClick={()=>net.setLobby(false)}>نقشه ×</button>}</div>
+    {!room?<><div className="unit-showcase">{(["rifle","tank","at"] as Model[]).map(k=><div key={k}><svg viewBox="-34 -40 68 60"><Figure kind={k} color="#badba7" walking={k==="rifle"}/></svg>{corps[k]}</div>)}</div><small>نبرد آنلاین هم‌زمان · کنترل مستقیم یگان‌ها · کشتی‌سازی و فرماندهی دریایی · رقابت تیمی یا همکاری مقابل رایانه. کشور خودت را انتخاب کن و لینک اتاق را برای دوستانت بفرست. برای ورود به نقشه، یک اتاق آنلاین بساز یا با کد دعوت دوستت وارد شو.</small><label>کشور شما<select value={net.nation} onChange={e=>net.setNation(e.target.value)}>{countries.map(c=><option key={c.name} value={c.name}>{shownName(c.name)}</option>)}</select></label>
       <button className="gold" disabled={net.busy||!countries.length} onClick={()=>net.send("create")}>ساخت اتاق خصوصی</button>
       <label>کد دعوت<input dir="ltr" maxLength={12} value={net.pin} placeholder="۱۲ نویسه" onChange={e=>net.setPin(e.target.value.trim().toUpperCase())}/></label>
       <button disabled={net.busy||net.pin.length!==12||!countries.length} onClick={()=>net.send("join")}>پیوستن یا بازگشت به اتاق</button></>:<>
