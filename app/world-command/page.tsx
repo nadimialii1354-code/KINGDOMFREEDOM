@@ -489,52 +489,59 @@ function LiveTime({room}:{room:Room}){
 type Model="rifle"|"tank"|"at";
 type Soldier={owner:string;area:string;kind:Model;x:number;y:number;x0?:number;y0?:number;start:number;due:number};
 const corps:Record<Model,string>={rifle:"پیاده‌نظام",tank:"تانک",at:"ضدتانک"};
-function Figure({kind,color,shoot=false,walking=false}:{kind:Model;color:string;shoot?:boolean;walking?:boolean}){
- const tip=kind==="tank"?23:kind==="at"?19:17;
- return <g stroke="#101d20" strokeWidth="1.1" strokeLinejoin="round">
-  <ellipse cy="10" rx="16" ry="4.5" fill="#07111699" stroke="none"/>
-  {kind==="tank"?<>
-   <rect x="-16" y="0" width="32" height="11" rx="5" fill="#1d2928" stroke="#859082"/>
-   {[-11,-5.5,0,5.5,11].map(x=><g key={x} transform={`translate(${x} 5.5)`}><circle r="2.9" fill="#70806b"/><circle r="1" fill="#26302b" stroke="none"/></g>)}
-   <path d="M-17 2L-13 -5H9L17 1L15 4H-16Z" fill="#728157"/><path d="M-14 -3H7L14 0H-15Z" fill="#b2b98a" stroke="none"/>
-   <g className={shoot?"kick":""}><path d="M-10 -4L-7 -11H4L9 -6V-3Z" fill="#657855"/><path d="M-6 -10H4L6 -8H-7" fill="#bfca8e" stroke="none"/><path d="M6 -9H23V-6H6Z" fill="#91a07c"/><rect x="-6" y="-8" width="6" height="4" fill={color}/><path d="M-8 -8L-10 -18" stroke="#d2dfbc"/></g>
-  </>:<>
-   <g transform={kind==="at"?"translate(-5 3) scale(.82)":"translate(0 0)"}>
-    <g className={walking?"stride":""} stroke="#344335" strokeWidth="5" fill="none"><path d="M-2 0L-7 10"/><path d="M0 0L6 9"/></g>
-    <path d="M-11 12L-9 8H-5L-2 12ZM3 12L4 8H7L11 12Z" fill="#18201b"/>
-    <path d="M-9 -11L-5 -12L-6 -1H-11Z" fill="#736348"/>
-    <path d="M-6 -11L1 -12L4 2H-7Z" fill="#849367"/><path d="M-6 -3H3V0H-6Z" fill="#443e30"/>
-    <path d="M-4 -16H3L4 -11L1 -9H-3Z" fill="#d9af7b"/><path d="M-6 -14Q-6 -23 2 -20L6 -15Z" fill="#808e63"/><path d="M-4 -18L1 -19" stroke="#cfdaae"/>
-    <path d="M-4 -10L0 -6L8 -8" stroke="#596a49" strokeWidth="4" fill="none"/><path d="M-5 -9L-2 -7" stroke={color} strokeWidth="3"/>
-    {kind==="rifle"&&<path className={shoot?"kick":""} d="M-2 -11H10V-9H17V-8H7L6 -4H4V-8H-2Z" fill="#383d37"/>}
-   </g>
-   {kind==="at"&&<g className={shoot?"kick":""}><path d="M-14 -3H19V1H-14Z" fill="#607457"/><path d="M-14 -4H18" stroke="#b8c89b"/><path d="M15 -5H19V2H15Z" fill="#4b5947"/><path d="M-3 0L-11 10M-3 0L7 10" strokeWidth="2.5"/><rect x="-9" y="-3" width="5" height="3" fill={color}/></g>}
-  </>}
-  {shoot&&<g transform={`translate(${tip} ${kind==="at"?-1:-8})`}><g className="muzzle"><path d="M0 0L8 -6L6 -2L18 0L6 2L9 6Z" fill="#fff7b5" stroke="#ff9e30"/><path d="M14 0H43" stroke="#ffe887" strokeWidth="2"/></g><circle className="smoke" cx="6" r="4" fill="#c8c9bb" stroke="none"/></g>}
- </g>
+const miniatureScale=(zoom:number)=>Math.min(1.88,Math.max(.77,.68+Math.log2(zoom)*.137));
+const tileOffset=(frame:number)=>`${-100*(frame%5)} ${-100*Math.floor(frame/5)}`;
+function Figure({kind,color,shoot=false,walking=false,selected=false}:{kind:Model;color:string;shoot?:boolean;walking?:boolean;selected?:boolean}){
+ const tank=kind==="tank",offset=tank?20:kind==="at"?10:0;
+ const fire=shoot&&typeof window!=="undefined"&&!window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+ const walk=walking&&!shoot&&typeof window!=="undefined"&&!window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+ const frames=tank?(fire?[1,0,0,0,0,0,0,0,0,0]:walk?[0,2]:[0]):fire?[1]:walk?[2,3,4,5,6,7,8,9]:[0];
+ const sequence=frames.map(i=>tileOffset(offset+i));
+ const w=tank?64:54,baseline=tank?-.18:-.39;
+ return <g pointerEvents="none">
+  <ellipse cy="10" rx={tank?26:17} ry="6.4" fill="#09141380"/>
+  <ellipse cy="10" rx={tank?26:17} ry="6.4" stroke={color} fill={color} fillOpacity={selected?.43:.12} strokeWidth={selected?2:1.3}/>
+  {selected&&<ellipse cy="10" rx={tank?29:20} ry="9" stroke="#fff0a1" strokeWidth="1.8" fill="none"/>}
+  {walk&&<g className="dustWake" fill="#d8bf8d"><ellipse cx="-17" cy="7" rx="8" ry="3"/><circle cx="-23" cy="4" r="3"/></g>}
+  <g className={fire&&!tank?"infRecoil":""}>
+    <svg x={-w/2} y={10-w*(.5-baseline)} width={w} height={w} viewBox="0 0 100 100" overflow="hidden">
+      <g key={sequence.join(";")} transform={`translate(${sequence[0]})`}>
+       {sequence.length>1&&<animateTransform attributeName="transform" type="translate" calcMode="discrete" values={sequence.join(";")} dur={fire?"1.6s":tank?".24s":".82s"} repeatCount="indefinite"/>}
+       <image href="/army-v1.webp" width="500" height="500"/>
+      </g>
+    </svg>
+  </g>
+  {fire&&<g transform={tank?"translate(26 -1) scale(1.25)":"translate(17 -19) scale(.84)"} style={{"--interval":tank?"1.6s":kind==="at"?"1.2s":".48s"} as React.CSSProperties}>
+    <g className="flash"><circle r="9" fill="#ff932c66"/><path d="M-2 0L5 -5L4 -2L17 0L5 1L8 5Z" fill="#fffbc3" stroke="#ffae43"/><path d="M14 0L35 0" stroke="#fff5a4" strokeWidth="1.25"/></g>
+    <g className="powder" fill="#d2cfba"><circle cx="5" cy="-1" r="5"/><circle cx="11" cy="-4" r="3.5"/></g>
+  </g>}
+ </g>;
 }
-function FieldLayer({room,px,ids,toggle,active}:{room:Room;px:number;ids:string[];toggle:(id:string,add:boolean)=>void;active:boolean}){
- const time=useHours(room),stack=new Map<string,number>();
+function FieldLayer({room,px,ids,toggle,active,zoom}:{zoom:number;room:Room;px:number;ids:string[];toggle:(id:string,add:boolean)=>void;active:boolean}){
+ const time=useHours(room),stack=new Map<string,number>(),counts=new Map<string,number>(),size=miniatureScale(zoom);
+ for(const u of Object.values(room.field??{})){const k=u.x+","+u.y;counts.set(k,(counts.get(k)??0)+1)}
  return <g>{Object.entries(room.field??{}).sort(([a],[b])=>a.localeCompare(b)).map(([id,u])=>{
    const moving=time<u.due,f=moving?Math.min(1,Math.max(0,(time-u.start)/(u.due-u.start))):1;
    const x=(u.x0??u.x)*(1-f)+u.x*f,y=(u.y0??u.y)*(1-f)+u.y*f;
    const key=u.x+","+u.y,slot=stack.get(key)??0;stack.set(key,slot+1);
    const chosen=ids.includes(id),own=u.owner===room.me,c=banner(room,u.owner);
-   const dx=((slot%6)-Math.min(2,Math.floor((Object.values(room.field??{}).filter(v=>v.x===u.x&&v.y===u.y).length-1)/2)))*43;
+   const count=counts.get(key)??1;
+   const width=Math.min(6,count-6*Math.floor(slot/6)),scale=Math.min(size,count>12?1:count>4?1.24:1.88);
+   const dx=(slot%6-(width-1)/2)*56;
+   const flip=u.x<(u.x0??u.x)?-1:1;
    return <g key={id}>
     {moving&&<line pointerEvents="none" x1={x} y1={y} x2={u.x} y2={u.y} stroke={c} strokeWidth={2*px} strokeDasharray={px*4+" "+px*3}/>}
-    <g className="field-piece" data-squad={own?id:undefined} transform={`translate(${x} ${y}) scale(${px}) translate(${dx} ${-33-39*Math.floor(slot/6)})`}
+    <g className="field-piece" transform={`translate(${x} ${y}) scale(${px*scale}) translate(${dx} ${-31-57*Math.floor(slot/6)}) scale(${flip} 1)`}
        pointerEvents={own&&active?"all":"none"} onClick={e=>{e.stopPropagation();toggle(id,e.shiftKey||e.ctrlKey)}}>
      <title>{corps[u.kind]} · {u.area} {moving?"· "+Math.ceil(u.due-time)+" ساعت":""}</title>
-     <rect x="-19" y="-21" width="39" height="37" rx="9" fill={chosen?"#123c38dc":"#071c2b88"} stroke={chosen?"#ffdf7f":c} strokeWidth={chosen?2.5:1}/>
-     <Figure kind={u.kind} color={c} walking={moving&&!!room.rate}/>
-     <path d="M-12 13H12" stroke={chosen?"#ffdf7f":c} strokeWidth="2.5"/>
+     <rect data-squad={own?id:undefined} x="-27" y="-38" width="54" height="55" fill="transparent"/>
+     <Figure kind={u.kind} color={c} selected={chosen} walking={moving&&!!room.rate}/>
     </g>
    </g>;
  })}</g>
 }
 
-function Paths({room,points,px,atlas}:{atlas:Atlas;room:Room;points:Map<string,[number,number]>;px:number}){
+function Paths({room,points,px,atlas,zoom}:{zoom:number;atlas:Atlas;room:Room;points:Map<string,[number,number]>;px:number}){
  const h=useHours(room);
  return <g pointerEvents="none">{Object.entries(room.moves).map(([id,m])=>{
    const start=atlas[m.src]?.[m.base??0],finish=atlas[m.dst]?.[m.city??0];
@@ -546,16 +553,19 @@ function Paths({room,points,px,atlas}:{atlas:Atlas;room:Room;points:Map<string,[
    const color=banner(room,m.owner);
    const models:Model[]=m.roster??(m.kind==="armor"?["tank"]:m.tanks?["tank","rifle"]:["rifle"]);
    const enemy=!allied(room,room.zones?.[m.dst+":"+(m.city??0)]?.[0]??room.board[m.dst]?.[0],m.owner);
+   const isGround=!!room.field&&!bySea&&!flying;
+   const size=miniatureScale(zoom);
    const firing=!!room.rate&&enemy&&(m.fighting||m.due-h<3);
    return <g key={id}>
     <path d={`M${a[0]} ${a[1]}L${b[0]} ${b[1]}`} stroke="#0a171b" strokeWidth={5*px}/>
     <path d={`M${a[0]} ${a[1]}L${b[0]} ${b[1]}`} stroke={color} strokeDasharray={8*px+" "+5*px} strokeWidth={2.5*px}/>
     <g transform={`translate(${x} ${y}) scale(${px})`}>
-     {room.field&&!bySea&&!flying?<g transform={`scale(${b[0]<a[0]?-1:1} 1) translate(${firing?-35:0} 0)`}>
-       {models.slice(0,Math.min(m.units,4)).map((k,i)=><g key={i} transform={`translate(${-i*24} ${i%2*14})`}><Figure color={color} kind={k} shoot={firing} walking={!m.fighting&&!!room.rate}/></g>)}
+     {isGround?<g transform={`scale(${b[0]<a[0]?-size:size} ${size}) translate(${firing?-40:0} 0)`}>
+       {models.slice(0,Math.min(m.units,4)).map((k,i)=><g key={i} transform={`translate(${-i*43} ${i%2*19})`}><Figure color={color} kind={k} shoot={firing} walking={!m.fighting&&!!room.rate}/></g>)}
      </g>:flying?<path transform={`rotate(${Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI})`} d="M14 0L4 -2L-3 -12H-6L-4 -2H-9L-12 -5V5L-9 2H-4L-6 12H-3L4 2Z" fill={color} stroke="#0e1b24"/>:m.fighting?<circle r="25" fill="#db683442" stroke="#ffd69a" strokeWidth="2"/>:<path d="M10 0L-6 -6L-3 0L-6 6Z" fill={color} stroke="#131f23" transform={`rotate(${Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI})`}/>}
+     <g transform={isGround?`translate(0 ${-38*size+10})`:undefined}>
      <rect x="-18" y="-34" width="36" height="19" rx="3" fill="#101f24" stroke={color}/>
-     <text y="-20" fontSize="12" fill="white" textAnchor="middle">{bySea?"⚓":flying?"✈":m.fighting?"⚔ ":m.kind==="armor"?"◆ ":"➤ "}{m.units}</text>
+     <text y="-20" fontSize="12" fill="white" textAnchor="middle">{bySea?"⚓":flying?"✈":m.fighting?"⚔ ":m.kind==="armor"?"◆ ":"➤ "}{m.units}</text></g>
     </g>
    </g>;
  })}</g>;
@@ -1238,13 +1248,15 @@ export default function WorldCommandPage() {
     <button style={{borderRadius:6,padding:6,cursor:"pointer"}} onClick={()=>tick.current()}>روز بعد</button>
   </div>;
   return <main className="world-shell" dir="rtl">
-    <style>{`@keyframes tracer{0%,24%{opacity:1}25%,100%{opacity:0}}
-@keyframes kick{0%,30%,100%{transform:translateX(0)}10%{transform:translateX(-3px)}}
-@keyframes drift{0%{opacity:.7;transform:translate(0,0)}100%{opacity:0;transform:translate(10px,-12px)}}
-@keyframes march{to{transform:skewX(24deg)}}
-.field-piece{cursor:pointer}.field-piece:hover rect{stroke:white}
-.muzzle{animation:tracer .68s infinite}.kick{animation:kick .68s infinite}.smoke{animation:drift .68s infinite}.stride{animation:march .3s infinite alternate}
-@media(prefers-reduced-motion:reduce){.kick,.muzzle,.stride,.smoke{animation:none}}
+    <style>{`@keyframes armyFire{0%,12%{opacity:1}13%,100%{opacity:0}}
+@keyframes armyRecoil{0%,30%,100%{transform:translateX(0)}9%{transform:translateX(-2px)}}
+@keyframes armySmoke{0%{opacity:.64;transform:translate(0,0)}80%,100%{opacity:0;transform:translate(12px,-10px) scale(1.6)}}
+@keyframes armyDust{from{opacity:.45}to{opacity:0;transform:translate(-9px,-3px)}}
+.field-piece{cursor:pointer}.field-piece:hover ellipse{stroke:#ffeda8}
+.flash{animation:armyFire var(--interval) infinite}.infRecoil{animation:armyRecoil .48s infinite}.powder{animation:armySmoke var(--interval) infinite}.dustWake{animation:armyDust .58s infinite}
+.unit-showcase{display:flex;justify-content:space-evenly;align-items:end;background:radial-gradient(ellipse at bottom,#576050 0%,#203334 62%,#102029);border:1px solid #6d7b6877;border-radius:9px;padding:8px 4px;color:#ead9ae}
+.unit-showcase>div{text-align:center;width:32%;font-weight:bold}
+.unit-showcase svg{display:block;width:100%;height:83px}
 .world-shell .world-map-svg{transform:none;overflow:hidden}
 .world-shell .world-country-shape{filter:none;transition:fill .15s;cursor:pointer}
 .world-shell .world-country-shape:hover{filter:brightness(1.12)}
@@ -1406,7 +1418,7 @@ export default function WorldCommandPage() {
 {net.lobby&&<div className="ops-shade" onClick={()=>net.setLobby(false)}>
   <section role="dialog" aria-label="بازی آنلاین" className="ops-lobby" onClick={e=>e.stopPropagation()}>
     <div className="ops-row"><strong>{room&&!room.moves?"اتاق کلاسیک":"فرماندهی زنده"} · ۲ تا ۶ نفر</strong><button onClick={()=>net.setLobby(false)}>{room?"نقشه ×":"تک‌نفره"}</button></div>
-    {!room?<><small>نبرد آنلاین هم‌زمان · کنترل مستقیم یگان‌ها · کشتی‌سازی و فرماندهی دریایی · رقابت تیمی یا همکاری مقابل رایانه. کشور خودت را انتخاب کن و لینک اتاق را برای دوستانت بفرست. برای بازگشت، همین مرورگر را استفاده کن.</small><label>کشور شما<select value={net.nation} onChange={e=>net.setNation(e.target.value)}>{countries.map(c=><option key={c.name} value={c.name}>{shownName(c.name)}</option>)}</select></label>
+    {!room?<><div className="unit-showcase">{(["rifle","tank","at"] as Model[]).map(k=><div key={k}><svg viewBox="-34 -40 68 60"><Figure kind={k} color="#badba7" walking={k==="rifle"}/></svg>{corps[k]}</div>)}</div><small>نبرد آنلاین هم‌زمان · کنترل مستقیم یگان‌ها · کشتی‌سازی و فرماندهی دریایی · رقابت تیمی یا همکاری مقابل رایانه. کشور خودت را انتخاب کن و لینک اتاق را برای دوستانت بفرست. برای بازگشت، همین مرورگر را استفاده کن.</small><label>کشور شما<select value={net.nation} onChange={e=>net.setNation(e.target.value)}>{countries.map(c=><option key={c.name} value={c.name}>{shownName(c.name)}</option>)}</select></label>
       <button className="gold" disabled={net.busy||!countries.length} onClick={()=>net.send("create")}>ساخت اتاق خصوصی</button>
       <label>کد دعوت<input dir="ltr" maxLength={12} value={net.pin} placeholder="۱۲ نویسه" onChange={e=>net.setPin(e.target.value.trim().toUpperCase())}/></label>
       <button disabled={net.busy||net.pin.length!==12||!countries.length} onClick={()=>net.send("join")}>پیوستن یا بازگشت به اتاق</button></>:<>
@@ -1606,7 +1618,7 @@ room?<div className="ops-bar">
   </g>
  })}
 </g>}
-{room?.moves&&<Paths atlas={atlas} room={room} points={points} px={px}/>}
+{room?.moves&&<Paths zoom={zoom} atlas={atlas} room={room} points={points} px={px}/>}
 {room&&Object.entries(room.board).map(([name,[owner,units]])=>{
  const c=countries.find(x=>x.name===name);if(!c)return null;const [x,y]=room.zones&&atlas[name]?.length?pointOf(atlas[name][0]):toMapPoint(c);
  return <g key={name} className="net-marker" data-city="0" data-place={name} transform={`translate(${x} ${y}) scale(${px})`} style={{cursor:"pointer"}} onClick={()=>{pick(name,0);if(owner===room.me){net.setSource(name);net.setBase(0);}}}>
@@ -1614,7 +1626,7 @@ room?<div className="ops-bar">
    <text fill="white" textAnchor="middle" fontSize="12" y="4">{units}</text>
  </g>;
 })}
-{room?.field&&!!room.turn&&(fieldMode||zoom>=7)&&<FieldLayer room={room} px={px} ids={chosen} toggle={toggleUnit} active={fieldMode}/>}
+{room?.field&&!!room.turn&&(fieldMode||zoom>=7)&&<FieldLayer zoom={zoom} room={room} px={px} ids={chosen} toggle={toggleUnit} active={fieldMode}/>}
 {room?.teams&&room.comms?.filter(m=>m[2]!==null&&(room.serverTime??0)-m[3]<35).slice(0,4).map(([sender,country,index,t,channel])=>{
  const place=atlas[country]?.[index??0],pos=place?pointOf(place):points.get(country);if(!pos)return null;
  const color=channel?banner(room,sender):"#f9cf76";
@@ -1666,7 +1678,7 @@ room?<div className="ops-bar">
        <small>مرکز خودی را انتخاب کن. هر یگان از پادگان جدا می‌شود. تانک ۲ و ضدتانک ۱ سوخت مصرف می‌کند.</small>
        <div className="cp-line">تعداد {batch}<input type="range" min="1" max="8" value={batch} onChange={e=>setBatch(+e.target.value)}/></div>
        <div style={{display:"flex",gap:3}}>{(Object.keys(corps) as Model[]).map(k=><button style={{flex:1,padding:3}} key={k} disabled={net.busy||room.board[selected]?.[0]!==room.me||room.board[selected]?.[1]<=batch} onClick={()=>net.send("muster",k,batch,0,selected)}>
-        <svg viewBox="-25 -24 50 42" width="47" height="40"><Figure kind={k} color={banner(room,room.me)}/></svg><br/>{corps[k]}</button>)}</div>
+        <svg viewBox="-33 -40 66 60" width="62" height="56"><Figure kind={k} color={banner(room,room.me)}/></svg><br/>{corps[k]}</button>)}</div>
        <b>انتخاب شده · {chosen.length}</b>
        <small>کلیک یا کشیدن کادر برای انتخاب، Shift برای افزودن، Alt و کشیدن برای جابه‌جایی نقشه. روی خاک خودی برای حرکت و روی شهر برای حمله یا پیوستن به پادگان راست‌کلیک کن.</small>
        <small>یگان‌های نزدیک شهر هنگام حمله به دفاع می‌پیوندند. ضدتانک یک زرهی را متوقف می‌کند.</small>
