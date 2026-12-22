@@ -163,7 +163,7 @@ function buildModel(kind: TacticalUnitKind, color: string) {
 }
 type ShotVisual = { mesh: THREE.Mesh; trail: THREE.Line; phase: number };
 type SmokeVisual = { mesh: THREE.Mesh; phase: number };
-type EffectVisual = { group: THREE.Group; kind: TacticalEffectKind; color: string; shots: ShotVisual[]; smoke: SmokeVisual[]; flash: THREE.Mesh; ring: THREE.Mesh; light: THREE.PointLight };
+type EffectVisual = { group: THREE.Group; kind: TacticalEffectKind; color: string; shots: ShotVisual[]; smoke: SmokeVisual[]; flash: THREE.Mesh; ring: THREE.Mesh; teamRing: THREE.Mesh; light: THREE.PointLight };
 function buildEffect(kind: TacticalEffectKind, color: string): EffectVisual {
   const group = new THREE.Group();
   const projectileColor = kind === "air" ? 0x9cecff : kind === "naval" ? 0xb5e8ff : 0xffd48b;
@@ -182,6 +182,8 @@ function buildEffect(kind: TacticalEffectKind, color: string): EffectVisual {
   flash.visible = false; group.add(flash);
   const ring = new THREE.Mesh(new THREE.RingGeometry(3, 5, 20), new THREE.MeshBasicMaterial({ color: impactColor, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false }));
   ring.position.z = 1; group.add(ring);
+  const teamRing = new THREE.Mesh(new THREE.RingGeometry(8, 10, 20), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false }));
+  teamRing.position.z = .7; group.add(teamRing);
   const smoke: SmokeVisual[] = [];
   for (let i = 0; i < 5; i++) {
     const mesh = new THREE.Mesh(new THREE.SphereGeometry(3.2 + i * .45, 7, 5), new THREE.MeshBasicMaterial({ color: smokeColor, transparent: true, opacity: 0, depthWrite: false }));
@@ -189,7 +191,7 @@ function buildEffect(kind: TacticalEffectKind, color: string): EffectVisual {
   }
   const light = new THREE.PointLight(impactColor, 0, 95, 2);
   light.position.set(0, 0, 12); group.add(light);
-  return { group, kind, color, shots, smoke, flash, ring, light };
+  return { group, kind, color, shots, smoke, flash, ring, teamRing, light };
 }
 function effectSeed(id: string) {
   let value = 0; for (let i = 0; i < id.length; i++) value = (value * 31 + id.charCodeAt(i)) >>> 0;
@@ -270,7 +272,7 @@ export default function Tactical3DLayer({units,effects=[],viewBox,onReady}:Layer
         g.position.set(effect.x,-effect.y/COS_TILT,0);
         g.rotation.z=effect.heading;
         g.scale.setScalar(.78+Math.min(3,Math.max(1,effect.intensity))*.1);
-        const cycle=(time*(effect.kind==="air"?.92:.72)+effectSeed(effect.id))%1;
+        const cycle=reducedMotion?.86:(time*(effect.kind==="air" ? .92 : .72)+effectSeed(effect.id))%1;
         for(const shot of visual.shots){
           const p=(cycle+shot.phase)%1,active=p<.76,progress=Math.min(1,p/.76);
           shot.mesh.visible=active;shot.trail.visible=active;
@@ -291,10 +293,13 @@ export default function Tactical3DLayer({units,effects=[],viewBox,onReady}:Layer
           (visual.flash.material as THREE.MeshBasicMaterial).opacity=(1-impact)*.88;
           visual.ring.scale.setScalar(.8+impact*4.2);
           (visual.ring.material as THREE.MeshBasicMaterial).opacity=(1-impact)*.9;
+          visual.teamRing.scale.setScalar(1.15+impact*4.7);
+          (visual.teamRing.material as THREE.MeshBasicMaterial).opacity=(1-impact)*.72;
           visual.light.intensity=(1-impact)*2.8;
         }else{
           (visual.flash.material as THREE.MeshBasicMaterial).opacity=0;
-          (visual.ring.material as THREE.MeshBasicMaterial).opacity=0;visual.light.intensity=0;
+          (visual.ring.material as THREE.MeshBasicMaterial).opacity=0;
+          (visual.teamRing.material as THREE.MeshBasicMaterial).opacity=0;visual.light.intensity=0;
         }
         visual.smoke.forEach((puff,i)=>{
           const local=impact-puff.phase,visible=local>0&&local<.95;
