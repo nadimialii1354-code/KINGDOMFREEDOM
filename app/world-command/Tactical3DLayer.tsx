@@ -272,9 +272,9 @@ export default function Tactical3DLayer({units,effects=[],viewBox,onReady}:Layer
         g.position.set(effect.x,-effect.y/COS_TILT,0);
         g.rotation.z=effect.heading;
         g.scale.setScalar(.78+Math.min(3,Math.max(1,effect.intensity))*.1);
-        const cycle=reducedMotion?.86:(time*(effect.kind==="air" ? .92 : .72)+effectSeed(effect.id))%1;
+        const cycle=reducedMotion ? 0.86 : (time*(effect.kind==="air" ? 0.92 : 0.72)+effectSeed(effect.id))%1;
         for(const shot of visual.shots){
-          const p=(cycle+shot.phase)%1,active=p<.76,progress=Math.min(1,p/.76);
+          const p=(cycle+shot.phase)%1,active=!reducedMotion&&p<.76,progress=Math.min(1,p/.76);
           shot.mesh.visible=active;shot.trail.visible=active;
           if(active){
             const x=-58+progress*66,arc=Math.sin(progress*Math.PI),z=(effect.kind==="air"?28:effect.kind==="naval"?10:7)+arc*(effect.kind==="air"?17:effect.kind==="naval"?13:19);
