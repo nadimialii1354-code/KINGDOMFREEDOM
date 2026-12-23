@@ -143,7 +143,8 @@
 .world-diplomacy-deals small{min-height:34px;font-size:9px;line-height:1.8;color:#9da997}
 .world-diplomacy-deals button{margin-top:auto;padding:9px 6px;border:1px solid rgba(216,189,125,.35);border-radius:4px;background:#354b39;color:#e9dfc6;font-size:10px}
 .world-diplomacy-deals button:disabled{opacity:.55;background:#29332d;color:#a6aa9d;cursor:not-allowed}
-@media(max-width:900px){.world-diplomacy-deals{grid-template-columns:1fr 1fr}}\n@media(max-width:680px){.world-diplomacy-card{max-height:none;padding:12px}.world-diplomacy-deals{grid-template-columns:1fr}}
+@media(max-width:900px){.world-diplomacy-deals{grid-template-columns:1fr 1fr}}
+@media(max-width:680px){.world-diplomacy-card{max-height:none;padding:12px}.world-diplomacy-deals{grid-template-columns:1fr}}
 
 .world-war-card{width:min(560px,100%);max-height:min(74vh,680px);overflow:auto;padding:17px;border:1px solid rgba(216,189,125,.3);border-radius:7px;background:linear-gradient(145deg,#1c2b24,#0d1918);display:grid;gap:12px;box-shadow:0 12px 35px #0005}
 .world-war-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
@@ -278,3 +279,12 @@
 @media(max-width:680px){.tactical-3d-layer{transform:scale(1.04)}.unit-showcase-3d-stage{height:100px}.unit-showcase-3d-labels{font-size:9px}}
 .unit-showcase-3d-fallback{position:absolute;inset:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:center;justify-items:center;font-size:34px;color:#c0d9c8;text-shadow:0 3px 12px #0009;pointer-events:none}
 .unit-showcase-3d[data-webgl="ready"] .unit-showcase-3d-fallback{display:none}
+
+.world-shell .air-hangar{display:grid;gap:6px;padding:8px;border:1px solid #456477;border-radius:6px;background:linear-gradient(145deg,#16303d,#101e28)}
+.world-shell .air-slots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.world-shell .air-slots button{display:grid;align-content:start;gap:3px;padding:6px 4px;background:#112530;text-align:center}
+.world-shell .air-slots button[aria-pressed=true]{border-color:#e2bf76;background:#38403a}
+.world-shell .air-slots button span,.world-shell .air-slots button small{font-size:10px;line-height:1.6;white-space:normal}
+.world-shell .air-slots button small{min-height:32px;color:#b5dceb}
+.world-shell .air-slots button progress{height:5px;display:block;min-width:0;width:100%}
+.world-shell .air-target{width:100%;max-width:100%}
