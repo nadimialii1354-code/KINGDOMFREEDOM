@@ -1851,7 +1851,7 @@ room?<div className="ops-bar">
             {water&&<g fill="none" pointerEvents="none" stroke="#6fc2de" strokeLinejoin="round">{rivers.map((path,i)=>zoom>=[1,4,9][i]?<path key={i} d={path} vectorEffect="non-scaling-stroke" strokeWidth={Math.min(2,.45+zoom*.07)/(1+i*.4)} opacity=".73"/>:null)}</g>}
             {room?.campaign&&borders&&zoom>=2&&<Borders countries={visibleCountries} room={room} selected={selected} site={site} view={mapView}/>}
             {room?.fronts?.length&&zoom>=2&&<g className="frontline-map-overlay" pointerEvents="none">{frontSegments.map(segment=><g key={segment.key}>
-              <path d={`M${segment.x1} ${segment.y1}L${segment.x2} ${segment.y2}`} fill="none" stroke={segment.active?"#f06c5e":"#e8c77d"} strokeWidth={segment.active?2.8:2} strokeDasharray={segment.active?"5 2":"2 4"} strokeLinecap="round" vectorEffect="non-scaling-stroke" opacity={segment.active?.95:.72}/>
+              <path d={`M${segment.x1} ${segment.y1}L${segment.x2} ${segment.y2}`} fill="none" stroke={segment.active?"#f06c5e":"#e8c77d"} strokeWidth={segment.active?2.8:2} strokeDasharray={segment.active?"5 2":"2 4"} strokeLinecap="round" vectorEffect="non-scaling-stroke" opacity={segment.active ? 0.95 : 0.72}/>
               <circle cx={(segment.x1+segment.x2)/2} cy={(segment.y1+segment.y2)/2} r="1.8" fill={segment.active?"#ff8a72":"#f1d99c"} stroke="#162a31" strokeWidth=".7" vectorEffect="non-scaling-stroke"/>
             </g>)}</g>}
             <path pointerEvents="none" d={current?.path} fill="none" stroke="#ffecac" strokeWidth="2.3" vectorEffect="non-scaling-stroke"/>
