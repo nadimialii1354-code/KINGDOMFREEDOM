@@ -1534,6 +1534,9 @@ export default function WorldCommandPage() {
     const destination=match.target.slice(0,separator);
     const destinationSite=Number(match.target.slice(separator+1));
     if(!Number.isInteger(destinationSite)){net.setNote("استان مرزی معتبر نیست.");return;}
+    const warStart=room.campaign?.wars?.[pair(room.me,destination)];
+    if(warStart===undefined){net.setNote("ابتدا جنگ را اعلام کن؛ سپس در مهلت آماده‌سازی نیروها را پشت مرز مستقر کن.");return;}
+    if(warStart<=tacticalTime){net.setNote("مهلت مرزچینی تمام شده است؛ برای این جبهه از دستور حمله یا حرکت استفاده کن.");return;}
     void net.send("stage",destination,0,destinationSite,JSON.stringify(ids)).then(ok=>{
       if(ok){
         setTroops(current=>current.filter(id=>!ids.includes(id)));
