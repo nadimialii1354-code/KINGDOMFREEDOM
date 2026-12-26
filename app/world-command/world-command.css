@@ -288,3 +288,51 @@
 .world-shell .air-slots button small{min-height:32px;color:#b5dceb}
 .world-shell .air-slots button progress{height:5px;display:block;min-width:0;width:100%}
 .world-shell .air-target{width:100%;max-width:100%}
+
+
+/* Multiplayer economy and Hearts of Iron-style commander rail. */
+.world-shell .online-economy{display:flex;align-items:center;gap:5px;flex-wrap:wrap;padding:3px 7px;border:1px solid #62756a;border-radius:6px;background:#0e242c;color:#e5d5a8;font-size:10px;white-space:nowrap}
+.world-shell .online-economy span{padding:2px 4px;border-left:1px solid #ffffff20}
+.world-shell .ops-dock:has(.field-command-center){width:min(1080px,96%);max-width:96%;max-height:40vh;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-end;gap:6px;padding:8px;background:#071922ed;border:1px solid #8d825e;border-radius:11px;z-index:9;overflow-y:auto;box-shadow:0 8px 32px #02080d99}
+.field-command-center{display:grid;gap:6px;min-width:0;color:#e9e4d3}
+.field-command-head{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+.field-command-head>div:first-child{display:grid;gap:2px}
+.field-command-head strong{font-size:13px;color:#f0d393}
+.field-command-head small{font-size:10px;color:#b8c9c2}
+.field-new-commander{display:flex;gap:4px;min-width:0}
+.field-new-commander input{width:125px;min-width:0;padding:5px 7px;background:#102a34;color:#f5ebd4;border:1px solid #5c756f;border-radius:5px;font:inherit;font-size:10px}
+.field-new-commander button,.field-commander-card button,.field-unassigned-drop{font:inherit;color:#f1e7ce;background:#1c353c;border:1px solid #64796f;border-radius:6px;padding:5px 7px;cursor:pointer;font-size:10px}
+.field-new-commander button:disabled,.field-commander-card button:disabled{opacity:.45;cursor:default}
+.field-unit-roster,.field-commander-roster{display:flex;align-items:stretch;gap:5px;min-width:0;overflow-x:auto;overscroll-behavior-x:contain;padding:2px 1px 5px;scrollbar-width:thin;scrollbar-color:#65796c #10242c}
+.field-unit-card{flex:0 0 84px;display:grid;justify-items:center;align-content:center;gap:2px;min-height:70px;padding:5px 4px;background:#132b34;color:#e8e3d2;border:1px solid #526d69;border-radius:7px;cursor:grab;font:inherit;font-size:10px}
+.field-unit-card:disabled{opacity:.5;cursor:default}
+.field-unit-card[aria-pressed=true]{border-color:#e9c77c;background:#39443b;box-shadow:inset 0 0 0 1px #e9c77c66}
+.field-unit-icon{font-size:20px;color:#e8ca87;line-height:1.1}
+.field-unit-card b{font-size:10px;white-space:nowrap}
+.field-unit-card small{font-size:9px;color:#b5c9c0;max-width:76px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.field-unit-card em{font-size:9px;color:#e2bf7b;font-style:normal;max-width:76px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.field-commander-card{flex:0 0 205px;display:grid;grid-template-columns:52px minmax(0,1fr);grid-template-rows:auto auto;align-items:center;gap:3px 7px;min-width:0;padding:6px;background:linear-gradient(135deg,#1b333b,#10232c);border:1px solid #5c716d;border-radius:8px}
+.field-commander-card.selected{border-color:#f0cf88;box-shadow:inset 0 0 0 1px #f0cf8866}
+.field-commander-face{grid-row:1/3;display:grid;place-items:center;padding:0!important;background:transparent!important;border:0!important;cursor:pointer}
+.field-commander-face svg{width:48px;height:54px;display:block;filter:drop-shadow(0 3px 4px #0008)}
+.field-commander-info{display:grid;gap:1px;min-width:0}
+.field-commander-info b{color:#f0d69d;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.field-commander-info small{color:#b6c8c0;font-size:9px}
+.field-commander-select,.field-commander-order{padding:4px 5px!important;font-size:9px!important}
+.field-commander-order{background:#4a4330!important;color:#ffe2a2!important;border-color:#9c8759!important}
+.field-unassigned-drop{flex:0 0 120px;display:grid;align-content:center;justify-items:center;gap:3px;border-style:dashed;background:#182c30}
+.field-unassigned-drop strong{font-size:10px;color:#e8d49e}
+.field-unassigned-drop b{font-size:18px;color:#f5e5bb}
+.field-unassigned-drop small{font-size:9px;color:#b9c9c1;text-align:center}
+@media(max-width:760px){
+ .world-shell .ops-dock:has(.field-command-center){width:calc(100% - 12px);max-width:calc(100% - 12px);max-height:37vh;bottom:5px;padding:5px;gap:4px}
+ .field-command-head{align-items:flex-start;flex-direction:column}
+ .field-command-head strong{font-size:11px}
+ .field-command-head small{font-size:9px}
+ .field-new-commander{width:100%}
+ .field-new-commander input{flex:1;width:0}
+ .field-unit-card{flex-basis:72px;min-height:62px}
+ .field-commander-card{flex-basis:174px;grid-template-columns:44px minmax(0,1fr);padding:4px}
+ .field-commander-face svg{width:42px;height:48px}
+ .world-shell .online-economy{font-size:9px;gap:2px;padding:2px 4px}
+}
