@@ -1,4 +1,5 @@
-import {memo,useEffect,useState} from "react";
+import {CorpsPanel,type Operation,type FieldUnit} from "./Corps";
+import {memo,useEffect,useRef,useState} from "react";
 import frontier from "./frontiers.json";
 import {allied,banner,type CoalitionState} from "./OperationsRoom";
 import "./campaign.css";
@@ -14,6 +15,7 @@ export type SupplyHub={owner:string;level:number;stock:number;capacity:number};
 export type SupplyTrain={id:string;owner:string;slot:number;home:string;at:string;status:"idle"|"moving"|"disabled";capacity:number;hp:number;fuel:number;cargo:number;route?:string[];from?:string;to?:string;start?:number;due?:number;ready?:number;lastDelivery?:number;result?:string};
 export type WorldAtlas=Dict<[string,number,number][]>;
 export type Campaign={
+ operations?:Dict<Operation>;
  stance:Dict<string>;deals:Dict<[string,string,number]>;cities:Dict<Dict<number>>;jobs:Dict<{owner:string;kind:string;start:number;due:number;act:string;n:number;from?:string;to?:string}>;
  stocks:Dict<Dict<number>>;wars:Dict<number>;peace:Dict<number>;offers:Dict<string>;trade:Dict<boolean>;
  subjects:Dict<string>;unrest:Dict<number>;policy:Dict<string>;designs:Dict<[number,number,number,string]>;
@@ -21,7 +23,7 @@ export type Campaign={
  casualties?:Dict<{units:number;manpower:number}>;
  railways?:Dict<Railway>;hubs?:Dict<SupplyHub>;trains?:Dict<SupplyTrain>;
 };
-type State=CoalitionState & {campaign?:Campaign;money?:number;fuel?:number;elapsed:number;zones?:Dict<[string|null,number,number?]>;wings?:Record<string,{hp:number;fuel:number;ready:number}>};
+type State=CoalitionState & {field?:Dict<FieldUnit>;campaign?:Campaign;money?:number;fuel?:number;elapsed:number;zones?:Dict<[string|null,number,number?]>;wings?:Record<string,{hp:number;fuel:number;ready:number}>};
 const owner=(r:State,n:string,i:number)=>r.zones?.[n+":"+i]?.[0]??r.board[n]?.[0]??n;
 type Box={x:number;y:number;width:number;height:number};
 type MapProps={countries:{name:string;path:string;id:string}[];room:State;selected:string;site:number;view:Box};
@@ -74,16 +76,18 @@ const builds:Dict<[string,number,string]>={
 const roles:Dict<string>={rifle:"پیاده",tank:"تانک",at:"ضدتانک",guns:"توپخانه",mechanized:"مکانیزه",aa:"ضدهوایی",jet:"جنگنده",ship:"کشتی"};
 const mats:Dict<string>={oil:"سوخت",steel:"فولاد",coal:"زغال‌سنگ",aluminum:"آلومینیوم",manpower:"نیروی انسانی",supply:"تدارکات"};
 const rule:Dict<string>={integrate:"ادغام",autonomy:"خودمختاری",extract:"بهره‌برداری"};
-const tabs=["جبهه و دیپلماسی","ساخت‌وساز","ارتش و طراحی","اقتصاد","اداره سرزمین‌ها","راه‌آهن و تدارکات"];
+const tabs=["جبهه و دیپلماسی","ساخت‌وساز","ارتش و طراحی","اقتصاد","اداره سرزمین‌ها","راه‌آهن و تدارکات","سپاه و عملیات"];
 type Props={room:State;selected:string;site:number;title:(n:string,i:number)=>string;name:(n:string)=>string;now:number;busy:boolean;note:string;
  send:(action:string,target?:string,value?:number,city?:number,origin?:string,xy?:[number,number])=>Promise<boolean|undefined>;
- locate:(n:string,i:number)=>void;close:()=>void;initial:number;apply:(n:number,a:number,b:number)=>void};
+ locate:(n:string,i:number,route?:string[])=>void;close:()=>void;initial:number;apply:(n:number,a:number,b:number)=>void};
 export function CampaignPanel({room:r,selected:n,site:i,title,name,now,busy,note,send,locate,close,initial,apply}:Props){
  const c=r.campaign!,p=r.me,k=n+":"+i,foe=owner(r,n,i),own=p===foe,key=pair(p,foe),time=c.wars[key],job=c.jobs[k],city=c.cities[k]??{};
+ const menu=useRef<HTMLElement>(null);
  const [tab,go]=useState(initial),[unit,choose]=useState("rifle"),[count,setCount]=useState(2),[qty,setQty]=useState(5);
  const [label,setLabel]=useState("تیپ یکم"),[points,setPoints]=useState([3,3,2]),[leader,appoint]=useState(0);
  const [formation,edit]=useState([10,2,1]);
  const [good,setGood]=useState("steel"),[railDestination,setRailDestination]=useState(""),[trainSlot,setTrainSlot]=useState(1),[cargoAmount,setCargoAmount]=useState(10);
+ useEffect(()=>{menu.current?.querySelector("button[aria-pressed=true]")?.scrollIntoView({block:"nearest",inline:"nearest"})},[tab]);
  const deal=c.deals[key];
  const saved=c.templates[p],stats=c.designs[p+":"+unit],pointsUsed=points.reduce((a,b)=>a+b,0);
  const names=unit==="ship"?["توپ عرشه","زره بدنه","پیشران"]:unit==="jet"?["تسلیحات","محافظت","موتور"]:unit==="tank"?["توپ اصلی","زره","موتور"]:["تجهیزات حمله","حفاظت","تحرک"];
@@ -99,30 +103,35 @@ export function CampaignPanel({room:r,selected:n,site:i,title,name,now,busy,note
  const selectedTrain=localTrains.find(t=>t.slot===trainSlot)??localTrains[0];
  const connectedRail=Object.values(railways).some(v=>v.owner===p&&v.level>0&&(v.from===k||v.to===k));
  const myTrains=Object.values(trains).filter(t=>t.owner===p&&t.status!=="disabled");
+ const railOpen=(s:string)=>{const [q,j]=s.split(":");const nation=owner(r,q,+j);return nation===p||allied(r,p,nation)};
  const reachable=(from:string,to:string)=>{
   const queue=[from],seen=new Set([from]);
   for(let head=0;head<queue.length;head++){
    const current=queue[head];if(current===to)return true;
    for(const line of Object.values(railways)){
-    if(line.owner!==p||line.level<1)continue;
+    if(line.owner!==p||line.level<1||!railOpen(line.from)||!railOpen(line.to))continue;
     const next=line.from===current?line.to:line.to===current?line.from:"";
     if(next&&!seen.has(next)){seen.add(next);queue.push(next);}
    }
   }
   return false;
  };
- const destinations=Object.entries(hubs).filter(([key,h])=>key!==k&&h.owner===p&&reachable(k,key));
+ const destinations=Object.entries(hubs).filter(([key,h])=>key!==k&&h.owner===p&&owner(r,key.split(":")[0],+key.split(":")[1])===p&&reachable(k,key));
  const selectedDestination=destinations.some(([key])=>key===railDestination)?railDestination:(destinations[0]?.[0]??"");
  const destinationHub=hubs[selectedDestination];
- const routeLength=selectedDestination?(()=>{const queue=[k],distance=new Map<string,number>([[k,0]]);for(let head=0;head<queue.length;head++){const current=queue[head];if(current===selectedDestination)return distance.get(current)??0;for(const line of Object.values(railways)){if(line.owner!==p||line.level<1)continue;const next=line.from===current?line.to:line.to===current?line.from:"";if(next&&!distance.has(next)){distance.set(next,(distance.get(current)??0)+1);queue.push(next);}}}return 0;})():0;
+ const routeLength=selectedDestination?(()=>{const queue=[k],distance=new Map<string,number>([[k,0]]);for(let head=0;head<queue.length;head++){const current=queue[head];if(current===selectedDestination)return distance.get(current)??0;for(const line of Object.values(railways)){if(line.owner!==p||line.level<1||!railOpen(line.from)||!railOpen(line.to))continue;const next=line.from===current?line.to:line.to===current?line.from:"";if(next&&!distance.has(next)){distance.set(next,(distance.get(current)??0)+1);queue.push(next);}}}return 0;})():0;
  const dispatchFuel=Math.max(1,Math.ceil(routeLength/2));
  const canBuildTrain=own&&!disabled&&!job&&hubs[k]?.owner===p&&connectedRail&&myTrains.length<12&&(r.money??0)>=18&&(stocks.steel??0)>=6&&(stocks.coal??0)>=4&&(r.fuel??0)>=2;
  const canDispatch=!!selectedTrain&&!!destinationHub&&cargoAmount>=0&&cargoAmount<=30&&(hubs[k]?.stock??0)>=cargoAmount&&(destinationHub.capacity-destinationHub.stock)>=cargoAmount&&(r.fuel??0)>=dispatchFuel&&selectedTrain.fuel>=dispatchFuel&&!disabled;
- const at=(s:string)=>{const [q,j]=s.split(":");locate(q,+j);close()};
+ const at=(s:string,route?:string[])=>{const [q,j]=s.split(":");locate(q,+j,route);close()};
  return <div className="ops-shade" onClick={close}><section dir="rtl" className="strategy40" role="dialog" aria-label="مدیریت کشور" onClick={e=>e.stopPropagation()}>
  <header><div><small>{name(p)}　 /　 روز {r.turn}</small><h2>{title(n,i)} · {name(n)}</h2></div><b>◈ {r.money} اعتبار　⛽ {r.fuel}</b><button onClick={close}>بستن ×</button></header>
- <nav>{tabs.map((t,j)=><button key={t} aria-pressed={tab===j} onClick={()=>go(j)}>{t}</button>)}</nav>
+ <nav ref={menu}>{tabs.map((t,j)=><button key={t} aria-pressed={tab===j} onClick={()=>go(j)}>{t}</button>)}</nav>
  <article>
+ {tab===6&&<CorpsPanel plans={c.operations??{}} armies={c.armies?.[p]??{}} units={r.field??{}} edges={edges}
+  owner={s=>{const [q,j]=s.split(":");return owner(r,q,+j)}} player={p} selected={k}
+  place={s=>{const [q,j]=s.split(":");return title(q,+j)+" · "+name(q)}} locate={at} ammo={stocks.ammo??24}
+  fuel={r.fuel??0} now={now} disabled={disabled} garrison={r.board[p]?.[1]??0} send={send}/>}
  {tab===0&&<>
   <h3>{c.subjects[n]?"دولت تابع "+name(c.subjects[n]):own?"در کنترل شما":allied(r,p,foe)?"متحد":time===undefined?"صلح با "+name(foe):now<time?"آغاز جنگ تا "+Math.ceil(time-now)+" ساعت":"در جنگ با "+name(foe)}</h3>
   {!own&&!allied(r,p,foe)&&<div className="line40">
@@ -262,6 +271,6 @@ export function CampaignPanel({room:r,selected:n,site:i,title,name,now,busy,note
  </>}
  {Object.entries(c.jobs).filter(([,v])=>v.owner===p).map(([q,v])=><div className="line40" key={q}><button onClick={()=>at(q)}>{title(q.split(":")[0],+q.split(":")[1])} · {builds[v.kind]?.[0]??roles[v.kind]}</button><progress max={v.due-v.start} value={Math.max(0,now-v.start)}/>{Math.max(0,Math.ceil(v.due-now))} ساعت</div>)}
  </article>
- <footer><span>{Object.entries(c.stocks[p]??{}).map(([a,b])=>mats[a]+" "+b).join("　")}</span><b role="status">{busy?"در حال ثبت…":note}</b></footer>
+ <footer><span>{Object.entries(c.stocks[p]??{}).map(([a,b])=>(a==="ammo"?"مهمات":mats[a])+" "+b).join("　")}</span><b role="status">{busy?"در حال ثبت…":note}</b></footer>
  </section></div>
 }
