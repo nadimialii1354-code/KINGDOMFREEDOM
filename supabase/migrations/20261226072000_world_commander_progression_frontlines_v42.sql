@@ -384,6 +384,12 @@ begin
   if position(old_text in f)=0 then raise exception 'battle report casualties anchor missing'; end if;
   f:=replace(f,old_text,new_text);
 
+  old_text := $old$idx:=(obj->>'city')::int;kind:=obj->>'kind';place:=dst||':'||idx;$old$;
+  new_text := $new$idx:=(obj->>'city')::int;kind:=obj->>'kind';place:=dst||':'||idx;
+     attacker_losses:=0;defender_losses:=0;defense_skill:=0;defender_commanders:='[]'::jsonb;$new$;
+  if position(old_text in f)=0 then raise exception 'battle state reset anchor missing'; end if;
+  f:=replace(f,old_text,new_text);
+
   old_text := $old$return jsonb_build_object('campaign',r.campaign,'wings',r.wings,'field',r.field,'fleet',r.fleet,'money',r.money->me,'serverTime',extract(epoch from stamp),'teams',r.teams,'bots',r.bots,'goal',r.goal,$old$;
   new_text := $new$return jsonb_build_object('campaign',r.campaign,'fronts',world_match.fronts42(r,me),'wings',r.wings,'field',r.field,'fleet',r.fleet,'money',r.money->me,'serverTime',extract(epoch from stamp),'teams',r.teams,'bots',r.bots,'goal',r.goal,$new$;
   if position(old_text in f)=0 then raise exception 'frontlines return payload anchor missing'; end if;
