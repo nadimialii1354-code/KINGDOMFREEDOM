@@ -6,11 +6,12 @@ type Dict<T>=Record<string,T>;
 export const edges:Dict<Dict<number[]>>=frontier.edges;
 export const coastal=new Set<string>(frontier.beaches);
 export const pair=(a:string,b:string)=>[a,b].sort().join("|");
+export type ArmyCommander={id:string;name:string;trait:number;order:"reserve"|"defend"|"attack";target?:string};
 export type Campaign={
  stance:Dict<string>;deals:Dict<[string,string,number]>;cities:Dict<Dict<number>>;jobs:Dict<{owner:string;kind:string;start:number;due:number;act:string;n:number}>;
  stocks:Dict<Dict<number>>;wars:Dict<number>;peace:Dict<number>;offers:Dict<string>;trade:Dict<boolean>;
  subjects:Dict<string>;unrest:Dict<number>;policy:Dict<string>;designs:Dict<[number,number,number,string]>;
- leaders:Dict<[string,number]>;templates:Dict<[string,number,number,number]>;
+ leaders:Dict<[string,number]>;templates:Dict<[string,number,number,number]>;armies?:Dict<Dict<ArmyCommander>>;
 };
 type State=CoalitionState & {campaign?:Campaign;money?:number;fuel?:number;elapsed:number;zones?:Dict<[string|null,number,number?]>};
 const owner=(r:State,n:string,i:number)=>r.zones?.[n+":"+i]?.[0]??r.board[n]?.[0]??n;
@@ -78,6 +79,10 @@ export function CampaignPanel({room:r,selected:n,site:i,title,name,now,busy,note
  const deal=c.deals[key];
  const saved=c.templates[p],stats=c.designs[p+":"+unit],pointsUsed=points.reduce((a,b)=>a+b,0);
  const names=unit==="ship"?["توپ عرشه","زره بدنه","پیشران"]:unit==="jet"?["تسلیحات","محافظت","موتور"]:unit==="tank"?["توپ اصلی","زره","موتور"]:["تجهیزات حمله","حفاظت","تحرک"];
+ const stocks=c.stocks[p]??{},unitCash=unit==="rifle"?2:unit==="tank"?5:3,unitSteel=unit==="rifle"?1:unit==="tank"?4:2;
+ const unitFuel=unit==="tank"?2:unit==="mechanized"?1:0,unitAluminum=unit==="aa"?1:0;
+ const trainCash=unitCash*count,trainSteel=unitSteel*count,trainFuel=unitFuel*count,trainAluminum=unitAluminum*count;
+ const canTrain=(r.money??0)>=trainCash&&(stocks.manpower??0)>=count&&(stocks.steel??0)>=trainSteel&&(stocks.aluminum??0)>=trainAluminum&&(r.fuel??0)>=trainFuel;
  const disabled=busy||!!r.winner||!!c.subjects[p];
  const at=(s:string)=>{const [q,j]=s.split(":");locate(q,+j);close()};
  return <div className="ops-shade" onClick={close}><section dir="rtl" className="strategy40" role="dialog" aria-label="مدیریت کشور" onClick={e=>e.stopPropagation()}>
@@ -121,8 +126,9 @@ export function CampaignPanel({room:r,selected:n,site:i,title,name,now,busy,note
   </div><div><h3>{unit==="ship"?"ساخت در ناوگان":unit==="jet"?"تجهیز اسکادران‌ها":"آموزش در "+title(n,i)}</h3>
   {["ship","jet"].includes(unit)?<p>{unit==="ship"?"طرح روی شناورهای جدید اعمال می‌شود. در ناوگان نوع کشتی را انتخاب کن.":"طرح، قدرت ضربه، دفاع و زمان پرواز اسکادران‌ها را تغییر می‌دهد."}</p>:<>
    <label>تعداد · {count}<input aria-label="تعداد آموزش" type="range" min={1} max={8} value={count} onChange={e=>setCount(+e.target.value)}/></label>
-   <button disabled={disabled||!own||!!job} onClick={()=>send("train",unit,count,i,n)}>آموزش · {(unit==="tank"?5:unit==="rifle"?2:3)*count} اعتبار</button>
-   <p>یگان‌ها در پایان آموزش در شهر ظاهر می‌شوند و با کنترل مستقیم فرمان می‌گیرند.</p>
+   <button disabled={disabled||!own||!!job||!canTrain} onClick={()=>send("train",unit,count,i,n)}>آموزش · {trainCash} اعتبار</button>
+   <small>هزینه: {trainCash} اعتبار + {count} نیروی انسانی + {trainSteel} فولاد{trainFuel>0&&" + "+trainFuel+" سوخت"}{trainAluminum>0&&" + "+trainAluminum+" آلومینیوم"}</small>
+   <p>یگان‌ها پس از پایان آموزش در شهر مستقر می‌شوند؛ هزینه پول و منابع کشور همان لحظه از موجودی کسر می‌شود.</p>
   </>}
   <select value={leader} aria-label="تخصص فرمانده" onChange={e=>appoint(+e.target.value)}><option value="0">تهاجم</option><option value="1">دفاع</option><option value="2">تدارکات</option></select>
   <button disabled={disabled} onClick={()=>send("commander",label,leader)}>انتصاب «{label}» · ۴ اعتبار</button>
