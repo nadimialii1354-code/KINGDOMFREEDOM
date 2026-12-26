@@ -14,7 +14,7 @@ begin
  return campaign;
 end
 $normalize$;
-
+;
 CREATE OR REPLACE FUNCTION world_match.manage40(r world_match.field_rooms, p text, act text, src text, dst text, n integer, i integer, a integer, b integer)
  RETURNS world_match.field_rooms
  LANGUAGE plpgsql
@@ -236,7 +236,7 @@ begin
  r.campaign:=jsonb_set(c,array['stocks',p],res);
  return r;
 end $function$
-
+;
 CREATE OR REPLACE FUNCTION world_match.tick40(r world_match.field_rooms, until_time numeric, days integer, sites jsonb)
  RETURNS world_match.field_rooms
  LANGUAGE plpgsql
@@ -376,7 +376,7 @@ begin
  end if;
  r.campaign:=c;return r;
 end $function$
-
+;
 CREATE OR REPLACE FUNCTION public.world_field_v8(action text, pin text, ticket text, nation text DEFAULT ''::text, origin text DEFAULT ''::text, destination text DEFAULT ''::text, amount integer DEFAULT 0, expected integer DEFAULT '-1'::integer, city integer DEFAULT 0, base integer DEFAULT 0, tanks integer DEFAULT 0, guns integer DEFAULT 0)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -1088,4 +1088,4 @@ begin
    where msg->>4 is null or msg->>4=r.teams->>me),'[]'::jsonb),'ready',r.prepared,'pin',r.code,'me',me,'players',r.players,'turn',r.turn,'board',r.board,
  'report',r.report,'winner',r.winner,'elapsed',r.elapsed,'rate',r.rate,'host',r.host,'moves',r.orders,'neutral',r.neutral,'neutralHp',r.neutral_hp,
  'sea',r.sea,'zones',r.zones,'cover',r.cover,'fuel',(r.fuel->>me)::int,'online',array(select key from jsonb_each_text(r.seen) where extract(epoch from stamp)-value::numeric<20));
-end $function$
+end $function$;
