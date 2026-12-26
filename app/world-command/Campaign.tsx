@@ -9,12 +9,17 @@ export const pair=(a:string,b:string)=>[a,b].sort().join("|");
 export type CommanderSkillKey="attack"|"defense"|"armor"|"logistics";
 export type CommanderSkills=Record<CommanderSkillKey,number>;
 export type ArmyCommander={id:string;name:string;trait:number;order:"reserve"|"defend"|"attack";target?:string;xp?:number;level?:number;skillPoints?:number;skills?:Partial<CommanderSkills>;battles?:number;wins?:number;losses?:number};
+export type Railway={owner:string;from:string;to:string;level:number;hp:number;completed:number};
+export type SupplyHub={owner:string;level:number;stock:number;capacity:number};
+export type SupplyTrain={id:string;owner:string;slot:number;home:string;at:string;status:"idle"|"moving"|"disabled";capacity:number;hp:number;fuel:number;cargo:number;route?:string[];from?:string;to?:string;start?:number;due?:number;ready?:number;lastDelivery?:number;result?:string};
+export type WorldAtlas=Dict<[string,number,number][]>;
 export type Campaign={
- stance:Dict<string>;deals:Dict<[string,string,number]>;cities:Dict<Dict<number>>;jobs:Dict<{owner:string;kind:string;start:number;due:number;act:string;n:number}>;
+ stance:Dict<string>;deals:Dict<[string,string,number]>;cities:Dict<Dict<number>>;jobs:Dict<{owner:string;kind:string;start:number;due:number;act:string;n:number;from?:string;to?:string}>;
  stocks:Dict<Dict<number>>;wars:Dict<number>;peace:Dict<number>;offers:Dict<string>;trade:Dict<boolean>;
  subjects:Dict<string>;unrest:Dict<number>;policy:Dict<string>;designs:Dict<[number,number,number,string]>;
  leaders:Dict<[string,number]>;templates:Dict<[string,number,number,number]>;armies?:Dict<Dict<ArmyCommander>>;
  casualties?:Dict<{units:number;manpower:number}>;
+ railways?:Dict<Railway>;hubs?:Dict<SupplyHub>;trains?:Dict<SupplyTrain>;
 };
 type State=CoalitionState & {campaign?:Campaign;money?:number;fuel?:number;elapsed:number;zones?:Dict<[string|null,number,number?]>;wings?:Record<string,{hp:number;fuel:number;ready:number}>};
 const owner=(r:State,n:string,i:number)=>r.zones?.[n+":"+i]?.[0]??r.board[n]?.[0]??n;
@@ -64,12 +69,12 @@ const builds:Dict<[string,number,string]>={
  factory:["کارخانه",18,"۴ اعتبار روزانه"],power:["نیروگاه",12,"۴ سوخت روزانه"],farm:["مزرعه",10,"۳ نیروی انسانی روزانه"],
  city:["توسعه شهر",20,"۲ اعتبار روزانه"],industry:["منطقه صنعتی",22,"۴ فولاد و ۱ آلومینیوم"],road:["زیرساخت",9,"کاهش زمان ساخت و حرکت"],
  fort:["استحکامات",14,"۸ کاهش آسیب در هر دور"],airbase:["پدافند هوایی",18,"۶ کاهش آسیب بمباران"],dockyard:["کارگاه بندر",24,"۳ ساعت ساخت سریع‌تر"],
- tax:["مالیات",8,"۳ اعتبار و ۱ نارضایتی"],security:["امنیت",8,"۲ کاهش نارضایتی"]
+ hub:["سوپلای هاب",24,"انبار ۳۰ واحد تدارکات؛ هر سطح +۳۰ ظرفیت"],tax:["مالیات",8,"۳ اعتبار و ۱ نارضایتی"],security:["امنیت",8,"۲ کاهش نارضایتی"]
 };
 const roles:Dict<string>={rifle:"پیاده",tank:"تانک",at:"ضدتانک",guns:"توپخانه",mechanized:"مکانیزه",aa:"ضدهوایی",jet:"جنگنده",ship:"کشتی"};
-const mats:Dict<string>={oil:"سوخت",steel:"فولاد",coal:"زغال‌سنگ",aluminum:"آلومینیوم",manpower:"نیروی انسانی"};
+const mats:Dict<string>={oil:"سوخت",steel:"فولاد",coal:"زغال‌سنگ",aluminum:"آلومینیوم",manpower:"نیروی انسانی",supply:"تدارکات"};
 const rule:Dict<string>={integrate:"ادغام",autonomy:"خودمختاری",extract:"بهره‌برداری"};
-const tabs=["جبهه و دیپلماسی","ساخت‌وساز","ارتش و طراحی","اقتصاد","اداره سرزمین‌ها"];
+const tabs=["جبهه و دیپلماسی","ساخت‌وساز","ارتش و طراحی","اقتصاد","اداره سرزمین‌ها","راه‌آهن و تدارکات"];
 type Props={room:State;selected:string;site:number;title:(n:string,i:number)=>string;name:(n:string)=>string;now:number;busy:boolean;note:string;
  send:(action:string,target?:string,value?:number,city?:number,origin?:string,xy?:[number,number])=>Promise<boolean|undefined>;
  locate:(n:string,i:number)=>void;close:()=>void;initial:number;apply:(n:number,a:number,b:number)=>void};
@@ -78,11 +83,11 @@ export function CampaignPanel({room:r,selected:n,site:i,title,name,now,busy,note
  const [tab,go]=useState(initial),[unit,choose]=useState("rifle"),[count,setCount]=useState(2),[qty,setQty]=useState(5);
  const [label,setLabel]=useState("تیپ یکم"),[points,setPoints]=useState([3,3,2]),[leader,appoint]=useState(0);
  const [formation,edit]=useState([10,2,1]);
- const [good,setGood]=useState("steel");
+ const [good,setGood]=useState("steel"),[railDestination,setRailDestination]=useState(""),[trainSlot,setTrainSlot]=useState(1),[cargoAmount,setCargoAmount]=useState(10);
  const deal=c.deals[key];
  const saved=c.templates[p],stats=c.designs[p+":"+unit],pointsUsed=points.reduce((a,b)=>a+b,0);
  const names=unit==="ship"?["توپ عرشه","زره بدنه","پیشران"]:unit==="jet"?["تسلیحات","محافظت","موتور"]:unit==="tank"?["توپ اصلی","زره","موتور"]:["تجهیزات حمله","حفاظت","تحرک"];
- const stocks=c.stocks[p]??{},unitCash=unit==="rifle"?2:unit==="tank"?5:3,unitSteel=unit==="rifle"?1:unit==="tank"?4:2;
+ const stocks=c.stocks[p]??{},railways=c.railways??{},hubs=c.hubs??{},trains=c.trains??{},unitCash=unit==="rifle"?2:unit==="tank"?5:3,unitSteel=unit==="rifle"?1:unit==="tank"?4:2;
  const unitFuel=unit==="tank"?2:unit==="mechanized"?1:0,unitAluminum=unit==="aa"?1:0;
  const trainCash=unitCash*count,trainSteel=unitSteel*count,trainFuel=unitFuel*count,trainAluminum=unitAluminum*count;
  const canTrain=(r.money??0)>=trainCash&&(stocks.manpower??0)>=count&&(stocks.steel??0)>=trainSteel&&(stocks.aluminum??0)>=trainAluminum&&(r.fuel??0)>=trainFuel;
@@ -90,6 +95,29 @@ export function CampaignPanel({room:r,selected:n,site:i,title,name,now,busy,note
  const jetCash=22*jetCount,jetManpower=3*jetCount,jetSteel=4*jetCount,jetAluminum=3*jetCount,jetFuel=5*jetCount;
  const canBuildJets=freeWingSlots>=jetCount&&(city.factory??0)>=1&&(r.money??0)>=jetCash&&(stocks.manpower??0)>=jetManpower&&(stocks.steel??0)>=jetSteel&&(stocks.aluminum??0)>=jetAluminum&&(r.fuel??0)>=jetFuel;
  const disabled=busy||!!r.winner||!!c.subjects[p];
+ const localTrains=Object.values(trains).filter(t=>t.owner===p&&t.at===k&&t.status==="idle");
+ const selectedTrain=localTrains.find(t=>t.slot===trainSlot)??localTrains[0];
+ const connectedRail=Object.values(railways).some(v=>v.owner===p&&v.level>0&&(v.from===k||v.to===k));
+ const myTrains=Object.values(trains).filter(t=>t.owner===p&&t.status!=="disabled");
+ const reachable=(from:string,to:string)=>{
+  const queue=[from],seen=new Set([from]);
+  for(let head=0;head<queue.length;head++){
+   const current=queue[head];if(current===to)return true;
+   for(const line of Object.values(railways)){
+    if(line.owner!==p||line.level<1)continue;
+    const next=line.from===current?line.to:line.to===current?line.from:"";
+    if(next&&!seen.has(next)){seen.add(next);queue.push(next);}
+   }
+  }
+  return false;
+ };
+ const destinations=Object.entries(hubs).filter(([key,h])=>key!==k&&h.owner===p&&reachable(k,key));
+ const selectedDestination=destinations.some(([key])=>key===railDestination)?railDestination:(destinations[0]?.[0]??"");
+ const destinationHub=hubs[selectedDestination];
+ const routeLength=selectedDestination?(()=>{const queue=[k],distance=new Map<string,number>([[k,0]]);for(let head=0;head<queue.length;head++){const current=queue[head];if(current===selectedDestination)return distance.get(current)??0;for(const line of Object.values(railways)){if(line.owner!==p||line.level<1)continue;const next=line.from===current?line.to:line.to===current?line.from:"";if(next&&!distance.has(next)){distance.set(next,(distance.get(current)??0)+1);queue.push(next);}}}return 0;})():0;
+ const dispatchFuel=Math.max(1,Math.ceil(routeLength/2));
+ const canBuildTrain=own&&!disabled&&!job&&hubs[k]?.owner===p&&connectedRail&&myTrains.length<12&&(r.money??0)>=18&&(stocks.steel??0)>=6&&(stocks.coal??0)>=4&&(r.fuel??0)>=2;
+ const canDispatch=!!selectedTrain&&!!destinationHub&&cargoAmount>=0&&cargoAmount<=30&&(hubs[k]?.stock??0)>=cargoAmount&&(destinationHub.capacity-destinationHub.stock)>=cargoAmount&&(r.fuel??0)>=dispatchFuel&&selectedTrain.fuel>=dispatchFuel&&!disabled;
  const at=(s:string)=>{const [q,j]=s.split(":");locate(q,+j);close()};
  return <div className="ops-shade" onClick={close}><section dir="rtl" className="strategy40" role="dialog" aria-label="مدیریت کشور" onClick={e=>e.stopPropagation()}>
  <header><div><small>{name(p)}　 /　 روز {r.turn}</small><h2>{title(n,i)} · {name(n)}</h2></div><b>◈ {r.money} اعتبار　⛽ {r.fuel}</b><button onClick={close}>بستن ×</button></header>
@@ -115,10 +143,10 @@ export function CampaignPanel({room:r,selected:n,site:i,title,name,now,busy,note
  </>}
  {tab===1&&<>
   <h3>{own?"ساخت در "+title(n,i):"یک شهر تحت کنترل خود انتخاب کن"}</h3>
-  <p>هر پروژه ۴ فولاد و ۲ زغال‌سنگ مصرف می‌کند. هر شهر یک صف مشترک برای ساخت و آموزش دارد.</p>
+  <p>پروژه‌های عادی ۴ فولاد و ۲ زغال‌سنگ مصرف می‌کنند؛ سوپلای هاب به ۸ فولاد و ۴ زغال‌سنگ نیاز دارد. هر شهر یک صف مشترک ساخت دارد.</p>
   <div className="grid40">{Object.entries(builds).map(([t,[text,cost,desc]])=>{
-    const lvl=city[t]??0,price=cost+lvl*5;
-    return <button key={t} disabled={!own||disabled||!!job||lvl>=3||price>(r.money??0)||t==="dockyard"&&!coastal.has(k)} onClick={()=>send("construct",t,1,i,n)}>
+    const lvl=city[t]??0,price=cost+lvl*5,steelNeed=t==="hub"?8+lvl*2:4,coalNeed=t==="hub"?4+lvl:2;
+    return <button key={t} disabled={!own||disabled||!!job||lvl>=3||price>(r.money??0)||(stocks.steel??0)<steelNeed||(stocks.coal??0)<coalNeed||t==="dockyard"&&!coastal.has(k)} onClick={()=>send("construct",t,1,i,n)}>
       {text} · {lvl}/۳<small>{desc}</small><strong>{lvl===3?"تکمیل":price+" اعتبار · "+Math.max(3,price-(city.road??0)*2)+" ساعت"}</strong>
     </button>})}</div>
  </>}
@@ -153,7 +181,7 @@ export function CampaignPanel({room:r,selected:n,site:i,title,name,now,busy,note
  </>}
  {tab===3&&<>
   <h3>بازار و ذخایر</h3><label>حجم معامله · {qty}<input type="range" min={1} max={20} value={qty} onChange={e=>setQty(+e.target.value)}/></label>
-  {Object.entries(mats).map(([t,v])=><div key={t} className="line40"><b>{v} · {t==="oil"?r.fuel:c.stocks[p][t]}</b>
+  {Object.entries(mats).filter(([t])=>t!=="supply").map(([t,v])=><div key={t} className="line40"><b>{v} · {t==="oil"?r.fuel:c.stocks[p][t]}</b>
   <button disabled={disabled} onClick={()=>send("market",t,qty)}>خرید · {qty*(t==="manpower"?3:2)}</button>
   {t!=="manpower"&&<button disabled={disabled} onClick={()=>send("market",t,-qty)}>فروش · {qty}</button>}</div>)}
   {c.trade[key]&&!r.bots?.includes(foe)&&<><h3>معامله با {name(foe)}</h3>
@@ -172,6 +200,65 @@ export function CampaignPanel({room:r,selected:n,site:i,title,name,now,busy,note
   <h3>سیاست داخلی و مالیات</h3><p>بهره‌برداری درآمد و نارضایتی را افزایش می‌دهد. نارضایتی از ۶۰ به بالا درآمد را کم می‌کند. برای تغییر مالیات و امنیت از ساخت‌وساز استفاده کن.</p>
   {Object.entries(r.board).filter(([,v])=>v[0]===p).map(([q])=><div className="line40" key={q}><button onClick={()=>at(q+":0")}>{name(q)} · نارضایتی {c.unrest[q]??0}٪</button>
   <select aria-label={"سیاست "+q} disabled={disabled} value={c.policy[q]??"integrate"} onChange={e=>send("policy",e.target.value,0,0,q)}>{Object.entries(rule).map(([a,b])=><option key={a} value={a}>{b}</option>)}</select></div>)}
+ </>}
+ {tab===5&&<>
+  <div className="rail-panel-head">
+   <div><h3>شبکهٔ راه‌آهن و تدارکات</h3><p>ریل را میان شهرهای هم‌مرز بساز؛ قطارها محمولهٔ تدارکات را به سوپلای هاب جبهه می‌رسانند.</p></div>
+   <div className="rail-stock-pill"><b>{stocks.supply??60}</b><small>ذخیرهٔ ملی تدارکات</small></div>
+  </div>
+  <div className="rail-hub-summary">
+   <div className="rail-hub-icon"><span>▥</span></div>
+   <div><b>{title(n,i)}</b><small>{hubs[k]?.owner===p?"سوپلای هاب سطح "+hubs[k].level:"در این شهر سوپلای هاب ندارید"}</small></div>
+   <strong>{hubs[k]?.stock??0}/{hubs[k]?.capacity??0}</strong>
+  </div>
+  <h3>ساخت و ارتقای ریل از این شهر</h3>
+  <div className="rail-neighbor-grid">
+   {Object.keys(edges[k]??{}).filter(target=>{const [country,idx]=target.split(":");const held=owner(r,country,Number(idx));return held===p||allied(r,p,held);}).map(target=>{
+    const level=railways[pair(k,target)]?.level??0,price=12+level*8,steelNeed=6+level*3,coalNeed=3+level;
+    return <button key={target} disabled={!own||disabled||!!job||level>=3||(r.money??0)<price||(stocks.steel??0)<steelNeed||(stocks.coal??0)<coalNeed}
+      onClick={()=>send("rail",target,1,i,n)}>
+      <b>{level===0?"＋ ساخت ریل":"↗ ارتقای ریل"}</b><span>{title(target.split(":")[0],Number(target.split(":")[1]))}</span>
+      <small>سطح {level}/۳ → {Math.min(3,level+1)} · {price} اعتبار · {steelNeed} فولاد · {coalNeed} زغال</small>
+      <em>{level>=3?"حداکثر سطح":(8+level*4)+" ساعت ساخت"}</em>
+    </button>;
+   })}
+   {!Object.keys(edges[k]??{}).length&&<small>اطلاعات همسایگی این شهر در نقشه موجود نیست.</small>}
+  </div>
+  <h3>قطارها و ایستگاه</h3>
+  <div className="rail-production-row">
+   <div><b>تولید قطار تدارکاتی</b><small>ظرفیت ۳۰ واحد · ۱۰۰ سوخت قطار · حداکثر ۱۲ قطار</small></div>
+   <button disabled={!canBuildTrain} onClick={()=>send("trainset","train",1,i,n)}>ساخت قطار · ۱۸ اعتبار</button>
+  </div>
+  <div className="rail-train-list">
+   {myTrains.map(train=><div className="rail-train-row" key={train.id}>
+    <span className="rail-mini-train">▰</span><div><b>قطار شمارهٔ {train.slot}</b><small>{train.status==="moving"?"در مسیر "+title((train.to??"").split(":")[0],Number((train.to??"").split(":")[1])):train.status==="idle"?"ایستگاه "+title(train.at.split(":")[0],Number(train.at.split(":")[1])):"از کار افتاده"}</small></div>
+    <strong>{train.status==="moving"?Math.max(0,Math.ceil((train.due??now)-now))+" ساعت":train.fuel+" سوخت"}</strong>
+   </div>)}
+   {!myTrains.length&&<small>هنوز قطاری تولید نشده است. ابتدا سوپلای هاب و حداقل یک مسیر ریلی بساز.</small>}
+  </div>
+  <h3>اعزام محمولهٔ تدارکات</h3>
+  <div className="rail-dispatch-box">
+   <label>قطار آماده در {title(n,i)}
+    <select value={selectedTrain?.slot??""} onChange={e=>setTrainSlot(Number(e.target.value))}>
+     {localTrains.map(train=><option key={train.id} value={train.slot}>قطار {train.slot} · ظرفیت {train.capacity} · سوخت {train.fuel}</option>)}
+    </select>
+   </label>
+   <label>مقصد سوپلای هاب
+    <select value={selectedDestination} onChange={e=>setRailDestination(e.target.value)}>
+     {destinations.map(([key,hub])=><option key={key} value={key}>{title(key.split(":")[0],Number(key.split(":")[1]))} · موجودی {hub.stock}/{hub.capacity}</option>)}
+    </select>
+   </label>
+   <label>مقدار تدارکات · {cargoAmount}
+    <input type="range" min={0} max={30} value={cargoAmount} onChange={e=>setCargoAmount(Number(e.target.value))}/>
+   </label>
+   <button disabled={!canDispatch||!own} onClick={()=>send("dispatch",selectedDestination,cargoAmount,i,n,[selectedTrain!.slot,0])}>اعزام قطار و ارسال تدارکات</button>
+   <small>{selectedTrain?"سوخت موردنیاز مسیر: "+dispatchFuel+" · زمان تقریبی: "+routeLength*4+" ساعت":"قطار آماده‌ای در این شهر وجود ندارد."} محموله پس از رسیدن به هاب مقصد به ذخیرهٔ جبهه اضافه می‌شود.</small>
+  </div>
+  <h3>شبکهٔ فعال کشور</h3>
+  <div className="rail-network-list">
+   {Object.entries(railways).filter(([,line])=>line.owner===p).map(([key,line])=><div key={key}><b>{title(line.from.split(":")[0],Number(line.from.split(":")[1]))} ↔ {title(line.to.split(":")[0],Number(line.to.split(":")[1]))}</b><small>سطح {line.level}/۳ · سلامت {line.hp}%</small></div>)}
+   {!Object.values(railways).some(line=>line.owner===p)&&<small>هنوز مسیر ریلی ساخته نشده است.</small>}
+  </div>
  </>}
  {Object.entries(c.jobs).filter(([,v])=>v.owner===p).map(([q,v])=><div className="line40" key={q}><button onClick={()=>at(q)}>{title(q.split(":")[0],+q.split(":")[1])} · {builds[v.kind]?.[0]??roles[v.kind]}</button><progress max={v.due-v.start} value={Math.max(0,now-v.start)}/>{Math.max(0,Math.ceil(v.due-now))} ساعت</div>)}
  </article>
