@@ -47,8 +47,4 @@ begin
    x:=jsonb_set(x,'{skillPoints}',to_jsonb((x->>'skillPoints')::int-1),true);
    c:=jsonb_set(c,array['armies',p,src],x,true);
    price:=10;
- elsif act='template' then$old$;
-  if position(old_text in f)=0 then raise exception 'manage40 marshal anchor missing'; end if;
-  f:=replace(f,old_text,new_text);
-  execute f;
-$manage$;
+ elsif act='template' then$new$;
