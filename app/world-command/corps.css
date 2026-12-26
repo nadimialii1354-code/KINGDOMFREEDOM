@@ -1,0 +1,29 @@
+.staff44 .slots44,.staff44 .stats44{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin-bottom:12px}
+.staff44 .slots44 button{overflow-wrap:anywhere;text-align:start}
+.staff44 .stats44 span{display:flex;flex-wrap:wrap;gap:6px;justify-content:space-between;font-size:12px;background:#1a3039;border-radius:6px;padding:8px;color:#c5d6df}
+.staff44 .stats44 b{color:#f3d097}
+.staff44 .toolbar44{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.staff44 .toolbar44 b{flex:1;color:#92e5ca}
+.staff44 .columns44{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.staff44 .columns44>div{background:#0b1c25;padding:12px;border-radius:8px;min-width:0}
+.staff44 .columns44 h3{margin:0 0 12px}
+.staff44 .columns44 input,.staff44 label select,.staff44 .division44,.staff44 .deploy44{display:block;width:100%;margin:5px 0}
+.staff44 .columns44 p{font-size:13px;line-height:1.9}
+.staff44 .division44{text-align:start}
+.staff44 summary{cursor:pointer;color:#a6e6d9;margin:10px 0;padding:5px 0}
+.staff44 .units44{display:grid;gap:4px;max-height:176px;overflow:auto;margin:8px 0}
+.staff44 .units44 button{text-align:start;font-size:13px}
+.staff44 .route44{padding:0;margin:6px 0;list-style:none}
+.staff44 .route44 li{display:flex;gap:8px;align-items:center;padding:5px;color:#ffd299;border-inline-start:2px dashed currentColor}
+.staff44 .route44 li[data-held=true]{color:#85e6c6;border-inline-start-style:solid}
+.staff44 .route44 li b{flex:1;font-size:13px;overflow-wrap:anywhere}
+.staff44 .route44 li span{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;border:1px solid currentColor}
+.world-shell .staff44 button.deploy44{padding:10px;font-weight:bold;background:#28705e;border:1px solid #6be4bd}
+@media(max-width:650px){
+ .staff44 .columns44{grid-template-columns:1fr}
+ .staff44 .slots44,.staff44 .stats44{grid-template-columns:1fr 1fr}
+ .world-shell .strategy40 nav{flex-wrap:nowrap;overflow-x:auto;flex-shrink:0}
+ .world-shell .strategy40 nav button{white-space:nowrap;flex-shrink:0}
+ .world-shell .strategy40 header,.world-shell .strategy40 footer{padding:7px 10px}
+ .world-shell .strategy40 article{padding:10px}
+}
