@@ -376,3 +376,20 @@
  .field-front-card{flex-basis:165px;padding:5px}
  .field-front-heading{align-items:flex-start;flex-direction:column;gap:2px}
 }
+
+
+/* Animated map rendering for supply railways, depots and trains. */
+.railway-layer{filter:drop-shadow(0 1px 1.5px #071219)}
+.rail-track-own{opacity:.96}
+.rail-track-other{opacity:.55}
+.rail-hub-marker{filter:drop-shadow(0 1px 3px #071219)}
+.rail-hub-light{animation:railHubPulse 1.8s ease-in-out infinite}
+.rail-train-sprite{filter:drop-shadow(0 2px 2px #081217)}
+.rail-train-headlight{animation:railHeadlight 1.1s ease-in-out infinite alternate}
+.rail-smoke circle{animation:railSmoke 1.8s ease-out infinite;transform-box:fill-box;transform-origin:center}
+.rail-smoke circle:nth-child(2){animation-delay:.35s}
+.rail-smoke circle:nth-child(3){animation-delay:.7s}
+.field-unit-supply{color:#79dcb4!important;font-size:8px!important}
+@keyframes railHubPulse{0%,100%{opacity:.55}50%{opacity:1}}
+@keyframes railHeadlight{from{opacity:.55}to{opacity:1}}
+@keyframes railSmoke{0%{opacity:.72;transform:translate(0,0) scale(.75)}100%{opacity:0;transform:translate(8px,-11px) scale(1.5)}}

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AirGroup, readiness, returningFlights, type Squadron } from "./AirGroup";
 import {Borders,CampaignPanel,edges,coastal,pair,type Campaign} from "./Campaign";
+import {RailwayLayer} from "./RailwayLayer";
 import {route,waterPoint,sailAt,departure} from "./seaRoutes";
 import dynamic from "next/dynamic";
 import type { TacticalEffect, TacticalUnit, TacticalUnitKind } from "./Tactical3DLayer";
@@ -506,7 +507,7 @@ function LiveTime({room}:{room:Room}){
  return <span className="campaign-time" dir="ltr">{String(Math.floor(h)%24).padStart(2,"0")}:{String(Math.floor(h%1*60)).padStart(2,"0")}</span>;
 }
 type Model="rifle"|"tank"|"at";
-type Soldier={site?:number;class?:string;owner:string;area:string;kind:Model;commander?:string;hp?:number;x:number;y:number;x0?:number;y0?:number;start:number;due:number};
+type Soldier={site?:number;class?:string;owner:string;area:string;kind:Model;commander?:string;hp?:number;supply?:number;x:number;y:number;x0?:number;y0?:number;start:number;due:number};
 const corps:Record<Model,string>={rifle:"پیاده‌نظام",tank:"تانک",at:"ضدتانک"};
 const fieldLabels:Record<string,string>={rifle:"پیاده‌نظام",tank:"تانک",at:"ضدتانک",guns:"توپخانه",aa:"ضدهوایی",mechanized:"مکانیزه"};
 const fieldIcons:Record<string,string>={rifle:"⚔",tank:"▰",at:"✥",guns:"◎",aa:"⌃",mechanized:"◈"};
@@ -716,7 +717,7 @@ function useMatch(){
       const request=(rpc:string)=>fetch(url+"/rest/v1/rpc/"+rpc,{method:"POST",
         headers:{apikey:api,"Content-Type":"application/json"},
         signal:AbortSignal.timeout(14000),
-        body:JSON.stringify({action,pin:code,ticket:key,nation,origin:shipPort||source,destination:target,amount:["offer","accept","market","construct","train","template","commander","marshal","design","service","aircraft","raid","strike","patrol","muster","build","speed","side","goal","order","armor","landing"].includes(action)?value:0,expected:room?.turn??-1,...((rpc==="world_field_v8"||rpc==="world_ocean_v7"||rpc==="world_command_v5"||rpc==="world_coalition_v6")?{base,city,tanks:xy?Math.round(xy[0]*(["design","template"].includes(action)?1:1000)):action==="order"?tanks:0,guns:xy?Math.round(xy[1]*(["design","template"].includes(action)?1:1000)):action==="order"?guns:0}:{}),...((rpc==="world_air_v3"||rpc==="world_fleet_v4")?{base,city}:{})})});
+        body:JSON.stringify({action,pin:code,ticket:key,nation,origin:shipPort||source,destination:target,amount:["offer","accept","market","construct","train","trainset","rail","dispatch","template","commander","marshal","design","service","aircraft","raid","strike","patrol","muster","build","speed","side","goal","order","armor","landing"].includes(action)?value:0,expected:room?.turn??-1,...((rpc==="world_field_v8"||rpc==="world_ocean_v7"||rpc==="world_command_v5"||rpc==="world_coalition_v6")?{base,city,tanks:xy?Math.round(xy[0]*(["design","template"].includes(action)?1:1000)):action==="order"?tanks:0,guns:xy?Math.round(xy[1]*(["design","template"].includes(action)?1:1000)):action==="order"?guns:0}:{}),...((rpc==="world_air_v3"||rpc==="world_fleet_v4")?{base,city}:{})})});
       let res=await request(!room||room.field?"world_field_v8":room.fleet?"world_ocean_v7":room.teams?"world_coalition_v6":room.comms?"world_command_v5":room.sea?"world_fleet_v4":room.zones?"world_air_v3":room.moves?"world_live_v2":"world_orders_v1");
       let data=await res.json();
       if(!room&&action==="join"&&data.message==="missing"){res=await request("world_ocean_v7");data=await res.json();}
@@ -1710,7 +1711,7 @@ export default function WorldCommandPage() {
     {room?.campaign&&Object.entries(room.campaign.subjects).map(([q,lord])=><strong key={q}>{shownName(q)} تسلیم شد · دولت تابع {shownName(lord)}</strong>)}
     <div className="ops-row"><strong>{room&&!room.moves?"اتاق کلاسیک":"فرماندهی زنده"} · ۲ تا ۶ نفر</strong>{room&&<button onClick={()=>net.setLobby(false)}>نقشه ×</button>}</div>
     {!room?<><button aria-expanded={gallery} onClick={()=>setGallery(!gallery)}>{gallery?"بازگشت به نیروهای زمینی":"⚓ نمایش سه‌بعدی ناوگان"}</button>{gallery?<ShipShow/>:<Unit3DPreview/>}<small>نبرد آنلاین هم‌زمان · کنترل مستقیم یگان‌ها · کشتی‌سازی و فرماندهی دریایی · رقابت تیمی یا همکاری مقابل رایانه. کشور خودت را انتخاب کن و لینک اتاق را برای دوستانت بفرست. برای ورود به نقشه، یک اتاق آنلاین بساز یا با کد دعوت دوستت وارد شو.</small><label>کشور شما<select value={net.nation} onChange={e=>net.setNation(e.target.value)}>{countries.map(c=><option key={c.name} value={c.name}>{shownName(c.name)}</option>)}</select></label>
-      <small>نسخه ۴۲ · فرماندهی پیشرفته، تلفات واقعی و خطوط مقدم</small>
+      <small>نسخه ۴۳ · راه‌آهن، قطارهای تدارکاتی و سوپلای هاب</small>
       <button className="gold" disabled={net.busy||!countries.length} onClick={()=>net.send("create")}>ساخت اتاق خصوصی</button>
       <label>کد دعوت<input dir="ltr" maxLength={12} value={net.pin} placeholder="۱۲ نویسه" onChange={e=>net.setPin(e.target.value.trim().toUpperCase())}/></label>
       <button disabled={net.busy||net.pin.length!==12||!countries.length} onClick={()=>net.send("join")}>پیوستن یا بازگشت به اتاق</button></>:<>
@@ -1850,6 +1851,7 @@ room?<div className="ops-bar">
             {relief&&<image href="/atlas/relief.webp" x="0" y="0" width="1200" height="600" preserveAspectRatio="none" pointerEvents="none" opacity={zoom>60?.27:.69} style={{mixBlendMode:"soft-light"}}/>}
             {water&&<g fill="none" pointerEvents="none" stroke="#6fc2de" strokeLinejoin="round">{rivers.map((path,i)=>zoom>=[1,4,9][i]?<path key={i} d={path} vectorEffect="non-scaling-stroke" strokeWidth={Math.min(2,.45+zoom*.07)/(1+i*.4)} opacity=".73"/>:null)}</g>}
             {room?.campaign&&borders&&zoom>=2&&<Borders countries={visibleCountries} room={room} selected={selected} site={site} view={mapView}/>}
+            {room?.campaign&&zoom>=1.5&&<RailwayLayer campaign={room.campaign} atlas={atlas} time={tacticalTime} px={1/zoom} player={room.me}/>}
             {room?.fronts?.length&&zoom>=2&&<g className="frontline-map-overlay" pointerEvents="none">{frontSegments.map(segment=><g key={segment.key}>
               <path d={`M${segment.x1} ${segment.y1}L${segment.x2} ${segment.y2}`} fill="none" stroke={segment.active?"#f06c5e":"#e8c77d"} strokeWidth={segment.active?2.8:2} strokeDasharray={segment.active?"5 2":"2 4"} strokeLinecap="round" vectorEffect="non-scaling-stroke" opacity={segment.active ? 0.95 : 0.72}/>
               <circle cx={(segment.x1+segment.x2)/2} cy={(segment.y1+segment.y2)/2} r="1.8" fill={segment.active?"#ff8a72":"#f1d99c"} stroke="#162a31" strokeWidth=".7" vectorEffect="non-scaling-stroke"/>
@@ -2177,7 +2179,7 @@ room?<div className="ops-bar">
           onClick={e=>{setFieldMode(true);setTheater(true);setOcean(false);toggleUnit(id,e.shiftKey||e.ctrlKey);}}
           onDragStart={e=>{e.dataTransfer.setData("text/plain",id);e.dataTransfer.effectAllowed="move";if(!chosen.includes(id))setTroops([id]);}}>
           <span className="field-unit-icon">{fieldIcons[key]??"⚔"}</span><b>{fieldLabels[key]??corps[u.kind]}</b>
-          <small>{siteTitle(u.area,u.site??0)}</small><em>{assigned?.name??"نیروی آزاد"}</em>
+          <small>{siteTitle(u.area,u.site??0)}</small><small className="field-unit-supply">تدارکات {Math.round(u.supply??100)}٪</small><em>{assigned?.name??"نیروی آزاد"}</em>
         </button>;
       })}
       {!playerFieldUnits.length&&<small>هنوز یگان میدانی ندارید؛ از «طراحی و آموزش» نیرو بسازید یا از پادگان مستقر کنید.</small>}
