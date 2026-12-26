@@ -40,7 +40,7 @@ export function AirGroup({wings,me,time,burn,slot,choose,service,money,busy}:{
   const canRepair=current.hp<100&&current.ready<=time;
   return <section className="air-hangar" aria-label="اسکادران‌های من">
     <div className="cp-line"><b>اسکادران پرواز</b>{burn>0&&<span>مصرف مخزن {burn}٪</span>}</div>
-    <div className="air-slots">{[1,2,3].map(i=>{
+    <div className="air-slots">{[1,2,3,4,5,6].map(i=>{
       const s=wings[me+":"+i]; if(!s)return null;
       const {fuel,status,wait}=readiness(s,time,burn);
       return <button key={i} aria-pressed={slot===i} onClick={()=>choose(i)}>

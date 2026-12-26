@@ -13,7 +13,7 @@ export type Campaign={
  subjects:Dict<string>;unrest:Dict<number>;policy:Dict<string>;designs:Dict<[number,number,number,string]>;
  leaders:Dict<[string,number]>;templates:Dict<[string,number,number,number]>;armies?:Dict<Dict<ArmyCommander>>;
 };
-type State=CoalitionState & {campaign?:Campaign;money?:number;fuel?:number;elapsed:number;zones?:Dict<[string|null,number,number?]>};
+type State=CoalitionState & {campaign?:Campaign;money?:number;fuel?:number;elapsed:number;zones?:Dict<[string|null,number,number?]>;wings?:Record<string,{hp:number;fuel:number;ready:number}>};
 const owner=(r:State,n:string,i:number)=>r.zones?.[n+":"+i]?.[0]??r.board[n]?.[0]??n;
 type Box={x:number;y:number;width:number;height:number};
 type MapProps={countries:{name:string;path:string;id:string}[];room:State;selected:string;site:number;view:Box};
@@ -83,6 +83,9 @@ export function CampaignPanel({room:r,selected:n,site:i,title,name,now,busy,note
  const unitFuel=unit==="tank"?2:unit==="mechanized"?1:0,unitAluminum=unit==="aa"?1:0;
  const trainCash=unitCash*count,trainSteel=unitSteel*count,trainFuel=unitFuel*count,trainAluminum=unitAluminum*count;
  const canTrain=(r.money??0)>=trainCash&&(stocks.manpower??0)>=count&&(stocks.steel??0)>=trainSteel&&(stocks.aluminum??0)>=trainAluminum&&(r.fuel??0)>=trainFuel;
+ const freeWingSlots=[4,5,6].filter(slot=>!r.wings?.[p+":"+slot]).length,jetMax=Math.max(1,Math.min(3,freeWingSlots)),jetCount=Math.min(count,jetMax);
+ const jetCash=22*jetCount,jetManpower=3*jetCount,jetSteel=4*jetCount,jetAluminum=3*jetCount,jetFuel=5*jetCount;
+ const canBuildJets=freeWingSlots>=jetCount&&(city.factory??0)>=1&&(r.money??0)>=jetCash&&(stocks.manpower??0)>=jetManpower&&(stocks.steel??0)>=jetSteel&&(stocks.aluminum??0)>=jetAluminum&&(r.fuel??0)>=jetFuel;
  const disabled=busy||!!r.winner||!!c.subjects[p];
  const at=(s:string)=>{const [q,j]=s.split(":");locate(q,+j);close()};
  return <div className="ops-shade" onClick={close}><section dir="rtl" className="strategy40" role="dialog" aria-label="مدیریت کشور" onClick={e=>e.stopPropagation()}>
@@ -124,7 +127,13 @@ export function CampaignPanel({room:r,selected:n,site:i,title,name,now,busy,note
   <button disabled={disabled||!label.trim()||pointsUsed>8} onClick={()=>send("design",unit,points[0],0,label,[points[1],points[2]])}>ثبت طرح · {pointsUsed} اعتبار{["ship","jet"].includes(unit)?" + ۳ آلومینیوم":""}</button>
   <p>{stats?"طرح فعال "+stats[3]+" · "+stats.slice(0,3).join(" / "):"تجهیزات استاندارد"}</p>
   </div><div><h3>{unit==="ship"?"ساخت در ناوگان":unit==="jet"?"تجهیز اسکادران‌ها":"آموزش در "+title(n,i)}</h3>
-  {["ship","jet"].includes(unit)?<p>{unit==="ship"?"طرح روی شناورهای جدید اعمال می‌شود. در ناوگان نوع کشتی را انتخاب کن.":"طرح، قدرت ضربه، دفاع و زمان پرواز اسکادران‌ها را تغییر می‌دهد."}</p>:<>
+  {unit==="ship"?<p>طرح روی شناورهای جدید اعمال می‌شود. در ناوگان نوع کشتی را انتخاب کن.</p>:unit==="jet"?<>
+   <label>تعداد اسکادران · {jetCount}<input aria-label="تعداد اسکادران" type="range" min={1} max={jetMax} value={jetCount} onChange={e=>setCount(+e.target.value)}/></label>
+   <button disabled={disabled||!own||!canBuildJets} onClick={()=>send("aircraft","jet",jetCount,i,n)}>ساخت اسکادران · {jetCash} اعتبار</button>
+   <small>هزینه: {jetCash} اعتبار + {jetManpower} نیروی انسانی + {jetSteel} فولاد + {jetAluminum} آلومینیوم + {jetFuel} سوخت</small>
+   <small>{(city.factory??0)>=1?"کارخانهٔ فعال است.":"برای تولید جنگنده ابتدا در این شهر کارخانه بساز."} · {freeWingSlots} جایگاه آزاد</small>
+   <p>اسکادران پس از ۱۲ ساعت آمادهٔ پرواز می‌شود؛ طرح ثبت‌شده روی آن اعمال خواهد شد.</p>
+  </>:<>
    <label>تعداد · {count}<input aria-label="تعداد آموزش" type="range" min={1} max={8} value={count} onChange={e=>setCount(+e.target.value)}/></label>
    <button disabled={disabled||!own||!!job||!canTrain} onClick={()=>send("train",unit,count,i,n)}>آموزش · {trainCash} اعتبار</button>
    <small>هزینه: {trainCash} اعتبار + {count} نیروی انسانی + {trainSteel} فولاد{trainFuel>0&&" + "+trainFuel+" سوخت"}{trainAluminum>0&&" + "+trainAluminum+" آلومینیوم"}</small>
