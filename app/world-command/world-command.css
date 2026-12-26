@@ -393,3 +393,207 @@
 @keyframes railHubPulse{0%,100%{opacity:.55}50%{opacity:1}}
 @keyframes railHeadlight{from{opacity:.55}to{opacity:1}}
 @keyframes railSmoke{0%{opacity:.72;transform:translate(0,0) scale(.75)}100%{opacity:0;transform:translate(8px,-11px) scale(1.5)}}
+
+
+/* Compact commander dock, direct frontline deployment and refined unit artwork. */
+.world-shell .ops-dock:has(.field-command-center){
+  width:min(1180px,calc(100% - 26px));
+  max-width:calc(100% - 26px);
+  max-height:min(24vh,210px);
+  min-height:0;
+  padding:7px 9px;
+  gap:5px;
+  align-items:stretch;
+  justify-content:flex-start;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  background:linear-gradient(145deg,rgba(8,27,36,.97),rgba(7,18,26,.95));
+  border:1px solid rgba(226,194,126,.72);
+  box-shadow:0 10px 36px #02080dcc, inset 0 1px #ffffff12;
+  backdrop-filter:blur(12px);
+}
+.world-shell .ops-dock:has(.field-command-center)>b{display:none}
+.field-command-center{gap:4px;min-height:0}
+.field-command-head{
+  display:grid;
+  grid-template-columns:minmax(150px,1fr) auto auto auto minmax(180px,235px);
+  align-items:center;
+  gap:6px;
+}
+.field-command-head>div:first-child{min-width:0}
+.field-command-head strong{font-size:12px}
+.field-command-head small{
+  display:block;
+  max-width:340px;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+  font-size:9px;
+}
+.field-command-head>button{
+  max-width:none;
+  padding:5px 8px!important;
+  font-size:9px!important;
+  white-space:nowrap;
+}
+.field-front-toggle[aria-pressed=true]{
+  background:linear-gradient(135deg,#71552b,#47391f)!important;
+  border-color:#f0d18b!important;
+  color:#fff0c9!important;
+  box-shadow:0 0 0 1px #e6c47a44,0 0 14px #d8ad5a33;
+}
+.field-front-toggle:disabled{opacity:.42;cursor:not-allowed}
+.field-roster-close{
+  background:linear-gradient(135deg,#663a34,#402824)!important;
+  border-color:#bb8272!important;
+  color:#ffe7dc!important;
+  font-weight:700!important;
+}
+.field-roster-open{
+  border-color:#d8bd7d!important;
+  background:linear-gradient(135deg,#344d42,#1b3030)!important;
+  color:#f5e7c5!important;
+  box-shadow:0 3px 12px #0008;
+}
+.field-new-commander{min-width:0;width:100%;justify-content:flex-end}
+.field-new-commander input{width:120px}
+.field-unit-roster{
+  max-height:56px;
+  flex:0 0 auto;
+  overflow-y:hidden;
+  padding:0 1px 3px;
+}
+.field-unit-card{
+  flex-basis:76px;
+  min-height:49px;
+  padding:3px 4px;
+  gap:1px;
+  background:linear-gradient(155deg,#1b3940,#10242c);
+  border-color:#647d75;
+  box-shadow:inset 0 1px #ffffff12,0 2px 5px #0005;
+}
+.field-unit-icon{
+  display:grid;
+  place-items:center;
+  width:32px;
+  height:27px;
+  border-radius:7px;
+  background:linear-gradient(145deg,#334c40,#152b2d);
+  border:1px solid #a58f61;
+  box-shadow:inset 0 1px #ffffff20,0 2px 5px #0006;
+}
+.field-unit-icon svg{
+  display:block;
+  width:30px;
+  height:25px;
+  filter:drop-shadow(0 1px 2px #0009);
+}
+.field-unit-card b{font-size:9px}
+.field-unit-card small{font-size:8px}
+.field-unit-card em{font-size:8px}
+.field-commander-roster{
+  max-height:82px;
+  overflow-y:hidden;
+  padding:0 1px 3px;
+}
+.field-commander-card{
+  flex-basis:186px;
+  min-height:62px;
+  grid-template-columns:43px minmax(0,1fr);
+  padding:4px 6px;
+  gap:2px 6px;
+  background:linear-gradient(135deg,#213a3e,#10242c 72%,#162a29);
+  border-color:#788778;
+  box-shadow:inset 0 1px #ffffff18,0 3px 8px #0006;
+}
+.field-commander-card.selected{
+  border-color:#f5d38a;
+  background:linear-gradient(135deg,#4b4934,#1a302e);
+  box-shadow:inset 0 0 0 1px #f0cf8866,0 0 13px #d8b66b2c;
+}
+.field-commander-face svg{width:40px;height:46px}
+.field-commander-info b{font-size:10px}
+.field-commander-info small{font-size:8px}
+.field-commander-select,.field-commander-order{
+  padding:3px 4px!important;
+  font-size:8px!important;
+}
+.field-commander-progression{display:none}
+.field-commander-card.selected .field-commander-progression{
+  display:grid;
+  gap:2px;
+  padding-top:3px;
+}
+.field-commander-record{display:none}
+.field-front-section{gap:3px;padding-top:3px}
+.field-front-heading strong{font-size:10px}
+.field-front-heading small{font-size:8px}
+.field-front-roster{
+  max-height:38px;
+  overflow-y:hidden;
+  padding:0 1px;
+}
+.field-front-card{
+  flex-basis:165px;
+  min-height:30px;
+  grid-template-columns:1fr auto;
+  align-items:center;
+  gap:3px;
+  padding:4px 6px;
+}
+.field-front-card small,.field-front-card em,.field-front-progress{display:none}
+.field-front-title{font-size:9px}
+.field-front-status{font-size:8px}
+.front-deploy-hit{cursor:crosshair;pointer-events:stroke}
+.world-shell .world-map-svg .site-flag circle{
+  filter:drop-shadow(0 2px 3px #06131a);
+  stroke-width:1.8;
+}
+.world-shell .world-map-svg .site-flag text{
+  paint-order:stroke;
+  stroke:#081a22;
+  stroke-width:2px;
+  stroke-linejoin:round;
+}
+.world-shell .world-map-svg .frontline-map-overlay path:not(.front-deploy-hit){
+  filter:drop-shadow(0 0 4px #f0c97888);
+}
+.world-shell .world-map-svg .world-frontline-attack{
+  stroke-width:3.8;
+  filter:drop-shadow(0 0 6px #df604c);
+}
+.world-shell .world-map-svg .world-frontline-defend{
+  stroke-width:3.5;
+  filter:drop-shadow(0 0 5px #5dbd9e);
+}
+@media(max-width:760px){
+  .world-shell .ops-dock:has(.field-command-center){
+    width:calc(100% - 12px);
+    max-width:calc(100% - 12px);
+    max-height:min(30vh,230px);
+    bottom:5px;
+    padding:5px;
+    gap:4px;
+  }
+  .field-command-head{
+    grid-template-columns:minmax(0,1fr) auto auto;
+    grid-template-rows:auto auto;
+    align-items:center;
+    gap:4px;
+  }
+  .field-command-head>div:first-child{grid-column:1/-1}
+  .field-command-head small{max-width:100%;font-size:8px}
+  .field-command-head>button{padding:4px 6px!important;font-size:8px!important}
+  .field-new-commander{grid-column:1/-1;justify-content:stretch}
+  .field-new-commander input{flex:1;width:0}
+  .field-unit-roster{max-height:49px}
+  .field-unit-card{flex-basis:68px;min-height:44px}
+  .field-commander-roster{max-height:72px}
+  .field-commander-card{
+    flex-basis:166px;
+    grid-template-columns:39px minmax(0,1fr);
+    padding:3px 5px;
+  }
+  .field-commander-face svg{width:37px;height:43px}
+  .field-front-roster{max-height:34px}
+}
