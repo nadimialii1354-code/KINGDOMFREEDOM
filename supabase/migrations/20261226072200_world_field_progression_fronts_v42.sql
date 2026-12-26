@@ -20,7 +20,7 @@ select pg_get_functiondef(p.oid) into f
   if position(old_text in f)=0 then raise exception 'world_field_v8 first action allowlist anchor missing'; end if;
   f:=replace(f,old_text,new_text);
 
-  old_text := $old$if action in ('offer','accept','canceldeal','stance','construct','train','design','policy','market','declare','truce','tradepact','alliance','template','commander','marshal') then$new$;
+  old_text := $old$if action in ('offer','accept','canceldeal','stance','construct','train','design','policy','market','declare','truce','tradepact','alliance','template','commander','marshal') then$old$;
   new_text := $new$if action in ('offer','accept','canceldeal','stance','construct','train','design','policy','market','declare','truce','tradepact','alliance','template','commander','marshal','upgrade') then$new$;
   if position(old_text in f)=0 then raise exception 'world_field_v8 manage40 dispatch anchor missing'; end if;
   f:=replace(f,old_text,new_text);
@@ -115,7 +115,7 @@ select pg_get_functiondef(p.oid) into f
   f:=replace(f,old_text,new_text);
 
   old_text := $old$       end if;
-       if r.campaign->'stance'->>p='rush' then$new$;
+       if r.campaign->'stance'->>p='rush' then$old$;
   new_text := $new$       end if;
        defense_damage:=greatest(5,defense_damage-defense_skill*5);
        if r.campaign->'stance'->>p='rush' then$new$;
