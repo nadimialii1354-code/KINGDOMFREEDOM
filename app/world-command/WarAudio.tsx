@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 
 export type WarAudioEvent =
   | "select-ground" | "move-ground" | "attack-ground" | "retreat-ground" | "battle-ground"
@@ -407,17 +407,17 @@ export function WarAudioPanel() {
     setVoiceVolume(updated.voiceVolume);
   };
 
-  const panelStyle: React.CSSProperties = {
+  const panelStyle: CSSProperties = {
     position: "fixed", left: 14, bottom: 14, zIndex: 80, width: 238,
     padding: 12, borderRadius: 9, border: "1px solid #8a754b",
     background: "linear-gradient(145deg,#1b2b2a,#0a151d)", color: "#e8e0c9",
     boxShadow: "0 12px 34px #000b", fontFamily: "Arial,sans-serif",
   };
-  const rowStyle: React.CSSProperties = {
+  const rowStyle: CSSProperties = {
     display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8,
     fontSize: 11, padding: "5px 0", borderBottom: "1px solid #ffffff18",
   };
-  const rangeStyle: React.CSSProperties = { width: 94, accentColor: "#d7b86e" };
+  const rangeStyle: CSSProperties = { width: 94, accentColor: "#d7b86e" };
 
   return (
     <div style={{ position: "fixed", left: 14, bottom: 14, zIndex: 80, fontFamily: "Arial,sans-serif" }}>
