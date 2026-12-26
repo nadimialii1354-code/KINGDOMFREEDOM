@@ -333,7 +333,9 @@ function buildCountries(topology: Topology): Country[] {
       if(Math.abs(delta)>180){
         const adjustedLon=curr[0]+(delta>180?-360:360);
         const edge=prev[0]>=0?180:-180;
-        const t=(edge-prev[0])/(adjustedLon-prev[0]);
+        // Both endpoints may denote the very same meridian (+180 / -180).
+        const span=adjustedLon-prev[0];
+        const t=Math.abs(span)<1e-8 ? .5 : Math.max(0,Math.min(1,(edge-prev[0])/span));
         const lat=prev[1]+(curr[1]-prev[1])*t;
         chunks[chunks.length-1].push([edge,lat]);
         chunks.push([[-edge,lat]]);
@@ -566,7 +568,7 @@ function FieldLayer({room,px,ids,toggle,active,zoom,visual=true}:{zoom:number;ro
  })}</g>
 }
 
-function NavalLayer({room,zoom,px,open,selected,inspect}:{room:Room;zoom:number;px:number;open:boolean;selected:string;inspect:(id:string,s:Ship)=>void}){
+function NavalLayer({room,zoom,px,open,selected,inspect,threeD}:{threeD:boolean;room:Room;zoom:number;px:number;open:boolean;selected:string;inspect:(id:string,s:Ship)=>void}){
  const time=useHours(room),slots=new Map<string,number>();
  const size=Math.max(.6,Math.min(1.6,miniatureScale(zoom)*.91));
  return <g>{Object.entries(room.fleet??{}).map(([id,s])=>{
@@ -585,7 +587,7 @@ function NavalLayer({room,zoom,px,open,selected,inspect}:{room:Room;zoom:number;
     <g className="vessel-piece" transform={`translate(${a} ${b}) scale(${px*size}) translate(${f===1?((slot%5+1)>>1)*(slot%5%2?1:-1)*59:0} ${f===1?-38-37*Math.floor(slot/5):0})`}
       pointerEvents={open&&canPick&&!sunk?"all":"none"} style={{cursor:open&&canPick&&!sunk?"pointer":"default"}} onPointerDown={e=>e.stopPropagation()} onClick={e=>{e.stopPropagation();if(canPick&&!sunk)inspect(id,s)}}>
       <title>{shipbook[s.kind][0]} · {admirals[s.capt]} · {docked?s.port:waters[s.zone][0]} · سلامت {Math.round(hp)}٪ {sunk?"· غرق‌شده":""}</title>
-      <ShipIcon kind={s.kind} color={banner(room,s.owner)} dx={pos.dx} dy={pos.dy} moving={f<1&&!!room.rate&&!sunk} chosen={selected===id}/>
+      {threeD&&(f<1||(!open&&!docked))?<circle r="24" fill="transparent" stroke={selected===id?"#ffd98b":"none"}/>:<ShipIcon kind={s.kind} color={banner(room,s.owner)} dx={pos.dx} dy={pos.dy} moving={f<1&&!!room.rate&&!sunk} chosen={selected===id}/>}
       {hp<100&&<g pointerEvents="none"><rect x="-20" y="34" width="40" height="3.5" rx="1.5" fill="#0b171d"/><rect x="-20" y="34" width={40*hp/100} height="3.5" rx="1.5" fill={sunk?"#7d8791":hp<30?"#f87171":hp<65?"#fbbf24":"#5bd6a7"}/></g>}
     </g>
   </g>
@@ -618,7 +620,7 @@ function Paths({room,points,px,atlas,zoom,threeD=false}:{zoom:number;atlas:Atlas
     <path fill="none" d={trip?.path??("M"+a[0]+" "+a[1]+"L"+b[0]+" "+b[1])} stroke="#0a171b" strokeWidth={5*px}/>
     <path fill="none" d={trip?.path??("M"+a[0]+" "+a[1]+"L"+b[0]+" "+b[1])} stroke={color} strokeDasharray={8*px+" "+5*px} strokeWidth={2.5*px}/>
     <g transform={"translate("+x+" "+y+") scale("+px+")"}>
-     {bySea&&!m.fighting?<g transform={"scale("+size*.92+")"}><ShipIcon kind={m.kind==="landing"?"cargo":"war"} color={color} dx={sea?.dx??1} dy={sea?.dy??0} moving={!!room.rate}/></g>:!threeD&&(isGround?<g transform={"scale("+(b[0]<a[0]?-size:size)+" "+size+") translate("+(firing?-40:0)+" 0)"}>
+     {bySea&&!m.fighting?!threeD&&<g transform={"scale("+size*.92+")"}><ShipIcon kind={m.kind==="landing"?"cargo":"war"} color={color} dx={sea?.dx??1} dy={sea?.dy??0} moving={!!room.rate}/></g>:!threeD&&(isGround?<g transform={"scale("+(b[0]<a[0]?-size:size)+" "+size+") translate("+(firing?-40:0)+" 0)"}>
        {models.slice(0,Math.min(m.units,4)).map((k,i)=><g key={i} transform={"translate("+(-i*43)+" "+(i%2*19)+")"}><Figure color={color} kind={k} shoot={firing} walking={!m.fighting&&!!room.rate}/></g>)}
      </g>:flying?<g transform={"rotate("+Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI+")"}><path d="M-46 0L-13 0" stroke={color} strokeWidth="2" strokeDasharray="5 4" opacity=".78"/><ellipse cx="0" cy="0" rx="19" ry="13" fill={color} opacity=".09"/><path d="M18 0L9 -2L3 -14L-1 -14L0 -3L-13 -8L-16 -5L-7 0L-16 5L-13 8L0 3L-1 14L3 14L9 2Z" fill={color} stroke="#0e1b24" strokeWidth="1.5" strokeLinejoin="round"/><path d="M4 0L11 0" stroke="#d8f2f3" strokeWidth="2" strokeLinecap="round"/><path d="M-8 -4L-4 0L-8 4" fill="none" stroke="#e9f1d7" strokeWidth="1"/></g>:m.fighting?<circle r="25" fill="#db683442" stroke="#ffd69a" strokeWidth="2"/>:<path d="M10 0L-6 -6L-3 0L-6 6Z" fill={color} stroke="#131f23" transform={"rotate("+Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI+")"}/>)}
      <g transform={isGround?"translate(0 "+(-38*size+10)+")":undefined}>
@@ -946,6 +948,7 @@ export default function WorldCommandPage() {
     const rect=frame.current!.getBoundingClientRect();
     return [600+pan.x+(x-rect.left-rect.width/2)*px,300+pan.y+(y-rect.top-rect.height/2)*px];
   };
+  const [ocean,setOcean]=useState(false);
   const [fieldMode,setFieldMode]=useState(false),[troops,setTroops]=useState<string[]>([]),[batch,setBatch]=useState(1);
   const [box,setBox]=useState<number[]|null>(null);
   const chosen=troops.filter(id=>room?.field?.[id]?.owner===room?.me&&!!room?.field?.[id]);
@@ -959,19 +962,22 @@ export default function WorldCommandPage() {
         const moving=tacticalTime<u.due,f=moving?Math.max(0,Math.min(1,(tacticalTime-u.start)/(u.due-u.start))):1;
         const sx=u.x0??u.x,sy=u.y0??u.y,x=sx+(u.x-sx)*f,y=sy+(u.y-sy)*f,key=u.x+","+u.y;
         const slot=stack.get(key)??0;stack.set(key,slot+1);
-        const count=counts.get(key)??1,columns=Math.min(5,count),dx=(slot%columns-(columns-1)/2)*27,dy=-Math.floor(slot/columns)*23;
+        const count=counts.get(key)??1,columns=Math.min(6,count-6*Math.floor(slot/6));
+        const spacing=Math.min(miniatureScale(zoom),count>12?1:count>4?1.24:1.88);
+        const dx=(slot%6-(columns-1)/2)*56*spacing,dy=(-31-57*Math.floor(slot/6))*spacing;
         const dxMove=u.x-sx,dyMove=u.y-sy,heading=moving?Math.atan2(-dxMove,-dyMove):0;
         const kind:TacticalUnitKind=u.kind==="tank"?"tank":u.kind==="at"?"antiTank":"infantry";
-        units.push({id:"field:"+id,kind,x:x+dx*px,y:y+dy*px,heading,color:banner(room,u.owner),selected:chosen.includes(id),moving,scale,health:u.hp??100});
+        units.push({id:"field:"+id,kind,x:x+dx*px,y:y+dy*px,heading,color:banner(room,u.owner),selected:chosen.includes(id),moving,scale:spacing*.89,health:u.hp??100});
       }
     }
     for(const [id,ship] of Object.entries(room.fleet??{})){
       if(ship.zone<0||!waters[ship.zone])continue;
       const trip=route(departure(ship),ship.zone);if(!trip)continue;
       const f=ship.ready<=tacticalTime?1:Math.max(0,Math.min(1,(tacticalTime-ship.start)/(ship.ready-ship.start)));
+      if(f===1&&ocean&&theater)continue;
       const pos=sailAt(trip,f);
       const kind:TacticalUnitKind=ship.kind==="carrier"?"carrier":ship.kind==="sub"?"sub":ship.kind==="cargo"?"cargo":"ship";
-      units.push({id:"fleet:"+id,kind,x:pos.x,y:pos.y,heading:Math.atan2(-pos.dx,-pos.dy),color:banner(room,ship.owner),moving:f<1&&!ship.sunk,scale:Math.min(1.4,scale*1.08),health:ship.hp??100,destroyed:!!ship.sunk});
+      units.push({id:"fleet:"+id,kind,x:pos.x,y:pos.y,heading:Math.atan2(-pos.dx,-pos.dy),color:banner(room,ship.owner),moving:f<1&&!ship.sunk&&!!room.rate,scale:Math.min(1.07,scale*.76),health:ship.hp??100,destroyed:!!ship.sunk});
     }
     for(const [id,m] of Object.entries(room.moves??{})){
       const start=atlas[m.src]?.[m.base??0],finish=atlas[m.dst]?.[m.city??0],bySea=navalTask(m.kind);
@@ -994,7 +1000,7 @@ export default function WorldCommandPage() {
         color:banner(room,j.owner),moving:!!room.rate,altitude:j.orbit?44:35,health:j.hp,bank:j.orbit?.35:0,scale:Math.min(1.35,scale*.95)});
     }
     return units.map(u=>({...u,scale:(u.scale??1)*px,altitude:(u.altitude??0)*px}));
-  },[room,tacticalTime,fieldMode,zoom,chosen,atlas,points,px]);
+  },[room,tacticalTime,fieldMode,zoom,chosen,atlas,points,px,ocean,theater]);
   const tacticalEffects=useMemo<TacticalEffect[]>(()=>{
     if(!room?.turn||!room.rate)return [];
     const effects:TacticalEffect[]=[];
@@ -1005,7 +1011,7 @@ export default function WorldCommandPage() {
     }
     const activeShips=Object.values(room.fleet??{}).filter(ship=>ship.zone>=0&&ship.ready<=tacticalTime&&!ship.sunk&&(ship.hp??100)>0);
     for(const zone of new Set(activeShips.map(ship=>ship.zone))){
-      const group=activeShips.filter(ship=>ship.zone===zone),attacker=group.find(ship=>group.some(other=>!allied(room,ship.owner,other.owner)));
+      const group=activeShips.filter(ship=>ship.zone===zone),attacker=group.find(ship=>group.some(other=>!allied(room,ship.owner,other.owner)&&(!room.campaign||room.campaign.wars[pair(ship.owner,other.owner)]<=tacticalTime)));
       if(attacker&&waters[zone])effects.push({id:"naval-zone:"+zone,kind:"naval",x:waters[zone][1],y:waters[zone][2],heading:0,color:banner(room,attacker.owner),intensity:Math.min(3,Math.max(1,group.length))});
     }
     for(const [id,m] of Object.entries(room.moves??{})){
@@ -1310,7 +1316,7 @@ export default function WorldCommandPage() {
     setCommanders(prev=>prev.map(v=>v.id===c.id?{...v,airTarget:"",order:"attack",frontCountry:selected,positionCountry:fleet.base,route:[fleet.base,selected],leg:0,voyage:fleet.travel+1}:v));
     setTradeMessage("کاروان "+c.name+" در مسیر ساحل است.");
   }
-  const [ocean,setOcean]=useState(false),[captain,setCaptain]=useState(0),[waterZone,setWaterZone]=useState(0);
+  const [captain,setCaptain]=useState(0),[waterZone,setWaterZone]=useState(0);
   const [vessel,setVessel]=useState(""),[portChoice,setPortChoice]=useState("");
   const ports=room?.fleet?Object.keys(room.board).filter(n=>room.board[n][0]===room.me&&sector[n]!=null):[];
   const port=ports.includes(portChoice)?portChoice:ports[0]??"";
@@ -1831,7 +1837,7 @@ room?<div className="ops-bar">
     {(zoom>=5||i===waterZone)&&<text fill={color} fontSize="11" textAnchor="middle" y="26" stroke="#0b2637" strokeWidth="3" paintOrder="stroke">{n}</text>}
    </g>
  })}
- <NavalLayer room={room} zoom={zoom} px={px} open={ocean&&theater} selected={vessel} inspect={(id,s)=>{
+ <NavalLayer threeD={show3DUnits&&threeReady} room={room} zoom={zoom} px={px} open={ocean&&theater} selected={vessel} inspect={(id,s)=>{
     if(s.ready>room.elapsed){net.setNote("شناور هنوز در مسیر است.");return;}
     if(s.owner!==room.me){setRaidId(id);openAir("raid");return;}
     if(s.kind==="cargo"){net.setSource(s.port);net.setBase(0);setTask("landing");setOcean(false);net.setNote("شهر مقصد را انتخاب کن.");return;}
