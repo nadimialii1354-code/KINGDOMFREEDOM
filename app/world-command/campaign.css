@@ -29,3 +29,55 @@
 .world-shell .strategy40{width:min(810px,100%);min-width:0}
 .strategy40 nav,.strategy40 article,.strategy40 header,.strategy40 footer{min-width:0}
 .strategy40 .grid40>*{min-width:0}
+
+
+/* Railway construction, supply hubs and logistics dispatch panel. */
+.rail-panel-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px;border:1px solid #49665e;border-radius:10px;background:linear-gradient(135deg,#172f35,#10232a)}
+.rail-panel-head h3{margin:0 0 4px;color:#f1d79d}
+.rail-panel-head p{margin:0;color:#b9c9c2;font-size:10px;line-height:1.6}
+.rail-stock-pill{flex:0 0 auto;display:grid;min-width:68px;padding:7px 9px;text-align:center;border-radius:8px;background:#0a1b22;border:1px solid #55796a}
+.rail-stock-pill b{font-size:19px;color:#78dfb4;line-height:1.1}
+.rail-stock-pill small{font-size:8px;color:#b5c8bf}
+.rail-hub-summary{display:flex;align-items:center;gap:9px;padding:8px;border:1px solid #5a716b;border-radius:9px;background:#142a30}
+.rail-hub-icon{width:38px;height:38px;display:grid;place-items:center;border-radius:9px;background:linear-gradient(145deg,#315e56,#172e34);color:#e9ce8c;font-size:26px}
+.rail-hub-summary>div:nth-child(2){display:grid;gap:3px;min-width:0;flex:1}
+.rail-hub-summary b{font-size:11px;color:#f0e3c6}
+.rail-hub-summary small{font-size:9px;color:#b7c8c0}
+.rail-hub-summary>strong{font-size:13px;color:#7ee1b7;direction:ltr}
+.rail-neighbor-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.rail-neighbor-grid button{display:grid;gap:4px;min-width:0;padding:8px;text-align:right;border:1px solid #526a63;border-radius:8px;background:linear-gradient(145deg,#1b353b,#12262c);color:#eee4cf;font:inherit;cursor:pointer}
+.rail-neighbor-grid button:disabled{opacity:.42;cursor:default}
+.rail-neighbor-grid button b{font-size:10px;color:#f0d08b}
+.rail-neighbor-grid button span{font-size:10px}
+.rail-neighbor-grid button small,.rail-neighbor-grid button em{font-size:8px;color:#b7c8c0;font-style:normal}
+.rail-production-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px;border:1px solid #526a63;border-radius:8px;background:#142a30}
+.rail-production-row>div{display:grid;gap:3px}
+.rail-production-row b{font-size:10px;color:#e9d7ad}
+.rail-production-row small{font-size:8px;color:#b7c8c0}
+.rail-production-row button,.rail-dispatch-box>button{padding:7px 10px;border:1px solid #7e9b78;border-radius:7px;background:linear-gradient(135deg,#366a5b,#21463f);color:#f2e7d0;font:inherit;font-size:9px;font-weight:700;cursor:pointer}
+.rail-production-row button:disabled,.rail-dispatch-box>button:disabled{opacity:.4;cursor:default}
+.rail-train-list{display:grid;gap:4px}
+.rail-train-row{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:7px;background:#10242b;border:1px solid #344e51}
+.rail-mini-train{display:grid;place-items:center;width:30px;height:25px;border-radius:6px;background:#244b49;color:#f0d28c;font-size:18px}
+.rail-train-row>div{display:grid;gap:2px;flex:1;min-width:0}
+.rail-train-row b{font-size:9px;color:#eee2c7}
+.rail-train-row small{font-size:8px;color:#b7c8c0}
+.rail-train-row strong{font-size:9px;color:#7edeb5;white-space:nowrap}
+.rail-dispatch-box{display:grid;gap:8px;padding:9px;border:1px solid #5b746a;border-radius:9px;background:linear-gradient(145deg,#172f36,#0e2229)}
+.rail-dispatch-box label{display:grid;gap:4px;color:#d9e1d9;font-size:9px}
+.rail-dispatch-box select{width:100%;min-width:0;padding:7px;border:1px solid #4d6963;border-radius:6px;background:#0d2026;color:#f1e5cc;font:inherit;font-size:10px}
+.rail-dispatch-box input[type=range]{width:100%;accent-color:#d7b36c}
+.rail-dispatch-box>button{min-height:34px;font-size:10px}
+.rail-dispatch-box>small{font-size:8px;line-height:1.6;color:#b7c8c0}
+.rail-network-list{display:grid;gap:4px}
+.rail-network-list>div{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:6px 8px;border-radius:6px;background:#10242b;border:1px solid #344e51}
+.rail-network-list b{font-size:9px;color:#e9d8b2}
+.rail-network-list small{font-size:8px;color:#b7c8c0;white-space:nowrap}
+@media(max-width:620px){
+ .rail-panel-head{align-items:flex-start}
+ .rail-panel-head p{font-size:9px}
+ .rail-neighbor-grid{grid-template-columns:1fr}
+ .rail-production-row{align-items:flex-start;flex-direction:column}
+ .rail-production-row button{width:100%}
+ .rail-network-list>div{align-items:flex-start;flex-direction:column}
+}
