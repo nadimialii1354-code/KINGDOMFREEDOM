@@ -336,3 +336,43 @@
  .field-commander-face svg{width:42px;height:48px}
  .world-shell .online-economy{font-size:9px;gap:2px;padding:2px 4px}
 }
+
+
+/* Commander progression, battle losses and interactive land fronts. */
+.field-commander-progression{grid-column:1/-1;display:grid;gap:4px;min-width:0;padding-top:5px;border-top:1px solid #ffffff20}
+.field-commander-xp{display:flex;align-items:center;justify-content:space-between;gap:5px;min-width:0}
+.field-commander-xp b{font-size:10px;color:#f0d294}
+.field-commander-xp span{font-size:8px;color:#c1c9bd;white-space:nowrap}
+.field-xp-track{height:4px;width:100%;overflow:hidden;border-radius:99px;background:#081820}
+.field-xp-track span{display:block;height:100%;border-radius:99px;background:#d9b66f;transition:width .2s ease}
+.field-commander-record{font-size:8px;color:#b6c7bf}
+.field-skill-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;min-width:0}
+.field-skill-button{display:flex;align-items:center;justify-content:center;gap:2px;min-width:0;padding:4px 2px;border:1px solid #63786e;border-radius:5px;background:#243b40;color:#e9e0cb;font:inherit;font-size:8px;white-space:nowrap;cursor:pointer}
+.field-skill-button b{color:#f0d18c;font-size:10px}
+.field-skill-button:disabled{opacity:.43;cursor:default}
+.field-front-section{display:grid;gap:5px;min-width:0;padding-top:5px;border-top:1px solid #8a9d8c55}
+.field-front-heading{display:flex;align-items:center;justify-content:space-between;gap:7px}
+.field-front-heading strong{font-size:11px;color:#f0d093}
+.field-front-heading small{font-size:9px;color:#b6c6bd}
+.field-front-roster{display:flex;align-items:stretch;gap:5px;min-width:0;overflow-x:auto;overscroll-behavior-x:contain;padding:2px 1px 5px;scrollbar-width:thin;scrollbar-color:#65796c #10242c}
+.field-front-card{flex:0 0 190px;display:grid;align-content:start;gap:3px;min-width:0;padding:6px;text-align:right;background:linear-gradient(145deg,#1c333b,#10242c);border:1px solid #786a52;border-radius:7px;color:#eee5d2;font:inherit;cursor:pointer}
+.field-front-card:active{border-color:#f0cf88}
+.field-front-title{font-size:10px;font-weight:700;color:#f1d69c}
+.field-front-status{font-size:9px;color:#e6c97e}
+.field-front-status.active{color:#ff9a83}
+.field-front-progress{height:5px;background:#081820;border-radius:99px;overflow:hidden}
+.field-front-progress i{display:block;height:100%;background:#e5c176;border-radius:99px}
+.field-front-card small{font-size:8px;color:#bdcbc3}
+.field-front-card em{font-size:8px;font-style:normal;color:#e8c77d}
+.field-front-empty{font-size:9px;color:#b6c8c0}
+.field-loss-report{font-size:9px;color:#efb08d}
+.frontline-map-overlay{filter:drop-shadow(0 1px 2px #071219)}
+@media(max-width:760px){
+ .field-commander-progression{gap:3px;padding-top:3px}
+ .field-commander-xp b{font-size:9px}
+ .field-commander-xp span{font-size:7px}
+ .field-commander-record{font-size:7px}
+ .field-skill-button{font-size:7px;padding:4px 1px}
+ .field-front-card{flex-basis:165px;padding:5px}
+ .field-front-heading{align-items:flex-start;flex-direction:column;gap:2px}
+}
