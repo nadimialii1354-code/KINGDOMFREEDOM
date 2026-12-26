@@ -9,6 +9,7 @@ import {route,waterPoint,sailAt,departure} from "./seaRoutes";
 import dynamic from "next/dynamic";
 import type { TacticalEffect, TacticalUnit, TacticalUnitKind } from "./Tactical3DLayer";
 import "./world-command.css";
+import { WarAudioPanel, emitWarAudio } from "./WarAudio";
 import { ShipIcon, ShipShow, MapRadio } from "./NavyView";
 import { OperationsRoom, allied, banner, teamName, pointsFor, type CoalitionState } from "./OperationsRoom";
 
@@ -1079,7 +1080,31 @@ export default function WorldCommandPage() {
     }
     return effects;
   },[room,tacticalTime,atlas,points]);
-  const toggleUnit=(id:string,add:boolean)=>{setTroops(add?chosen.includes(id)?chosen.filter(k=>k!==id):[...chosen,id]:[id]);net.setNote("")};
+  const heardAudioEffects=useRef<Set<string>>(new Set());
+  const movingAudioUnits=useRef<Set<string>>(new Set());
+  useEffect(()=>{
+    for(const effect of tacticalEffects){
+      if(heardAudioEffects.current.has(effect.id))continue;
+      heardAudioEffects.current.add(effect.id);
+      if(effect.kind==="air")emitWarAudio(effect.impact?"air-impact":"air-fire");
+      else if(effect.kind==="naval")emitWarAudio(effect.impact?"naval-impact":"naval-fire");
+      else emitWarAudio(effect.impact?"ground-impact":"ground-fire");
+    }
+    if(heardAudioEffects.current.size>160)heardAudioEffects.current=new Set(Array.from(heardAudioEffects.current).slice(-80));
+  },[tacticalEffects]);
+  useEffect(()=>{
+    const next=new Set<string>();
+    for(const unit of tacticalUnits){
+      if(!unit.moving)continue;
+      next.add(unit.id);
+      if(movingAudioUnits.current.has(unit.id))continue;
+      if(unit.kind==="fighter")emitWarAudio("air-pass");
+      else if(["ship","carrier","sub","cargo"].includes(unit.kind))emitWarAudio("naval-move");
+      else emitWarAudio("move-ground");
+    }
+    movingAudioUnits.current=next;
+  },[tacticalUnits]);
+  const toggleUnit=(id:string,add:boolean)=>{setTroops(add?chosen.includes(id)?chosen.filter(k=>k!==id):[...chosen,id]:[id]);net.setNote("");emitWarAudio("select-ground")};
   useEffect(()=>{setTroops([]);setFieldMode(false);setBox(null);setSelectedArmyCommander("");setNewMarshalName("");},[room?.pin,!!room?.turn]);
   const startMapDrag=(e:React.PointerEvent<HTMLDivElement>)=>{
     if(e.button!==0||(e.target as Element).closest(".command-pocket,.field-piece,.war-log,button,input,select"))return;
@@ -1188,7 +1213,7 @@ export default function WorldCommandPage() {
   };
   const createCommander=()=>{if(commanders.length>=12){setTradeMessage("حداکثر ۱۲ فرمانده مجاز است.");return;}if(treasury<200){setTradeMessage("برای استخدام فرمانده ۲۰۰ خزانه لازم است.");return;}const name=commanderName.trim()||"فرمانده جدید";setTreasury(v=>v-200);setCommanders(prev=>[...prev,{id:"cmd-"+Date.now()+"-"+Math.random().toString(36).slice(2,7),name,units:emptyUnits(),frontCountry:"",order:"reserve"}]);setTradeMessage("فرمانده "+name+" استخدام شد.");};
   const recruitUnit=(id:string)=>{const spec=unitCatalog[unitToRecruit],c=commanders.find(x=>x.id===id);if(!c)return;if(commanderSize(c)>=15){setTradeMessage("ظرفیت فرمانده ۱۵ یگان است و تکمیل شده.");return;}const e=economyByCountry[player]??makeEconomy(player);if(treasury<spec.cost||e.manpower<spec.manpower||e.steel<spec.steel||e.oil<spec.oil||e.aluminum<spec.aluminum){setTradeMessage("منابع کافی نیست: "+spec.cost+" خزانه، "+spec.manpower+" نیروی انسانی، "+spec.steel+" فولاد، "+spec.oil+" نفت، "+spec.aluminum+" آلومینیوم.");return;}setTreasury(v=>v-spec.cost);setEconomyByCountry(prev=>{const x=prev[player]??e;return {...prev,[player]:{...x,manpower:x.manpower-spec.manpower,steel:x.steel-spec.steel,oil:x.oil-spec.oil,aluminum:x.aluminum-spec.aluminum}};});setCommanders(prev=>prev.map(x=>x.id===id?{...x,units:{...x.units,[unitToRecruit]:x.units[unitToRecruit]+1}}:x));setTradeMessage(spec.label+" به فرمانده اضافه شد.");};
-  const issueCommanderOrder=(id:string,order:Commander["order"],front:string)=>{if(order!=="reserve"&&!front){setTradeMessage("کشور مرزی را انتخاب کنید.");return;}if(order==="attack"&&!atWarWith.includes(front)){setTradeMessage("برای حمله ابتدا اعلام جنگ کنید.");return;}const currentBase=commanders.find(c=>c.id===id)?.positionCountry||player;const origin=conqueredCountries.includes(currentBase)?currentBase:player;const route=order==="attack"&&!separated(origin,front)?findCountryRoute(countries,origin,front):[];if(order==="attack"&&!route.length){setTradeMessage("مسیر زمینی پیوسته نیست. از فرماندهی دریایی و گزینهٔ پیاده‌سازی استفاده کنید.");return;}setCommanders(prev=>prev.map(c=>c.id===id?{...c,leg:0,voyage:undefined,airTarget:"",order,dig:0,frontCountry:order==="reserve"?"":front,route,positionCountry:order==="reserve"?"":order==="defend"?front:origin}:c));setTradeMessage(order==="reserve"?"نیروها در احتیاط قرار گرفتند.":order==="defend"?"دستور دفاع صادر شد.":"مسیر پیشروی ثبت شد؛ یگان‌ها از فردای بازی حرکت می‌کنند.");};
+  const issueCommanderOrder=(id:string,order:Commander["order"],front:string)=>{if(order!=="reserve"&&!front){setTradeMessage("کشور مرزی را انتخاب کنید.");return;}if(order==="attack"&&!atWarWith.includes(front)){setTradeMessage("برای حمله ابتدا اعلام جنگ کنید.");return;}const currentBase=commanders.find(c=>c.id===id)?.positionCountry||player;const origin=conqueredCountries.includes(currentBase)?currentBase:player;const route=order==="attack"&&!separated(origin,front)?findCountryRoute(countries,origin,front):[];if(order==="attack"&&!route.length){setTradeMessage("مسیر زمینی پیوسته نیست. از فرماندهی دریایی و گزینهٔ پیاده‌سازی استفاده کنید.");return;}setCommanders(prev=>prev.map(c=>c.id===id?{...c,leg:0,voyage:undefined,airTarget:"",order,dig:0,frontCountry:order==="reserve"?"":front,route,positionCountry:order==="reserve"?"":order==="defend"?front:origin}:c));emitWarAudio(order==="attack"?"attack-ground":order==="reserve"?"retreat-ground":"move-ground");setTradeMessage(order==="reserve"?"نیروها در احتیاط قرار گرفتند.":order==="defend"?"دستور دفاع صادر شد.":"مسیر پیشروی ثبت شد؛ یگان‌ها از فردای بازی حرکت می‌کنند.");};
   const declareWar=()=>{
     if(aiOccupiedBy[selected]){setTradeMessage("کشور اشغال شده است. کشور اشغالگر را انتخاب کنید.");return;}
     if(selected===player){setTradeMessage("ابتدا کشور هدف را روی نقشه انتخاب کنید.");return;}
@@ -1213,7 +1238,7 @@ export default function WorldCommandPage() {
     if(front.active){changeFront({active:false,report:"عملیات به دستور شما متوقف شد"});setTradeMessage("");return;}
     if(!preview.ground||preview.org<25){setTradeMessage("حداقل یک یگان پیاده، تانک یا مکانیزه با میانگین آمادگی ۲۵٪ لازم است.");return;}
     if(treasury<50){setTradeMessage("برای آغاز عملیات ۵۰ خزانه لازم است.");return;}
-    setTreasury(v=>v-50);changeFront({active:true,report:"آغاز عملیات از روز بعد"});setTradeMessage("");
+    setTreasury(v=>v-50);changeFront({active:true,report:"آغاز عملیات از روز بعد"});setTradeMessage("");emitWarAudio("battle-ground");
   };
   const makePeace=()=>{
     if(!atWarWith.includes(selected)){setTradeMessage("با این کشور در جنگ نیستید.");return;}
@@ -1316,7 +1341,7 @@ export default function WorldCommandPage() {
   const wing=flyers.find(c=>c.id===airLeader)??flyers[0];
   const dispatchWing=()=>{
     if(!wing||(!atWar&&wingTask!=="grounded"))return;
-    setCommanders(prev=>prev.map(c=>c.id===wing.id?{...c,wing:wingTask,airTarget:wingTask==="grounded"?"":selected}:c));
+    setCommanders(prev=>prev.map(c=>c.id===wing.id?{...c,wing:wingTask,airTarget:wingTask==="grounded"?"":selected}:c));emitWarAudio(wingTask==="grounded"?"air-return":wingTask==="strike"?"air-strike":wingTask==="sweep"?"air-launch":"air-patrol");
     setTradeMessage(wingTask==="grounded"?"بازگشت به پایگاه":wingName[wingTask]+" · "+siteTitle(selected,front.aim??0));
   };
   const bases=room?.zones?[...Object.entries(room.board).filter(([,v])=>v[0]===room.me).map(([n,v])=>({n,i:0,count:v[1]})),...Object.entries(room.zones).filter(([,v])=>v[0]===room.me).map(([k,v])=>({n:k.split(":")[0],i:Number(k.split(":")[1]),count:v[1]}))]:[];
@@ -1354,12 +1379,12 @@ export default function WorldCommandPage() {
     if(!seaBase||!atWar||!harbor(selected)||stock.steel<24||treasury<120)return;
     setTreasury(t=>t-120);setEconomyByCountry(prev=>({...prev,[player]:{...stock,steel:stock.steel-24}}));
     const travel=1+Math.ceil(seaHours(seaBase,selected)/12);
-    changeFront({fleet:{base:seaBase,hp:100,enemy:fleet?.enemy??Math.min(100,40+opponent.fortification*4),travel,remaining:travel,status:"اعزام از "+shownName(seaBase),block:false}});
+    changeFront({fleet:{base:seaBase,hp:100,enemy:fleet?.enemy??Math.min(100,40+opponent.fortification*4),travel,remaining:travel,status:"اعزام از "+shownName(seaBase),block:false}});emitWarAudio("naval-move");
   }
   function land(c:Commander){
     if(!fleet?.block||stock.oil<8||!ground(c.units)||c.order!=="reserve")return;
     setEconomyByCountry(prev=>({...prev,[player]:{...stock,oil:stock.oil-8}}));
-    setCommanders(prev=>prev.map(v=>v.id===c.id?{...v,airTarget:"",order:"attack",frontCountry:selected,positionCountry:fleet.base,route:[fleet.base,selected],leg:0,voyage:fleet.travel+1}:v));
+    setCommanders(prev=>prev.map(v=>v.id===c.id?{...v,airTarget:"",order:"attack",frontCountry:selected,positionCountry:fleet.base,route:[fleet.base,selected],leg:0,voyage:fleet.travel+1}:v));emitWarAudio("naval-landing");
     setTradeMessage("کاروان "+c.name+" در مسیر ساحل است.");
   }
   const [captain,setCaptain]=useState(0),[waterZone,setWaterZone]=useState(0);
@@ -1780,6 +1805,7 @@ export default function WorldCommandPage() {
       {room?<b>{shownName(room.me)}</b>:<div className="world-top-stats"><span>◈ خزانه <b>{treasury.toLocaleString("fa-IR")}</b></span><span>▦ کارخانه <b>{factories.toLocaleString("fa-IR")}</b></span><span>♜ ارتش <b>{army.toLocaleString("fa-IR")}</b></span></div>}
       <button className="world-fullscreen" onClick={makeFull}>⛶ <span>{fullscreen?"خروج از تمام‌صفحه":"تمام‌صفحه"}</span></button>
     </header>
+    <WarAudioPanel />
     <nav className="world-commandbar">
 <button className="net-launch" onClick={()=>{setTab("map");setTacticalCommander("");net.setLobby(true);}}>{room?"اتاق · "+room.pin:"◉ بازی آنلاین"}</button>
 {room?.moves?<div className="ops-bar livebar">
@@ -1809,7 +1835,7 @@ export default function WorldCommandPage() {
      <select aria-label="مبدأ عملیات" value={net.source} onChange={e=>net.setSource(e.target.value)}>{Object.entries(room.board).filter(([,v])=>v[0]===room.me).map(([n,v])=><option key={n} value={n}>{shownName(n)} · {v[1]}</option>)}</select>
      <span>به {shownName(selected)} · {room.board[selected]?.[1]??room.neutral[selected]??4}</span>
      <input aria-label="تعداد نیرو" title="تعداد یگان" type="number" min={1} max={(room.board[net.source]?.[1]??1)-1} value={net.count||""} onChange={e=>net.setCount(Number(e.target.value))}/>
-     <button disabled={net.busy||net.source===selected||net.count<1||net.count>=(room.board[net.source]?.[1]??0)} onClick={()=>net.send("order",selected)}>{room.board[selected]?.[0]===room.me?"اعزام پشتیبانی":"آغاز حمله"}</button>
+     <button disabled={net.busy||net.source===selected||net.count<1||net.count>=(room.board[net.source]?.[1]??0)} onClick={()=>{void net.send("order",selected).then(ok=>{if(ok)emitWarAudio(room.board[selected]?.[0]===room.me?"move-ground":"attack-ground")})}}>{room.board[selected]?.[0]===room.me?"اعزام پشتیبانی":"آغاز حمله"}</button>
     </>:<b>بدون قلمرو</b>}
   </>}
   {room.field&&!!room.turn&&<button aria-pressed={fieldMode} onClick={()=>{setTheater(true);setOcean(false);setFieldMode(!fieldMode);setTroops([]);net.setNote("");}}>⚔ یگان‌ها {fieldMode?chosen.length:""}</button>}
@@ -1825,7 +1851,7 @@ room?<div className="ops-bar">
  <select aria-label="مبدأ" value={net.source} onChange={e=>net.setSource(e.target.value)}>{Object.entries(room.board).filter(([,v])=>v[0]===room.me).map(([n,v])=><option key={n} value={n}>{shownName(n)} · {v[1]}</option>)}</select>
  <span>به {shownName(selected)} ({room.zones?defense:room.board[selected]?.[1]??room.neutral?.[selected]??4})</span>
  <input aria-label="تعداد نیرو" type="number" min={1} max={(room.board[net.source]?.[1]??1)-1} value={net.count||""} onChange={e=>net.setCount(Number(e.target.value))}/>
- <button disabled={net.busy||net.source===selected||net.count<1||net.count>=(room.board[net.source]?.[1]??0)} onClick={()=>net.send("order",selected)}>{room.board[selected]?.[0]===room.me?"تقویت":"حمله"}</button>
+ <button disabled={net.busy||net.source===selected||net.count<1||net.count>=(room.board[net.source]?.[1]??0)} onClick={()=>{void net.send("order",selected).then(ok=>{if(ok)emitWarAudio(room.board[selected]?.[0]===room.me?"move-ground":"attack-ground")})}}>{room.board[selected]?.[0]===room.me?"تقویت":"حمله"}</button>
  <button disabled={net.busy} onClick={()=>net.send("pass")}>انتظار</button></>:<span>آماده · {room.ready.length} دستور</span>}
  {room.wait===0?<button disabled={net.busy} onClick={()=>net.send("advance")}>پایان نوبت</button>:<span>{room.wait} ثانیه</span>}
  </>}
@@ -1943,7 +1969,7 @@ room?<div className="ops-bar">
     if(s.ready>room.elapsed){net.setNote("شناور هنوز در مسیر است.");return;}
     if(s.owner!==room.me){setRaidId(id);openAir("raid");return;}
     if(s.kind==="cargo"){net.setSource(s.port);net.setBase(0);setTask("landing");setOcean(false);net.setNote("شهر مقصد را انتخاب کن.");return;}
-    setVessel(id);setWaterZone(s.zone<0?sector[s.port]:s.zone);net.setNote("");
+    setVessel(id);setWaterZone(s.zone<0?sector[s.port]:s.zone);net.setNote("");emitWarAudio("naval-select");
  }}/>
 </g>}
 {room?.moves&&<Paths zoom={zoom} atlas={atlas} room={room} points={points} px={px} threeD={show3DUnits&&threeReady}/>}
@@ -2009,8 +2035,8 @@ room?<div className="ops-bar">
       {room.campaign.jobs[selected+":"+site]&&<span>پایان پروژه تا {Math.max(0,Math.ceil(room.campaign.jobs[selected+":"+site].due-tacticalTime))} ساعت</span>}
       {chosen.length>0&&fieldMode&&<>
        <small>مبدأ {siteTitle(room.field![chosen[0]].area,room.field![chosen[0]].site??0)} · {chosen.length} یگان</small>
-       <button disabled={net.busy} onClick={()=>net.send("stage",selected,0,site,JSON.stringify(chosen))}>استقرار پشت مرز {siteTitle(selected,site)}</button>
-       <button disabled={net.busy} onClick={()=>net.send(foe40===room.me?"march":"assault",selected,0,site,JSON.stringify(chosen)).then(ok=>{if(ok)setTroops([])})}>{foe40===room.me?"حرکت به شهر":"حمله با یگان‌های منتخب"}</button>
+       <button disabled={net.busy} onClick={()=>{void net.send("stage",selected,0,site,JSON.stringify(chosen)).then(ok=>{if(ok)emitWarAudio("move-ground")})}}>استقرار پشت مرز {siteTitle(selected,site)}</button>
+       <button disabled={net.busy} onClick={()=>{void net.send(foe40===room.me?"march":"assault",selected,0,site,JSON.stringify(chosen)).then(ok=>{if(ok){emitWarAudio(foe40===room.me?"move-ground":"attack-ground");setTroops([])}})}}>{foe40===room.me?"حرکت به شهر":"حمله با یگان‌های منتخب"}</button>
       </>}
       <small>خط‌چین تیره مرز استان است. خط روشن مرز منطقهٔ نبرد است. نواحی هم‌مرز با انتخاب شما طلایی هستند.</small>
       {room.campaign.offers[pair(room.me,foe40)]?.startsWith(foe40+":")&&<button onClick={()=>showPanel(0)}>پیشنهاد دیپلماتیک دریافتی</button>}
@@ -2069,7 +2095,7 @@ room?<div className="ops-bar">
   <b>کنترل دریا · {waters[waterZone][0]}</b>
   <select aria-label="محدوده محاصره" value={waterZone} onChange={e=>setWaterZone(+e.target.value)}>{waters.map(([n],i)=><option key={n} value={i}>{n}</option>)}</select>
   <small>برتری تیم {power(waterZone)} · {Object.keys(sector).filter(n=>sector[n]===waterZone).map(shownName).join("، ")||"آب‌های آزاد"}</small>
-  <button className="cp-primary" disabled={!chosenShip||!route(chosenShip.zone<0?chosenShip.port:chosenShip.zone,waterZone)||chosenShip.ready>room.elapsed||chosenShip.zone===waterZone||!!room.winner||net.busy||(room.fuel??0)<4} onClick={()=>net.send("sail",vessel,0,waterZone)}>{chosenShip?"اعزام "+shipbook[chosenShip.kind][0]+" · ۴ سوخت":"یک شناور رزمی آماده انتخاب کن"}</button>
+  <button className="cp-primary" disabled={!chosenShip||!route(chosenShip.zone<0?chosenShip.port:chosenShip.zone,waterZone)||chosenShip.ready>room.elapsed||chosenShip.zone===waterZone||!!room.winner||net.busy||(room.fuel??0)<4} onClick={()=>{void net.send("sail",vessel,0,waterZone).then(ok=>{if(ok)emitWarAudio("naval-move")})}}>{chosenShip?"اعزام "+shipbook[chosenShip.kind][0]+" · ۴ سوخت":"یک شناور رزمی آماده انتخاب کن"}</button>
   <small>روی لوزی دریا کلیک کن. قدرت ناو جنگی ۳، زیردریایی ۴ و هواپیمابر ۶ است. برتری دشمن تجارت را قطع و نیروی ورودی را نصف می‌کند. هواپیمابر مستقر ۳ آسیب به حملهٔ هوایی ساحلی اضافه می‌کند.</small>
   {net.note&&<b role="status">{net.note}</b>}
 </details>}
@@ -2116,7 +2142,7 @@ room?<div className="ops-bar">
         {raid&&<small>{targetLabel(raid)}</small>}
       </>}
       {shipOnly?<small>{task==="escort"?"اسکورت ۳۶ ساعت مسیر را باز نگه می‌دارد و نیمی از موج پیاده‌سازی را دفع می‌کند.":"محاصره ۷۲ ساعت راه دریایی را می‌بندد. اسکورت فعال می‌تواند آن را دفع کند."}</small>:isAir?room.wings?<AirGroup wings={room.wings} me={room.me} time={room.elapsed} burn={burn} slot={flightSlot}
-        choose={n=>{setFlightSlot(n);net.setNote("")}} service={()=>net.send("service","",flightSlot)} money={room.money??0} busy={net.busy}/>:<div className="cp-line"><b>گروه‌های آماده</b><span>{3-airCount} از ۳</span></div>:<div className="cp-line"><input type="range" min="1" max={Math.max(1,(source?.count??1)-1)} aria-label="تعداد نیرو" value={net.count} onChange={e=>net.setCount(+e.target.value)}/><input type="number" min="1" aria-label="یگان‌های اعزامی" value={net.count||""} onChange={e=>net.setCount(+e.target.value)}/></div>}
+        choose={n=>{setFlightSlot(n);net.setNote("");emitWarAudio("air-select")}} service={()=>net.send("service","",flightSlot)} money={room.money??0} busy={net.busy}/>:<div className="cp-line"><b>گروه‌های آماده</b><span>{3-airCount} از ۳</span></div>:<div className="cp-line"><input type="range" min="1" max={Math.max(1,(source?.count??1)-1)} aria-label="تعداد نیرو" value={net.count} onChange={e=>net.setCount(+e.target.value)}/><input type="number" min="1" aria-label="یگان‌های اعزامی" value={net.count||""} onChange={e=>net.setCount(+e.target.value)}/></div>}
       {room.comms&&task==="order"&&<div className="supply-card mix">
         <div className="cp-line"><b>ترکیب ستون زمینی</b><span>پیاده {Math.max(0,net.count-net.tanks-net.guns)}</span></div>
         <div className="cp-line">تانک · {net.tanks}<input type="range" aria-label="تانک" min={0} max={6} value={net.tanks} onChange={e=>net.setTanks(+e.target.value)}/></div>
@@ -2128,7 +2154,7 @@ room?<div className="ops-bar">
       {(task!=="raid"||raid)&&<div className="cp-line"><span>{duration} ساعت تا هدف</span><span>{expense} سوخت از {room.fuel}</span></div>}
       {shield&&shield[1]>room.elapsed&&<small>پوشش هوایی {shownName(shield[0])} · {Math.ceil(shield[1]-room.elapsed)} ساعت</small>}
       {((isAir&&!room.wings)||Object.values(room.moves??{}).some(m=>flightTask(m.kind)))&&<div className="supply-card mix air-ops" aria-live="polite"><div className="cp-line"><b>عملیات هوایی آنلاین</b><span>{airCount} پرواز شما</span></div>{Object.entries(room.moves??{}).filter(([,m])=>flightTask(m.kind)).slice(0,6).map(([id,m])=><div className="cp-line" key={id}><span>{taskName[m.kind!]} · {flightPlace(m)} · {shownName(m.owner)}</span><b>{m.fighting?"درگیری":Math.max(0,Math.ceil(m.due-room.elapsed))+" ساعت"}</b></div>)}{!Object.values(room.moves??{}).some(m=>flightTask(m.kind))&&<small>در حال حاضر هیچ پرواز فعالی وجود ندارد.</small>}<small>گشت دفاعی از شهر و بندر آن محافظت می‌کند.</small></div>}
-      <button disabled={net.busy||!!noOrder} className="cp-primary" onClick={()=>net.send(task,task==="raid"?raidId:selected,isAir?(room.wings?flightSlot:0):net.count,site)}>{noOrder||(task==="raid"?"اعزام برای حمله به "+(raid?shipbook[raid.kind][0]:"هدف دریایی"):((homeSite&&!isAir&&!shipOnly?(helping?"واگذاری به متحد":"تقویت"):taskName[task])+" · "+(shipOnly?shownName(selected):siteTitle(selected,site))))}</button>
+      <button disabled={net.busy||!!noOrder} className="cp-primary" onClick={()=>{void net.send(task,task==="raid"?raidId:selected,isAir?(room.wings?flightSlot:0):net.count,site).then(ok=>{if(!ok)return;if(isAir)emitWarAudio(task==="patrol"?"air-patrol":"air-strike");else if(task==="landing")emitWarAudio("naval-landing");else if(shipOnly)emitWarAudio("naval-command");else if(task==="armor")emitWarAudio("attack-ground");else emitWarAudio("move-ground")})}}>{noOrder||(task==="raid"?"اعزام برای حمله به "+(raid?shipbook[raid.kind][0]:"هدف دریایی"):((homeSite&&!isAir&&!shipOnly?(helping?"واگذاری به متحد":"تقویت"):taskName[task])+" · "+(shipOnly?shownName(selected):siteTitle(selected,site))))}</button>
       <small>{shipOnly?"حداکثر دو مأموریت دریایی هم‌زمان":task==="landing"?"پیش از پیاده‌سازی ساحل را محاصره کن تا هنگام ورود یک یگان از دست ندهی.":task==="raid"?"با تغییر موقعیت هدف، حمله خطا می‌رود. گشت شهر از بندر هم دفاع می‌کند.":task==="strike"?"آسیب به پادگان به سلامت اسکادران بستگی دارد. گشت دشمن می‌تواند حمله را دفع کند.":task==="patrol"?"۳۲ ساعت پوشش دفاعی بر فراز شهر خودی.":site?"فتح شهر، دفاع مرکز را تضعیف می‌کند و مبدأ تازه‌ای می‌دهد.":"با تصرف مرکز، کنترل کشور تغییر می‌کند."}</small>
       {net.note&&<div className="cp-note">{net.note}</div>}
     </>}</>:<>
@@ -2141,7 +2167,7 @@ room?<div className="ops-bar">
       {!!commanders.length&&<>
       <div className="cp-line"><b>نیروی زمینی</b><button onClick={()=>setTab("army")}>مدیریت ارتش</button></div>
       {commanders.filter(c=>ground(c.units)>0).map(c=><div className="cp-unit" key={c.id}>
-       <button aria-pressed={tacticalCommander===c.id} onClick={()=>setTacticalCommander(tacticalCommander===c.id?"":c.id)}>{c.name} · {commanderSize(c)}<small>{c.order==="reserve"?"احتیاط":c.order==="defend"?"دفاع":c.positionCountry===c.frontCountry?"رسیده":c.voyage?"دریا "+Math.round((c.leg??0)*100)+"٪":"در حرکت"} · {c.org??100}٪</small></button>
+       <button aria-pressed={tacticalCommander===c.id} onClick={()=>{const selecting=tacticalCommander!==c.id;setTacticalCommander(selecting?c.id:"");if(selecting)emitWarAudio("select-ground")}}>{c.name} · {commanderSize(c)}<small>{c.order==="reserve"?"احتیاط":c.order==="defend"?"دفاع":c.positionCountry===c.frontCountry?"رسیده":c.voyage?"دریا "+Math.round((c.leg??0)*100)+"٪":"در حرکت"} · {c.org??100}٪</small></button>
        {atWar&&<button onClick={()=>issueCommanderOrder(c.id,"attack",selected)} disabled={c.order==="attack"&&c.frontCountry===selected}>اعزام</button>}
        {c.order!=="reserve"&&<button onClick={()=>issueCommanderOrder(c.id,"reserve","")}>برگشت</button>}
       </div>)}
