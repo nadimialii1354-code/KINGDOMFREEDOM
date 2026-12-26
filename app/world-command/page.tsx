@@ -512,7 +512,61 @@ type Model="rifle"|"tank"|"at";
 type Soldier={isolated?:boolean;brigade?:number;site?:number;class?:string;owner:string;area:string;kind:Model;commander?:string;hp?:number;supply?:number;x:number;y:number;x0?:number;y0?:number;start:number;due:number};
 const corps:Record<Model,string>={rifle:"پیاده‌نظام",tank:"تانک",at:"ضدتانک"};
 const fieldLabels:Record<string,string>={rifle:"پیاده‌نظام",tank:"تانک",at:"ضدتانک",guns:"توپخانه",aa:"ضدهوایی",mechanized:"مکانیزه"};
-const fieldIcons:Record<string,string>={rifle:"⚔",tank:"▰",at:"✥",guns:"◎",aa:"⌃",mechanized:"◈"};
+function FieldUnitGlyph({kind}:{kind:string}){
+ const stroke="#efd79b",body="#71866b",light="#c0b58b",dark="#344d45";
+ const shape=kind==="tank"?(
+  <>
+   <path d="M5 24H43L39 33H9Z" fill={dark} stroke={stroke} strokeWidth="1.8"/>
+   <path d="M10 21H38L35 15H15Z" fill={body} stroke={stroke} strokeWidth="1.5"/>
+   <path d="M18 15H31L34 20H15Z" fill={light} stroke={dark} strokeWidth="1.2"/>
+   <path d="M27 16L43 12" stroke={stroke} strokeWidth="3" strokeLinecap="round"/>
+   <path d="M12 27H36" stroke="#d6c38e" strokeWidth="1.4" strokeDasharray="3 2"/>
+   <circle cx="14" cy="29" r="2" fill={light}/><circle cx="21" cy="29" r="2" fill={light}/><circle cx="28" cy="29" r="2" fill={light}/><circle cx="35" cy="29" r="2" fill={light}/>
+  </>
+ ):kind==="rifle"?(
+  <>
+   <path d="M15 13Q16 5 23 5Q30 5 31 13L27 15H18Z" fill={light} stroke={stroke} strokeWidth="1.5"/>
+   <path d="M17 14Q23 10 29 14L33 27H13Z" fill={body} stroke={stroke} strokeWidth="1.5"/>
+   <path d="M18 25L12 36M27 25L32 36M17 17L11 24" fill="none" stroke={stroke} strokeWidth="3" strokeLinecap="round"/>
+   <path d="M28 18L43 12M35 14L42 16" fill="none" stroke={light} strokeWidth="2.4" strokeLinecap="round"/>
+   <circle cx="23" cy="11" r="1.5" fill={dark}/>
+  </>
+ ):kind==="at"?(
+  <>
+   <path d="M8 22L35 10" stroke={stroke} strokeWidth="4" strokeLinecap="round"/>
+   <path d="M14 22L24 27L30 21" fill="none" stroke={light} strokeWidth="2.4" strokeLinecap="round"/>
+   <path d="M21 24L18 35M26 25L32 35" stroke={stroke} strokeWidth="2.2" strokeLinecap="round"/>
+   <circle cx="15" cy="29" r="5" fill={dark} stroke={stroke} strokeWidth="1.8"/><circle cx="15" cy="29" r="1.7" fill={light}/>
+   <path d="M35 10L43 7" stroke={light} strokeWidth="2" strokeLinecap="round"/>
+  </>
+ ):kind==="guns"?(
+  <>
+   <path d="M8 19L39 12" stroke={stroke} strokeWidth="4.5" strokeLinecap="round"/>
+   <path d="M17 21L28 27L35 19" fill="none" stroke={light} strokeWidth="2.5"/>
+   <path d="M25 25L20 36M30 24L36 35" stroke={stroke} strokeWidth="2.2" strokeLinecap="round"/>
+   <circle cx="14" cy="29" r="5" fill={dark} stroke={stroke} strokeWidth="1.7"/><circle cx="14" cy="29" r="1.7" fill={light}/>
+   <path d="M8 17L5 15M39 12L44 10" stroke={light} strokeWidth="1.5"/>
+  </>
+ ):kind==="aa"?(
+  <>
+   <path d="M22 23L22 11M22 14L9 7M22 14L35 7M22 14L42 12" stroke={stroke} strokeWidth="3" strokeLinecap="round"/>
+   <path d="M13 24H32L29 29H16Z" fill={body} stroke={stroke} strokeWidth="1.5"/>
+   <path d="M22 27L17 36M24 27L30 36" stroke={light} strokeWidth="2.2" strokeLinecap="round"/>
+   <circle cx="22" cy="22" r="4" fill={dark} stroke={stroke} strokeWidth="1.5"/>
+  </>
+ ):kind==="mechanized"?(
+  <>
+   <path d="M5 22H43L40 31H9Z" fill={dark} stroke={stroke} strokeWidth="1.8"/>
+   <path d="M12 20L17 12H33L38 21Z" fill={body} stroke={stroke} strokeWidth="1.5"/>
+   <path d="M20 13H29V20H16Z" fill={light} stroke={dark} strokeWidth="1.2"/>
+   <circle cx="14" cy="27" r="3" fill={light}/><circle cx="23" cy="27" r="3" fill={light}/><circle cx="33" cy="27" r="3" fill={light}/>
+   <path d="M32 14L40 10" stroke={stroke} strokeWidth="2" strokeLinecap="round"/>
+  </>
+ ):(
+  <path d="M24 5L40 12V25Q38 34 24 39Q10 34 8 25V12Z" fill={body} stroke={stroke} strokeWidth="2"/>
+ );
+ return <svg viewBox="0 0 48 40" role="img" aria-label={kind} aria-hidden="true">{shape}</svg>;
+}
 function CommanderPortrait({trait}:{trait:number}){
  const coat=trait===0?"#81583e":trait===1?"#526f83":"#667a4d";
  const trim=trait===0?"#e2a45e":trait===1?"#9ec6d5":"#d5c17d";
@@ -779,8 +833,9 @@ function useMatch(){
 export default function WorldCommandPage() {
   const net=useMatch();const {room}=net;const tacticalTime=useHours(room);
   const [rosterOpen,setRosterOpen]=useState(true);
+  const [borderPlacementMode,setBorderPlacementMode]=useState(false);
   const [panel,showPanel]=useState<number|null>(null),[borders,showBorders]=useState(true);
-  useEffect(()=>{showPanel(null);setRosterOpen(true)},[room?.pin,!!room?.turn]);
+  useEffect(()=>{showPanel(null);setRosterOpen(true);setBorderPlacementMode(false)},[room?.pin]);
   const [message,setMessage]=useState("");
   const [radioOpen,setRadioOpen]=useState(false);
   const [gallery,setGallery]=useState(false);
@@ -1110,7 +1165,7 @@ export default function WorldCommandPage() {
     if(e.button!==0||(e.target as Element).closest(".command-pocket,.field-piece,.war-log,button,input,select"))return;
     if(fieldMode&&room?.field&&!e.altKey){e.currentTarget.setPointerCapture(e.pointerId);setBox([e.clientX,e.clientY,e.clientX,e.clientY]);return;}
     if((e.target as Element).closest(".site-flag"))return;
-    if((e.target as Element).closest("button,select,input,.ops-dock,.world-map-controls,.world-unit-sprite,.net-marker"))return;
+    if((e.target as Element).closest("button,select,input,.ops-dock,.world-map-controls,.world-unit-sprite,.net-marker,.front-deploy-hit"))return;
     e.currentTarget.setPointerCapture(e.pointerId);
     pointers.current.set(e.pointerId,[e.clientX,e.clientY]);
     moved.current=false;
@@ -1452,6 +1507,39 @@ export default function WorldCommandPage() {
     if(!ids.length){net.setNote("یگان آماده‌ای برای تخصیص انتخاب نشده است.");return;}
     void net.send("assign",commanderId,0,0,JSON.stringify(ids)).then(ok=>{
       if(ok){setTroops(ids);setSelectedArmyCommander(commanderId==="reserve"?"":commanderId);}
+    });
+  };
+  const placeUnitsAtBorder=(segment:FrontSegment)=>{
+    if(!room?.field||!room.turn||room.winner){net.setNote("در حال حاضر امکان استقرار نیرو در مرز وجود ندارد.");return;}
+    const readyIds=chosen.filter(id=>{
+      const unit=room.field?.[id];
+      return !!unit&&unit.owner===room.me&&unit.due<=tacticalTime;
+    });
+    if(!readyIds.length){net.setNote("ابتدا یک یا چند یگان آماده را از نوار نیروها یا فرمانده انتخاب کن.");return;}
+    const endpoints=segment.key.split("|");
+    const match=readyIds.map(id=>{
+      const unit=room.field?.[id];
+      if(!unit)return null;
+      const source=unit.area+":"+String(unit.site??0);
+      const target=endpoints.find(key=>key!==source);
+      return endpoints.includes(source)&&target?{id,source,target}:null;
+    }).find((item):item is {id:string;source:string;target:string}=>item!==null);
+    if(!match){net.setNote("این بخش مرزی به موقعیت فعلی یگان‌های انتخاب‌شده متصل نیست؛ مرز مجاور محل استقرار نیرو را انتخاب کن.");return;}
+    const ids=readyIds.filter(id=>{
+      const unit=room.field?.[id];
+      return !!unit&&unit.area+":"+String(unit.site??0)===match.source;
+    });
+    const separator=match.target.lastIndexOf(":");
+    if(separator<1){net.setNote("اطلاعات این بخش مرزی معتبر نیست.");return;}
+    const destination=match.target.slice(0,separator);
+    const destinationSite=Number(match.target.slice(separator+1));
+    if(!Number.isInteger(destinationSite)){net.setNote("استان مرزی معتبر نیست.");return;}
+    void net.send("stage",destination,0,destinationSite,JSON.stringify(ids)).then(ok=>{
+      if(ok){
+        setTroops(current=>current.filter(id=>!ids.includes(id)));
+        setBorderPlacementMode(false);
+        net.setNote(ids.length+" یگان برای استقرار در مرز "+shownName(destination)+" اعزام شدند.");
+      }
     });
   };
   const selectArmyCommander=(commanderId:string)=>{
@@ -1893,9 +1981,10 @@ room?<div className="ops-bar">
             {water&&<g fill="none" pointerEvents="none" stroke="#6fc2de" strokeLinejoin="round">{rivers.map((path,i)=>zoom>=[1,4,9][i]?<path key={i} d={path} vectorEffect="non-scaling-stroke" strokeWidth={Math.min(2,.45+zoom*.07)/(1+i*.4)} opacity=".73"/>:null)}</g>}
             {room?.campaign&&borders&&zoom>=2&&<Borders countries={visibleCountries} room={room} selected={selected} site={site} view={mapView}/>}
             {room?.campaign&&zoom>=1.5&&<RailwayLayer campaign={room.campaign} atlas={atlas} time={tacticalTime} px={1/zoom} player={room.me}/>}
-            {room?.fronts?.length&&zoom>=2&&<g className="frontline-map-overlay" pointerEvents="none">{frontSegments.map(segment=><g key={segment.key}>
-              <path d={`M${segment.x1} ${segment.y1}L${segment.x2} ${segment.y2}`} fill="none" stroke={segment.active?"#f06c5e":"#e8c77d"} strokeWidth={segment.active?2.8:2} strokeDasharray={segment.active?"5 2":"2 4"} strokeLinecap="round" vectorEffect="non-scaling-stroke" opacity={segment.active ? 0.95 : 0.72}/>
-              <circle cx={(segment.x1+segment.x2)/2} cy={(segment.y1+segment.y2)/2} r="1.8" fill={segment.active?"#ff8a72":"#f1d99c"} stroke="#162a31" strokeWidth=".7" vectorEffect="non-scaling-stroke"/>
+            {room?.fronts?.length&&zoom>=2&&<g className="frontline-map-overlay" pointerEvents={borderPlacementMode?"auto":"none"} style={{cursor:borderPlacementMode?"crosshair":"default"}}>{frontSegments.map(segment=><g key={segment.key}>
+              {borderPlacementMode&&<path className="front-deploy-hit" d={"M"+segment.x1+" "+segment.y1+"L"+segment.x2+" "+segment.y2} fill="none" stroke="#fff" strokeOpacity={0.001} strokeWidth={16} pointerEvents="stroke" onClick={e=>{e.stopPropagation();placeUnitsAtBorder(segment);}}/>}
+              <path d={"M"+segment.x1+" "+segment.y1+"L"+segment.x2+" "+segment.y2} fill="none" stroke={borderPlacementMode?"#ffe09a":segment.active?"#f06c5e":"#e8c77d"} strokeWidth={borderPlacementMode?3.6:segment.active?2.8:2} strokeDasharray={segment.active?"5 2":"2 4"} strokeLinecap="round" vectorEffect="non-scaling-stroke" opacity={segment.active?0.98:0.76} pointerEvents="none"/>
+              <circle cx={(segment.x1+segment.x2)/2} cy={(segment.y1+segment.y2)/2} r={borderPlacementMode?3.1:1.8} fill={borderPlacementMode?"#fff0b0":segment.active?"#ff8a72":"#f1d99c"} stroke="#162a31" strokeWidth=".7" vectorEffect="non-scaling-stroke" pointerEvents="none"/>
             </g>)}</g>}
             <path pointerEvents="none" d={current?.path} fill="none" stroke="#ffecac" strokeWidth="2.3" vectorEffect="non-scaling-stroke"/>
 <g pointerEvents="none" style={{paintOrder:"stroke",strokeLinejoin:"round",fontFamily:"Tahoma,sans-serif"}}>
@@ -2207,12 +2296,13 @@ room?<div className="ops-bar">
           <div className="ops-dock">
   {room?.moves&&!theater&&net.note&&<small role="status">{net.note}</small>}
   <b>{room?shownName(selected)+" · "+(room.zones?defense:room.board[selected]?.[1]??room.neutral?.[selected]??4):hint||shownName(selected)}</b>
-  {room?.field&&!!room.turn&&!room.winner&&!rosterOpen&&<button aria-pressed={rosterOpen} onClick={()=>setRosterOpen(v=>!v)}>نمایش فرماندهان</button>}
+  {room?.field&&!!room.turn&&!room.winner&&!rosterOpen&&<button className="field-roster-open" aria-pressed={rosterOpen} onClick={()=>setRosterOpen(v=>!v)}>نمایش فرماندهان</button>}
   {room?.field&&!!room.turn&&!room.winner&&rosterOpen&&<section className="field-command-center" aria-label="فرماندهی یگان‌ها">
     <div className="field-command-head">
-      <div><strong>فرماندهان ارتش</strong><small>{chosen.length} یگان انتخاب‌شده · برای الحاق، یگان را روی تصویر فرمانده بکشید یا انتخاب کنید.</small></div>
-      <button onClick={()=>showPanel(6)}>سازمان سپاه و نقشهٔ عملیات</button>
-      <button onClick={()=>setRosterOpen(false)}>جمع کردن</button>
+      <div><strong>فرماندهان ارتش</strong><small>{borderPlacementMode?"حالت مرزچینی فعال · "+chosen.length+" یگان انتخاب‌شده؛ روی خط مرزی کلیک کن.":chosen.length+" یگان انتخاب‌شده · برای الحاق، یگان را روی تصویر فرمانده بکشید یا انتخاب کنید."}</small></div>
+      <button className="field-front-toggle" aria-pressed={borderPlacementMode} disabled={!room?.fronts?.length} title="انتخاب یگان‌ها و کلیک روی خط مرزی برای استقرار" onClick={()=>{setBorderPlacementMode(v=>!v);setFieldMode(true);setTheater(true);setOcean(false);if(zoom<2)zoomBy(2/Math.max(zoom,1));}}>{borderPlacementMode?"خروج از مرزچینی":"مرزچینی"}</button>
+      <button onClick={()=>showPanel(6)}>سازمان سپاه و عملیات</button>
+      <button className="field-roster-close" title="بستن پنل فرماندهان" aria-label="بستن پنل فرماندهان" onClick={()=>{setRosterOpen(false);setBorderPlacementMode(false);}}>× بستن</button>
       <div className="field-new-commander">
         <input aria-label="نام فرمانده جدید" value={newMarshalName} maxLength={25} placeholder="نام فرمانده" onChange={e=>setNewMarshalName(e.target.value)}/>
         <button disabled={net.busy||armyCommanders.length>=8||(room.money??0)<12||(onlineStocks.manpower??0)<2} onClick={()=>void net.send("marshal",newMarshalName.trim()||"فرمانده جدید",0).then(ok=>{if(ok)setNewMarshalName("");})}>+ استخدام · ۱۲</button>
@@ -2224,7 +2314,7 @@ room?<div className="ops-bar">
         return <button key={id} className="field-unit-card" draggable={!moving} disabled={moving} aria-pressed={chosen.includes(id)} title={fieldLabels[key]??corps[u.kind]}
           onClick={e=>{setFieldMode(true);setTheater(true);setOcean(false);toggleUnit(id,e.shiftKey||e.ctrlKey);}}
           onDragStart={e=>{e.dataTransfer.setData("text/plain",id);e.dataTransfer.effectAllowed="move";if(!chosen.includes(id))setTroops([id]);}}>
-          <span className="field-unit-icon">{fieldIcons[key]??"⚔"}</span><b>{fieldLabels[key]??corps[u.kind]}</b>
+          <span className="field-unit-icon"><FieldUnitGlyph kind={key}/></span><b>{fieldLabels[key]??corps[u.kind]}</b>
           <small>{siteTitle(u.area,u.site??0)}</small><small className="field-unit-supply">تدارکات {Math.round(u.supply??100)}٪</small><em>{assigned?.name??"نیروی آزاد"}</em>
         </button>;
       })}
