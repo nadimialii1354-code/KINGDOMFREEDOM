@@ -1689,7 +1689,7 @@ export default function WorldCommandPage() {
     {room?.campaign&&Object.entries(room.campaign.subjects).map(([q,lord])=><strong key={q}>{shownName(q)} تسلیم شد · دولت تابع {shownName(lord)}</strong>)}
     <div className="ops-row"><strong>{room&&!room.moves?"اتاق کلاسیک":"فرماندهی زنده"} · ۲ تا ۶ نفر</strong>{room&&<button onClick={()=>net.setLobby(false)}>نقشه ×</button>}</div>
     {!room?<><button aria-expanded={gallery} onClick={()=>setGallery(!gallery)}>{gallery?"بازگشت به نیروهای زمینی":"⚓ نمایش سه‌بعدی ناوگان"}</button>{gallery?<ShipShow/>:<Unit3DPreview/>}<small>نبرد آنلاین هم‌زمان · کنترل مستقیم یگان‌ها · کشتی‌سازی و فرماندهی دریایی · رقابت تیمی یا همکاری مقابل رایانه. کشور خودت را انتخاب کن و لینک اتاق را برای دوستانت بفرست. برای ورود به نقشه، یک اتاق آنلاین بساز یا با کد دعوت دوستت وارد شو.</small><label>کشور شما<select value={net.nation} onChange={e=>net.setNation(e.target.value)}>{countries.map(c=><option key={c.name} value={c.name}>{shownName(c.name)}</option>)}</select></label>
-      <small>نسخه ۴۰ · ساخت شهر، طراحی نیرو و نبرد منطقه‌ای با مهلت اعلام جنگ</small>
+      <small>نسخه ۴۱ · اقتصاد چندمنبعی، فرماندهی ارتش و نبرد منطقه‌ای</small>
       <button className="gold" disabled={net.busy||!countries.length} onClick={()=>net.send("create")}>ساخت اتاق خصوصی</button>
       <label>کد دعوت<input dir="ltr" maxLength={12} value={net.pin} placeholder="۱۲ نویسه" onChange={e=>net.setPin(e.target.value.trim().toUpperCase())}/></label>
       <button disabled={net.busy||net.pin.length!==12||!countries.length} onClick={()=>net.send("join")}>پیوستن یا بازگشت به اتاق</button></>:<>
