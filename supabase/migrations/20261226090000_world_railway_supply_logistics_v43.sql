@@ -187,7 +187,7 @@ begin
    route_keys:=array[dst];node:=dst;
    while node<>k loop node:=visited->>node;if node is null then raise exception 'railroute';end if;route_keys:=array_prepend(node,route_keys);end loop;
    min_level:=3;
-   for idx in 1..cardinality(route_keys)-1 loop
+   for j in 1..cardinality(route_keys)-1 loop
     rail_key:=world_match.pair40(route_keys[idx],route_keys[idx+1]);
     min_level:=least(min_level,coalesce((c->'railways'->rail_key->>'level')::int,1));
    end loop;
