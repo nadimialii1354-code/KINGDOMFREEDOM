@@ -6,12 +6,15 @@ type Dict<T>=Record<string,T>;
 export const edges:Dict<Dict<number[]>>=frontier.edges;
 export const coastal=new Set<string>(frontier.beaches);
 export const pair=(a:string,b:string)=>[a,b].sort().join("|");
-export type ArmyCommander={id:string;name:string;trait:number;order:"reserve"|"defend"|"attack";target?:string};
+export type CommanderSkillKey="attack"|"defense"|"armor"|"logistics";
+export type CommanderSkills=Record<CommanderSkillKey,number>;
+export type ArmyCommander={id:string;name:string;trait:number;order:"reserve"|"defend"|"attack";target?:string;xp?:number;level?:number;skillPoints?:number;skills?:Partial<CommanderSkills>;battles?:number;wins?:number;losses?:number};
 export type Campaign={
  stance:Dict<string>;deals:Dict<[string,string,number]>;cities:Dict<Dict<number>>;jobs:Dict<{owner:string;kind:string;start:number;due:number;act:string;n:number}>;
  stocks:Dict<Dict<number>>;wars:Dict<number>;peace:Dict<number>;offers:Dict<string>;trade:Dict<boolean>;
  subjects:Dict<string>;unrest:Dict<number>;policy:Dict<string>;designs:Dict<[number,number,number,string]>;
  leaders:Dict<[string,number]>;templates:Dict<[string,number,number,number]>;armies?:Dict<Dict<ArmyCommander>>;
+ casualties?:Dict<{units:number;manpower:number}>;
 };
 type State=CoalitionState & {campaign?:Campaign;money?:number;fuel?:number;elapsed:number;zones?:Dict<[string|null,number,number?]>;wings?:Record<string,{hp:number;fuel:number;ready:number}>};
 const owner=(r:State,n:string,i:number)=>r.zones?.[n+":"+i]?.[0]??r.board[n]?.[0]??n;
