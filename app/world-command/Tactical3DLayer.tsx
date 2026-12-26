@@ -248,9 +248,10 @@ export default function Tactical3DLayer({units,effects=[],viewBox,onReady}:Layer
           const group=buildModel(unit.kind,unit.color);scene.add(group);item={group,kind:unit.kind,color:unit.color};objects.set(unit.id,item);
         }
         const g=item.group;
+        const pixel=viewRef.current.width/Math.max(1,Math.min(lastW,2*lastH));
         const bob=unit.kind==="fighter"?Math.sin(time*3.2+unit.x)*2.1:["ship","carrier","sub","cargo"].includes(unit.kind)?Math.sin(time*1.8+unit.y)*.7:0;
         const health=Math.max(0,Math.min(100,unit.health??100));
-        g.position.set(unit.x,-unit.y/COS_TILT,(unit.altitude??0)+(reducedMotion?0:bob)-(unit.destroyed?3:0));
+        g.position.set(unit.x,-unit.y/COS_TILT,(unit.altitude??0)+pixel*((reducedMotion?0:bob)-(unit.destroyed?3:0)));
         g.rotation.set(unit.destroyed?0.48:0,reducedMotion?0:(unit.bank??0),unit.heading+(!reducedMotion&&["ship","carrier"].includes(unit.kind)?Math.sin(time*1.3+unit.y)*.012:0));
         const healthBack=g.userData.healthBack as THREE.Mesh|undefined;
         const healthFill=g.userData.healthFill as THREE.Mesh|undefined;
@@ -307,7 +308,7 @@ export default function Tactical3DLayer({units,effects=[],viewBox,onReady}:Layer
         const g=visual.group;
         g.position.set(effect.x,-effect.y/COS_TILT,0);
         g.rotation.z=effect.heading;
-        g.scale.setScalar(.78+Math.min(3,Math.max(1,effect.intensity))*.1);
+        g.scale.setScalar((.78+Math.min(3,Math.max(1,effect.intensity))*.1)*viewRef.current.width/Math.max(1,Math.min(lastW,2*lastH)));
         const cycle=reducedMotion ? 0.86 : effect.impact ? .76+.24*((time*.95+effectSeed(effect.id))%1) : (time*(effect.kind==="air" ? 0.92 : 0.72)+effectSeed(effect.id))%1;
         for(const shot of visual.shots){
           const p=(cycle+shot.phase)%1,active=!effect.impact&&!reducedMotion&&p<.76,progress=Math.min(1,p/.76);

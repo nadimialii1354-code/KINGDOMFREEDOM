@@ -78,3 +78,26 @@ async function rivers(){
  write("rivers",paths);console.log("Rivers prepared",paths.map(p=>p.length));
 }
 await Promise.all([relief(),rivers()]);
+
+// Natural Earth, public domain. Tile the internal boundaries to avoid redrawing
+// every province while panning at city scale.
+async function provinces(){
+ const bytes=await get("https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_10m_admin_1_states_provinces_lines.geojson");
+ const tiles={};
+ for(const {geometry:g} of JSON.parse(bytes).features){
+  if(!g)continue;
+  for(const line of g.type==="LineString"?[g.coordinates]:g.coordinates){
+   let last="",prev="";
+   for(const [lon,lat] of line){
+    const x=(lon+180)*10/3,y=(90-lat)*10/3,k=Math.floor(x/50)+"-"+Math.floor(y/50);
+    const pt=x.toFixed(3)+" "+y.toFixed(3);
+    if(prev&&pt!==prev)tiles[k]=(tiles[k]||"")+(last===k?"L":"M"+prev+"L")+pt;
+    if(prev&&pt!==prev)last=k;prev=pt;
+   }
+  }
+ }
+ if(Object.keys(tiles).length<50)throw Error("Incomplete province boundaries");
+ for(const [k,path] of Object.entries(tiles))write("admin-"+k,path);
+ write("admin-index",Object.keys(tiles));
+}
+await provinces();

@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AirGroup, readiness, returningFlights, type Squadron } from "./AirGroup";
+import {Borders,CampaignPanel,edges,coastal,pair,type Campaign} from "./Campaign";
+import {route,waterPoint,sailAt,departure} from "./seaRoutes";
 import dynamic from "next/dynamic";
 import type { TacticalEffect, TacticalUnit, TacticalUnitKind } from "./Tactical3DLayer";
 import "./world-command.css";
@@ -12,7 +14,7 @@ const Tactical3DLayer = dynamic(() => import("./Tactical3DLayer"), { ssr: false 
 const Unit3DPreview = dynamic(() => import("./Tactical3DLayer").then(m => m.Unit3DPreview), { ssr: false });
 
 type Arc = [number, number][];
-type Country = { id: string; name: string; path: string; center: [number, number]; neighbors: string[] };
+type Country = { id: string; name: string; path: string; bounds:number[]; center: [number, number]; neighbors: string[] };
 type CountryInfo = { capital: string; population: number; area: number; region: string; subregion: string; common: string; cca2: string; flag: string };
 type RestCountry = { name?: { common?: string; official?: string }; capital?: string[]; population?: number; area?: number; region?: string; subregion?: string; cca2?: string; cca3?: string; flags?: { svg?: string; png?: string } };
 type Economy = {
@@ -78,7 +80,7 @@ type Flotilla={base:string;hp:number;enemy:number;travel:number;remaining:number
 type Blueprint={name:string;units:Commander["units"]};
 const regions:Record<string,[string,number?,number?]>={"Zimbabwe":["Afghanistan"],"Zambia":["Afghanistan"],"Yemen":["Afghanistan",743.119,250.204],"Vietnam":["Afghanistan",955.582,230.13],"Venezuela":["Americas",376.708,264.63],"Vatican":["Afghanistan"],"Vanuatu":["Vanuatu",1161.024,359.155],"Uzbekistan":["Afghanistan"],"Uruguay":["Americas",412.684,416.356],"Micronesia":["Micronesia",1127.111,276.851],"Marshall Is.":["Marshall Is.",1171.224,276.348],"N. Mariana Is.":["N. Mariana Is.",1085.963,249.26],"U.S. Virgin Is.":["U.S. Virgin Is.",383.596,238.931],"Guam":["Guam",1082.639,254.908],"American Samoa":["American Samoa",30.936,347.588],"Puerto Rico":["Puerto Rico",379.696,238.439],"United States of America":["Americas",343.227,170.371],"S. Geo. and the Is.":["S. Geo. and the Is.",478.193,480.826],"Br. Indian Ocean Ter.":["Br. Indian Ocean Ter.",841.244,324.209],"Saint Helena":["Saint Helena",580.974,353.021],"Pitcairn Is.":["Pitcairn Is.",172.19,381.237],"Anguilla":["Anguilla",389.992,239.261],"Falkland Is.":["Falkland Is.",407.2,472.366],"Cayman Is.":["Cayman Is.",328.647,235.737],"Bermuda":["Bermuda",384.1,192.308],"British Virgin Is.":["British Virgin Is.",384.496,238.526],"Turks and Caicos Is.":["Turks and Caicos Is.",361.216,227.375],"Montserrat":["Montserrat",392.596,244.336],"Jersey":["Jersey",593.034,136.044],"Guernsey":["Guernsey",591.51,135.24],"Isle of Man":["Isle of Man",585.294,119.384],"United Kingdom":["Ireland",601.41,128.446],"United Arab Emirates":["Afghanistan",781.424,218.429],"Ukraine":["Afghanistan",705.859,142.623],"Uganda":["Afghanistan"],"Turkmenistan":["Afghanistan"],"Turkey":["Afghanistan",706.951,161.366],"Tunisia":["Afghanistan",634.314,177.396],"Trinidad and Tobago":["Trinidad and Tobago",394.864,264.45],"Tonga":["Tonga",15.996,370.52],"Togo":["Afghanistan",603.954,279.704],"Timor-Leste":["Indies",1017.934,328.584],"Thailand":["Afghanistan",935.337,254.775],"Tanzania":["Afghanistan",729.343,320.234],"Tajikistan":["Afghanistan"],"Taiwan":["Taiwan",1004.554,216.137],"Syria":["Afghanistan",719.923,184.571],"Switzerland":["Afghanistan"],"Sweden":["Afghanistan",660.439,102.279],"eSwatini":["Afghanistan"],"Suriname":["Americas",416.176,280.022],"S. Sudan":["Afghanistan"],"Sudan":["Afghanistan",724.903,237.265],"Sri Lanka":["Sri Lanka",866.193,277.233],"Spain":["Afghanistan",589.854,155.429],"South Korea":["Afghanistan",1022.326,175.295],"South Africa":["Afghanistan",705.931,396.456],"Somalia":["Afghanistan",749.731,293.968],"Somaliland":["Afghanistan",746.179,264.051],"Solomon Is.":["Solomon Is.",1133.231,331.443],"Slovakia":["Afghanistan"],"Slovenia":["Afghanistan",645.738,148.04],"Singapore":["Singapore",946.065,295.779],"Sierra Leone":["Afghanistan",555.798,271.707],"Seychelles":["Seychelles",784.724,315.5],"Serbia":["Afghanistan"],"Senegal":["Afghanistan",541.937,250.921],"Saudi Arabia":["Afghanistan",766.94,213.464],"São Tomé and Principe":["São Tomé and Principe",622.494,298.916],"San Marino":["Afghanistan"],"Samoa":["Samoa",27.144,346.025],"St. Vin. and Gren.":["St. Vin. and Gren.",395.992,256.193],"Saint Lucia":["Saint Lucia",396.676,253.299],"St. Kitts and Nevis":["St. Kitts and Nevis",390.988,242.38],"Rwanda":["Afghanistan"],"Russia":["Afghanistan",724.807,87.291],"Romania":["Afghanistan",695.479,152.345],"Qatar":["Afghanistan",771.872,215.721],"Portugal":["Afghanistan",569.55,170.857],"Poland":["Afghanistan",665.347,118.47],"Philippines":["Philippines",1003.174,251.471],"Peru":["Americas",343.119,340.354],"Paraguay":["Americas"],"Papua New Guinea":["Indies",1090.211,331.42],"Panama":["Americas",334.971,270.098],"Palau":["Palau",1048.774,274.994],"Pakistan":["Afghanistan",821.432,214.749],"Oman":["Afghanistan",794.648,221.27],"Norway":["Afghanistan",635.322,100.786],"North Korea":["Afghanistan",1018.51,171.048],"Nigeria":["Afghanistan",617.754,280.977],"Niger":["Afghanistan"],"Nicaragua":["Americas",311.151,260.064],"New Zealand":["New Zealand",1182.528,437.75],"Niue":["Niue",33.504,363.576],"Cook Is.":["Cook Is.",67.441,370.63],"Netherlands":["Afghanistan",615.21,125.194],"Aruba":["Aruba",366.652,258.334],"Curaçao":["Curaçao",370.576,259.474],"Nepal":["Afghanistan"],"Nauru":["Nauru",1156.392,301.821],"Namibia":["Afghanistan",648.414,375.676],"Mozambique":["Afghanistan",708.631,386.682],"Morocco":["Afghanistan",577.002,186.77],"W. Sahara":["Afghanistan",543.317,228.596],"Montenegro":["Afghanistan",663.739,159.798],"Mongolia":["Afghanistan"],"Moldova":["Afghanistan"],"Monaco":["Afghanistan",624.798,154.168],"Mexico":["Americas",276.051,230.945],"Mauritius":["Mauritius",791.624,367.147],"Mauritania":["Afghanistan",546.509,239.255],"Malta":["Malta",648.462,180.381],"Mali":["Afghanistan"],"Maldives":["Maldives",845.036,286.116],"Malaysia":["Afghanistan",937.845,289.964],"Malawi":["Afghanistan"],"Madagascar":["Madagascar",763.064,365.104],"Macedonia":["Afghanistan"],"Luxembourg":["Afghanistan"],"Lithuania":["Afghanistan",670.783,115.785],"Liechtenstein":["Afghanistan"],"Libya":["Afghanistan",643.794,190.34],"Liberia":["Afghanistan",564.054,278.963],"Lesotho":["Afghanistan"],"Lebanon":["Afghanistan",718.375,187.065],"Latvia":["Afghanistan",680.179,109.778],"Laos":["Afghanistan"],"Kyrgyzstan":["Afghanistan"],"Kuwait":["Afghanistan",759.992,202.047],"Kosovo":["Afghanistan"],"Kiribati":["Kiribati",1176.708,295.536],"Kenya":["Afghanistan",734.071,308.961],"Kazakhstan":["Afghanistan"],"Jordan":["Afghanistan",716.575,201.486],"Japan":["Japan",1065.959,181.296],"Jamaica":["Jamaica",344.019,240.077],"Italy":["Afghanistan",640.686,160.626],"Israel":["Afghanistan",715.591,193.679],"Palestine":["Afghanistan",714.9,195],"Ireland":["Ireland",579.498,122.11],"Iraq":["Afghanistan",759.944,199.964],"Iran":["Afghanistan",766.904,199.339],"Indonesia":["Indies",956.086,320.327],"India":["Afghanistan",842.696,225.888],"Iceland":["Iceland",526.877,86.157],"Hungary":["Afghanistan"],"Honduras":["Americas",308.367,255.493],"Haiti":["Dominican Rep.",358.744,238.086],"Guyana":["Americas",406.096,277.233],"Guinea-Bissau":["Afghanistan",547.829,260.608],"Guinea":["Afghanistan",554.358,268.212],"Guatemala":["Americas",297.975,253.571],"Grenada":["Grenada",394.144,259.85],"Greece":["Afghanistan",679.111,173.721],"Ghana":["Afghanistan",599.574,281.44],"Germany":["Afghanistan",646.746,120.773],"Georgia":["Afghanistan",739.207,160.383],"Gambia":["Afghanistan",544.613,255.215],"Gabon":["Afghanistan",631.566,298.794],"France":["Afghanistan",604.686,133.041],"St. Pierre and Miquelon":["St. Pierre and Miquelon",412.756,144.157],"Wallis and Futuna Is.":["Wallis and Futuna Is.",12.684,344.341],"St-Martin":["Sint Maarten",389.62,239.695],"St-Barthélemy":["St-Barthélemy",390.472,240.389],"Fr. Polynesia":["Fr. Polynesia",101.293,358.438],"New Caledonia":["New Caledonia",1154.892,374.189],"Fr. S. Antarctic Lands":["Fr. S. Antarctic Lands",834.128,464.571],"Åland":["Åland",666.775,99.686],"Finland":["Afghanistan",683.191,99.478],"Fiji":["Fiji",1194.744,360.417],"Ethiopia":["Afghanistan"],"Estonia":["Afghanistan",682.927,101.596],"Eritrea":["Afghanistan",731.683,248.225],"Eq. Guinea":["Afghanistan",632.694,293.575],"El Salvador":["Americas",302.403,255.076],"Egypt":["Afghanistan",707.863,201.231],"Ecuador":["Americas",336.999,295.982],"Dominican Rep.":["Dominican Rep.",367.012,238.607],"Dominica":["Dominica",395.416,249.243],"Djibouti":["Afghanistan",743.875,261.447],"Greenland":["Greenland",427.636,85.983],"Faeroe Is.":["Faeroe Is.",577.302,93.408],"Denmark":["Afghanistan",641.898,114.384],"Czechia":["Afghanistan"],"N. Cyprus":["Cyprus",711.031,182.193],"Cyprus":["Cyprus",712.327,183.431],"Cuba":["Cuba",325.503,222.821],"Croatia":["Afghanistan",649.518,149.729],"Côte d'Ivoire":["Afghanistan",582.39,282.632],"Costa Rica":["Americas",319.263,268.461],"Dem. Rep. Congo":["Afghanistan",643.566,319.551],"Congo":["Afghanistan",640.062,316.681],"Comoros":["Comoros",744.091,339.174],"Colombia":["Americas",343.071,286.955],"China":["Afghanistan",992.614,169.555],"Macao":["Afghanistan",978.49,225.928],"Hong Kong":["Afghanistan",980.626,225.68],"Chile":["Americas",361.216,411.733],"Chad":["Afghanistan"],"Central African Rep.":["Afghanistan"],"Cabo Verde":["Cabo Verde",521.645,250.279],"Canada":["Americas",350.968,149.99],"Cameroon":["Afghanistan",633.054,289.2],"Cambodia":["Afghanistan",947.541,264.861],"Myanmar":["Afghanistan",914.157,237.531],"Burundi":["Afghanistan"],"Burkina Faso":["Afghanistan"],"Bulgaria":["Afghanistan",691.615,158.438],"Brunei":["Indies",983.422,283.668],"Brazil":["Americas",451.205,376.851],"Botswana":["Afghanistan"],"Bosnia and Herz.":["Afghanistan",658.891,157.009],"Bolivia":["Americas"],"Bhutan":["Afghanistan"],"Benin":["Afghanistan",609.018,278.767],"Belize":["Americas",305.691,242.692],"Belgium":["Afghanistan",611.166,128.741],"Belarus":["Afghanistan"],"Barbados":["Barbados",401.296,256.326],"Bangladesh":["Afghanistan",901.917,221.409],"Bahrain":["Bahrain",768.62,212.532],"Bahamas":["Bahamas",342.231,216.392],"Azerbaijan":["Afghanistan"],"Austria":["Afghanistan"],"Australia":["Australia",1100.651,419.447],"Indian Ocean Ter.":["Indian Ocean Ter.",952.414,334.978],"Heard I. and McDonald Is.":["Heard I. and McDonald Is.",845.696,477.122],"Norfolk Island":["Norfolk Island",1159.968,396.861],"Ashmore and Cartier Is.":["Ashmore and Cartier Is.",1011.982,341.454],"Armenia":["Afghanistan"],"Argentina":["Americas",405.268,415.107],"Antigua and Barb.":["Antigua and Barb.",393.712,243.005],"Angola":["Afghanistan",643.638,329.666],"Andorra":["Afghanistan"],"Algeria":["Afghanistan",609.906,177.384],"Albania":["Afghanistan",664.939,162.547],"Afghanistan":["Afghanistan"],"Siachen Glacier":["Afghanistan"],"Antarctica":["Antarctica"],"Sint Maarten":["Sint Maarten",389.92,239.938]};
 const harbor=(n:string):[number,number]|undefined=>{
- const r=regions[n];return r?.length===3?[r[1]!,r[2]!]:undefined;
+ const r=regions[n];return waterPoint(n)??(r?.length===3?[r[1]!,r[2]!]:undefined);
 };
 const separated=(a:string,b:string)=>!!regions[a]&&!!regions[b]&&regions[a][0]!==regions[b][0];
 const seaHours=(a:string,b:string)=>{
@@ -356,7 +358,8 @@ function buildCountries(topology: Topology): Country[] {
     const points=(g.type==="Polygon"?(g.arcs as number[][]).flatMap(r=>r.flatMap(arc)):(g.arcs as number[][][]).flat(2).flatMap(arc));
     const center: [number,number]=points.length?points.reduce((a,p)=>[a[0]+p[0]/points.length,a[1]+p[1]/points.length],[0,0]):[0,0];
     const name=g.properties?.name??"Unknown";
-    return {id:String(i),name,path,center:anchors[name]??center,neighbors:[...(neighborMap.get(name)??new Set<string>())]};
+    const bounds=points.reduce((b,p)=>{const [x,y]=point(p);return [Math.min(x,b[0]),Math.min(y,b[1]),Math.max(x,b[2]),Math.max(y,b[3])]},[1200,600,0,0]);
+    return {id:String(i),name,path,bounds,center:anchors[name]??center,neighbors:[...(neighborMap.get(name)??new Set<string>())]};
   }).filter(c=>c.path.length>0);
 }
 
@@ -501,7 +504,7 @@ function LiveTime({room}:{room:Room}){
  return <span className="campaign-time" dir="ltr">{String(Math.floor(h)%24).padStart(2,"0")}:{String(Math.floor(h%1*60)).padStart(2,"0")}</span>;
 }
 type Model="rifle"|"tank"|"at";
-type Soldier={owner:string;area:string;kind:Model;hp?:number;x:number;y:number;x0?:number;y0?:number;start:number;due:number};
+type Soldier={site?:number;class?:string;owner:string;area:string;kind:Model;hp?:number;x:number;y:number;x0?:number;y0?:number;start:number;due:number};
 const corps:Record<Model,string>={rifle:"پیاده‌نظام",tank:"تانک",at:"ضدتانک"};
 const miniatureScale=(zoom:number)=>Math.min(1.88,Math.max(.77,.68+Math.log2(zoom)*.137));
 const tileOffset=(frame:number)=>`${-100*(frame%5)} ${-100*Math.floor(frame/5)}`;
@@ -554,7 +557,7 @@ function FieldLayer({room,px,ids,toggle,active,zoom,visual=true}:{zoom:number;ro
     {moving&&<line pointerEvents="none" x1={x} y1={y} x2={u.x} y2={u.y} stroke={c} strokeWidth={2*px} strokeDasharray={px*4+" "+px*3}/>}
     <g className="field-piece" transform={`translate(${x} ${y}) scale(${px*scale}) translate(${dx} ${-31-57*Math.floor(slot/6)}) scale(${flip} 1)`}
        pointerEvents={own&&active?"all":"none"} onClick={e=>{e.stopPropagation();toggle(id,e.shiftKey||e.ctrlKey)}}>
-     <title>{corps[u.kind]} · {u.area} · سلامت {Math.round(hp)}٪ {moving?"· "+Math.ceil(u.due-time)+" ساعت":""}</title>
+     <title>{{guns:"توپخانه",aa:"ضدهوایی",mechanized:"مکانیزه"}[u.class as "guns"|"aa"|"mechanized"]??corps[u.kind]} · {u.area} · سلامت {Math.round(hp)}٪ {moving?"· "+Math.ceil(u.due-time)+" ساعت":""}</title>
      {hp<100&&<g pointerEvents="none"><rect x="-20" y="-47" width="40" height="3.5" rx="1.5" fill="#0b171d"/><rect x="-20" y="-47" width={40*hp/100} height="3.5" rx="1.5" fill={hp<30?"#f87171":hp<65?"#fbbf24":"#5bd6a7"}/></g>}
      <rect data-squad={own?id:undefined} x="-27" y="-38" width="54" height="55" fill="transparent"/>
      {visual&&<Figure kind={u.kind} color={c} selected={chosen} walking={moving&&!!room.rate}/>}
@@ -572,15 +575,17 @@ function NavalLayer({room,zoom,px,open,selected,inspect}:{room:Room;zoom:number;
   if(docked&&(!open||!port||s.ready>time||(s.owner!==room.me&&!room.wings)))return null;
   const x=docked?port![0]:waters[s.zone][1],y=docked?port![1]:waters[s.zone][2];
   const f=docked||s.ready<=time?1:Math.max(0,(time-s.start)/(s.ready-s.start));
-  const a=docked?x:s.x+(x-s.x)*f,b=docked?y:s.y+(y-s.y)*f;
+  const trip=docked?null:route(departure(s),s.zone);
+  const pos=trip?sailAt(trip,f):{x,y,dx:1,dy:0};
+  const a=pos.x,b=pos.y;
   const key=f<1?id:docked?s.port:String(s.zone),slot=slots.get(key)??0;slots.set(key,slot+1);
   const own=room.me===s.owner,canPick=own||!!room.wings&&!allied(room,room.me,s.owner),hp=Math.max(0,Math.min(100,s.hp??100)),sunk=!!s.sunk;
   return <g key={id} opacity={sunk ? 0.48 : 1}>
-    {f<1&&<line x1={a} y1={b} x2={x} y2={y} stroke={banner(room,s.owner)} strokeDasharray={px*5+" "+px*4} strokeWidth={px*2} pointerEvents="none"/>}
+    {f<1&&trip&&<path d={trip.path} fill="none" stroke={banner(room,s.owner)} strokeDasharray={px*5+" "+px*4} strokeWidth={px*2} pointerEvents="none"/>}
     <g className="vessel-piece" transform={`translate(${a} ${b}) scale(${px*size}) translate(${f===1?((slot%5+1)>>1)*(slot%5%2?1:-1)*59:0} ${f===1?-38-37*Math.floor(slot/5):0})`}
       pointerEvents={open&&canPick&&!sunk?"all":"none"} style={{cursor:open&&canPick&&!sunk?"pointer":"default"}} onPointerDown={e=>e.stopPropagation()} onClick={e=>{e.stopPropagation();if(canPick&&!sunk)inspect(id,s)}}>
       <title>{shipbook[s.kind][0]} · {admirals[s.capt]} · {docked?s.port:waters[s.zone][0]} · سلامت {Math.round(hp)}٪ {sunk?"· غرق‌شده":""}</title>
-      <ShipIcon kind={s.kind} color={banner(room,s.owner)} dx={docked?2:x-s.x} dy={docked?1:y-s.y} moving={f<1&&!!room.rate&&!sunk} chosen={selected===id}/>
+      <ShipIcon kind={s.kind} color={banner(room,s.owner)} dx={pos.dx} dy={pos.dy} moving={f<1&&!!room.rate&&!sunk} chosen={selected===id}/>
       {hp<100&&<g pointerEvents="none"><rect x="-20" y="34" width="40" height="3.5" rx="1.5" fill="#0b171d"/><rect x="-20" y="34" width={40*hp/100} height="3.5" rx="1.5" fill={sunk?"#7d8791":hp<30?"#f87171":hp<65?"#fbbf24":"#5bd6a7"}/></g>}
     </g>
   </g>
@@ -600,17 +605,20 @@ function Paths({room,points,px,atlas,zoom,threeD=false}:{zoom:number;atlas:Atlas
    const a:[number,number]|undefined=m.roster?[m.x!,m.y!]:bySea?harbor(m.src):room.zones&&start?pointOf(start):points.get(m.src),b=m.aim??(bySea&&!m.fighting?harbor(m.dst):room.zones&&finish?pointOf(finish):points.get(m.dst));
    const flying=flightTask(m.kind);if(!a||!b)return null;
    const f=m.fighting?1:Math.max(0,Math.min(1,(h-m.start)/(m.due-m.start)));
-   const x=a[0]+(b[0]-a[0])*f,y=a[1]+(b[1]-a[1])*f-(flying?Math.sin(f*Math.PI)*Math.min(35*px,Math.hypot(b[0]-a[0],b[1]-a[1])*.25):0);
+   const trip=bySea&&!m.fighting?route(m.src,m.dst):null;
+   if(bySea&&!m.fighting&&!trip)return null;
+   const sea=trip?sailAt(trip,f):null;
+   const x=sea?.x??a[0]+(b[0]-a[0])*f,y=sea?.y??a[1]+(b[1]-a[1])*f-(flying?Math.sin(f*Math.PI)*Math.min(35*px,Math.hypot(b[0]-a[0],b[1]-a[1])*.25):0);
    const color=banner(room,m.owner);
    const models:Model[]=m.roster??(m.kind==="armor"?["tank"]:m.tanks?["tank","rifle"]:["rifle"]);
    const enemy=!allied(room,room.zones?.[m.dst+":"+(m.city??0)]?.[0]??room.board[m.dst]?.[0],m.owner);
    const isGround=!!room.field&&!bySea&&!flying,size=miniatureScale(zoom);
    const firing=!!room.rate&&enemy&&(m.fighting||m.due-h<3);
    return <g key={id}>
-    <path d={"M"+a[0]+" "+a[1]+"L"+b[0]+" "+b[1]} stroke="#0a171b" strokeWidth={5*px}/>
-    <path d={"M"+a[0]+" "+a[1]+"L"+b[0]+" "+b[1]} stroke={color} strokeDasharray={8*px+" "+5*px} strokeWidth={2.5*px}/>
+    <path fill="none" d={trip?.path??("M"+a[0]+" "+a[1]+"L"+b[0]+" "+b[1])} stroke="#0a171b" strokeWidth={5*px}/>
+    <path fill="none" d={trip?.path??("M"+a[0]+" "+a[1]+"L"+b[0]+" "+b[1])} stroke={color} strokeDasharray={8*px+" "+5*px} strokeWidth={2.5*px}/>
     <g transform={"translate("+x+" "+y+") scale("+px+")"}>
-     {bySea&&!m.fighting?<g transform={"scale("+size*.92+")"}><ShipIcon kind={m.kind==="landing"?"cargo":"war"} color={color} dx={b[0]-a[0]} dy={b[1]-a[1]} moving={!!room.rate}/></g>:!threeD&&(isGround?<g transform={"scale("+(b[0]<a[0]?-size:size)+" "+size+") translate("+(firing?-40:0)+" 0)"}>
+     {bySea&&!m.fighting?<g transform={"scale("+size*.92+")"}><ShipIcon kind={m.kind==="landing"?"cargo":"war"} color={color} dx={sea?.dx??1} dy={sea?.dy??0} moving={!!room.rate}/></g>:!threeD&&(isGround?<g transform={"scale("+(b[0]<a[0]?-size:size)+" "+size+") translate("+(firing?-40:0)+" 0)"}>
        {models.slice(0,Math.min(m.units,4)).map((k,i)=><g key={i} transform={"translate("+(-i*43)+" "+(i%2*19)+")"}><Figure color={color} kind={k} shoot={firing} walking={!m.fighting&&!!room.rate}/></g>)}
      </g>:flying?<g transform={"rotate("+Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI+")"}><path d="M-46 0L-13 0" stroke={color} strokeWidth="2" strokeDasharray="5 4" opacity=".78"/><ellipse cx="0" cy="0" rx="19" ry="13" fill={color} opacity=".09"/><path d="M18 0L9 -2L3 -14L-1 -14L0 -3L-13 -8L-16 -5L-7 0L-16 5L-13 8L0 3L-1 14L3 14L9 2Z" fill={color} stroke="#0e1b24" strokeWidth="1.5" strokeLinejoin="round"/><path d="M4 0L11 0" stroke="#d8f2f3" strokeWidth="2" strokeLinecap="round"/><path d="M-8 -4L-4 0L-8 4" fill="none" stroke="#e9f1d7" strokeWidth="1"/></g>:m.fighting?<circle r="25" fill="#db683442" stroke="#ffd69a" strokeWidth="2"/>:<path d="M10 0L-6 -6L-3 0L-6 6Z" fill={color} stroke="#131f23" transform={"rotate("+Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI+")"}/>)}
      <g transform={isGround?"translate(0 "+(-38*size+10)+")":undefined}>
@@ -622,12 +630,13 @@ function Paths({room,points,px,atlas,zoom,threeD=false}:{zoom:number;atlas:Atlas
  })}</g>;
 }
 const waters:[string,number,number][]=[["خلیج فارس",773.33,211.67],["دریای عمان",796.67,220.0],["دریای عرب",816.67,250.0],["دریای سرخ",726.67,233.33],["مدیترانه شرقی",700.0,186.67],["مدیترانه غربی",620.0,173.33],["دریای سیاه",713.33,156.67],["دریای شمال",610.0,113.33],["بالتیک",663.33,110.0],["مانش",593.33,133.33],["اطلس شمالی",493.33,143.33],["اطلس شرقی",546.67,193.33],["خلیج گینه",606.67,306.67],["دماغه امید",663.33,423.33],["موزامبیک",740.0,360.0],["اقیانوس هند",850.0,360.0],["بنگال",893.33,256.67],["مالاکا",930.0,283.33],["دریای چین",980.0,250.0],["دریای ژاپن",1050.0,170.0],["اقیانوس آرام غربی",1120.0,226.67],["دریای مرجان",1113.33,360.0],["جنوب استرالیا",1040.0,426.67],["آرام مرکزی",66.67,286.67],["آرام شمالی",120.0,153.33],["ساحل کالیفرنیا",196.67,196.67],["آرام جنوبی",283.33,386.67],["اطلس جنوبی",500.0,393.33],["کارائیب",353.33,250.0],["خلیج مکزیک",300.0,220.0],["اطلس غربی",380.0,176.67],["نروژ",606.67,73.33],["برینگ",16.67,110.0],["دریای جاوه",970.0,316.67],["آرژانتین",406.67,443.33],["شمال کانادا",316.67,100.0],["تاسمان",1136.67,433.33],["گینه نو",1083.33,313.33],["خزر",770.0,163.33],["آدریاتیک",653.33,156.67],["آلاسکا",106.67,113.33],["دریای زرد",1010.0,183.33]];
+waters.forEach((v,i)=>{const p=waterPoint(i);if(p){v[1]=p[0];v[2]=p[1]}});
 const sector:Record<string,number>={"Yemen":3,"Vietnam":18,"Venezuela":28,"Vanuatu":21,"Uruguay":34,"Micronesia":20,"Marshall Is.":20,"N. Mariana Is.":20,"U.S. Virgin Is.":28,"Guam":20,"American Samoa":23,"Puerto Rico":28,"United States of America":30,"S. Geo. and the Is.":34,"Br. Indian Ocean Ter.":15,"Saint Helena":12,"Pitcairn Is.":26,"Anguilla":28,"Falkland Is.":34,"Cayman Is.":28,"Bermuda":30,"British Virgin Is.":28,"Turks and Caicos Is.":28,"Montserrat":28,"Jersey":9,"Guernsey":9,"Isle of Man":9,"United Kingdom":9,"United Arab Emirates":0,"Ukraine":6,"Turkey":6,"Tunisia":5,"Trinidad and Tobago":28,"Tonga":23,"Togo":12,"Timor-Leste":33,"Thailand":17,"Tanzania":14,"Taiwan":41,"Syria":4,"Sweden":8,"Suriname":28,"Sudan":3,"Sri Lanka":16,"Spain":9,"South Korea":41,"South Africa":14,"Somalia":3,"Somaliland":3,"Solomon Is.":21,"Slovenia":39,"Singapore":17,"Sierra Leone":12,"Seychelles":14,"Senegal":11,"Saudi Arabia":3,"São Tomé and Principe":12,"Samoa":23,"St. Vin. and Gren.":28,"Saint Lucia":28,"St. Kitts and Nevis":28,"Russia":8,"Romania":6,"Qatar":0,"Portugal":11,"Poland":8,"Philippines":18,"Peru":26,"Papua New Guinea":37,"Panama":28,"Palau":37,"Pakistan":1,"Oman":1,"Norway":7,"North Korea":41,"Nigeria":12,"Nicaragua":29,"New Zealand":36,"Niue":23,"Cook Is.":23,"Netherlands":7,"Aruba":28,"Curaçao":28,"Nauru":21,"Namibia":13,"Mozambique":14,"Morocco":11,"W. Sahara":11,"Montenegro":39,"Monaco":5,"Mexico":29,"Mauritius":14,"Mauritania":11,"Malta":39,"Maldives":2,"Malaysia":17,"Madagascar":14,"Lithuania":8,"Libya":5,"Liberia":12,"Lebanon":4,"Latvia":8,"Kuwait":0,"Kiribati":20,"Kenya":14,"Jordan":4,"Japan":19,"Jamaica":28,"Italy":39,"Israel":4,"Palestine":4,"Ireland":9,"Iraq":0,"Iran":0,"Indonesia":33,"India":2,"Iceland":10,"Honduras":29,"Haiti":28,"Guyana":28,"Guinea-Bissau":11,"Guinea":12,"Guatemala":29,"Grenada":28,"Greece":4,"Ghana":12,"Germany":7,"Georgia":6,"Gambia":11,"Gabon":12,"France":9,"St. Pierre and Miquelon":30,"Wallis and Futuna Is.":23,"St-Martin":28,"St-Barthélemy":28,"Fr. Polynesia":23,"New Caledonia":21,"Fr. S. Antarctic Lands":15,"Åland":8,"Finland":8,"Fiji":21,"Estonia":8,"Eritrea":3,"Eq. Guinea":12,"El Salvador":29,"Egypt":4,"Ecuador":28,"Dominican Rep.":28,"Dominica":28,"Djibouti":3,"Greenland":10,"Faeroe Is.":31,"Denmark":8,"N. Cyprus":4,"Cyprus":4,"Cuba":29,"Croatia":39,"Côte d'Ivoire":12,"Costa Rica":28,"Dem. Rep. Congo":12,"Congo":12,"Comoros":14,"Colombia":28,"China":41,"Macao":18,"Hong Kong":18,"Chile":34,"Cabo Verde":11,"Canada":30,"Cameroon":12,"Cambodia":17,"Myanmar":16,"Bulgaria":6,"Brunei":18,"Brazil":27,"Bosnia and Herz.":39,"Benin":12,"Belize":29,"Belgium":7,"Barbados":28,"Bangladesh":16,"Bahrain":0,"Bahamas":28,"Australia":36,"Indian Ocean Ter.":33,"Heard I. and McDonald Is.":15,"Norfolk Island":36,"Ashmore and Cartier Is.":33,"Argentina":34,"Antigua and Barb.":28,"Angola":12,"Algeria":5,"Albania":39,"Sint Maarten":28};
 
-type Ship={owner:string;port:string;kind:string;capt:number;ready:number;zone:number;start:number;x:number;y:number;hp?:number;sunk?:boolean;sunkAt?:number};
+type Ship={fromZone?:number;owner:string;port:string;kind:string;capt:number;ready:number;zone:number;start:number;x:number;y:number;hp?:number;sunk?:boolean;sunkAt?:number};
 const shipbook:Record<string,[string,number]>={war:["ناو جنگی",20],cargo:["ترابری",12],carrier:["ناو هواپیمابر",48],sub:["زیردریایی",24],dock:["اسکله تجاری",18]};
 const admirals=["دریادار راد","دریادار کیان","دریادار مهر"];
-type Room=CoalitionState & {wings?:Record<string,Squadron>;field?:Record<string,Soldier>;fleet?:Record<string,Ship>;money?:number;sea?:Record<string,[string,number,"blockade"|"escort"]>;zones?:Record<string,[string|null,number,number?]>;cover?:Record<string,[string,number]>;fuel?:number;moves:Record<string,Movement>;neutral:Record<string,number>;neutralHp?:Record<string,number>;rate:number;host:string;online:string[];elapsed:number;received:number;pin:string;me:string;players:string[];turn:number;ready:string[];board:Record<string,[string,number,number?]>;report:[string,string,string|null,number,number?,(Task|"intercepted")?,string?][];winner:string|null;wait:number};
+type Room=CoalitionState & {campaign?:Campaign;wings?:Record<string,Squadron>;field?:Record<string,Soldier>;fleet?:Record<string,Ship>;money?:number;sea?:Record<string,[string,number,"blockade"|"escort"]>;zones?:Record<string,[string|null,number,number?]>;cover?:Record<string,[string,number]>;fuel?:number;moves:Record<string,Movement>;neutral:Record<string,number>;neutralHp?:Record<string,number>;rate:number;host:string;online:string[];elapsed:number;received:number;pin:string;me:string;players:string[];turn:number;ready:string[];board:Record<string,[string,number,number?]>;report:[string,string,string|null,number,number?,(Task|"intercepted")?,string?][];winner:string|null;wait:number};
 const teamColors=["#47bda2","#de795d","#8c92ec","#e1b452","#d480b9","#61bce8"];
 const shortId=()=>crypto.randomUUID().replaceAll("-","");
 function useMatch(){
@@ -666,7 +675,7 @@ function useMatch(){
       const request=(rpc:string)=>fetch(url+"/rest/v1/rpc/"+rpc,{method:"POST",
         headers:{apikey:api,"Content-Type":"application/json"},
         signal:AbortSignal.timeout(14000),
-        body:JSON.stringify({action,pin:code,ticket:key,nation,origin:shipPort||source,destination:target,amount:["service","raid","strike","patrol","muster","build","speed","side","goal","order","armor","landing"].includes(action)?value:0,expected:room?.turn??-1,...((rpc==="world_field_v8"||rpc==="world_ocean_v7"||rpc==="world_command_v5"||rpc==="world_coalition_v6")?{base,city,tanks:xy?Math.round(xy[0]*1000):action==="order"?tanks:0,guns:xy?Math.round(xy[1]*1000):action==="order"?guns:0}:{}),...((rpc==="world_air_v3"||rpc==="world_fleet_v4")?{base,city}:{})})});
+        body:JSON.stringify({action,pin:code,ticket:key,nation,origin:shipPort||source,destination:target,amount:["offer","accept","market","construct","train","template","commander","design","service","raid","strike","patrol","muster","build","speed","side","goal","order","armor","landing"].includes(action)?value:0,expected:room?.turn??-1,...((rpc==="world_field_v8"||rpc==="world_ocean_v7"||rpc==="world_command_v5"||rpc==="world_coalition_v6")?{base,city,tanks:xy?Math.round(xy[0]*(["design","template"].includes(action)?1:1000)):action==="order"?tanks:0,guns:xy?Math.round(xy[1]*(["design","template"].includes(action)?1:1000)):action==="order"?guns:0}:{}),...((rpc==="world_air_v3"||rpc==="world_fleet_v4")?{base,city}:{})})});
       let res=await request(!room||room.field?"world_field_v8":room.fleet?"world_ocean_v7":room.teams?"world_coalition_v6":room.comms?"world_command_v5":room.sea?"world_fleet_v4":room.zones?"world_air_v3":room.moves?"world_live_v2":"world_orders_v1");
       let data=await res.json();
       if(!room&&action==="join"&&data.message==="missing"){res=await request("world_ocean_v7");data=await res.json();}
@@ -678,7 +687,7 @@ function useMatch(){
       if(!room&&action==="join"&&data.message==="missing"){res=await request("world_orders_v1");data=await res.json();}
       if(serial!==version.current)return;
       if(!res.ok){
-        const messages:Record<string,string>={choose:"نیروی در حال حرکت یا غیرفعال را از انتخاب خارج کن.",samebase:"برای حمله نیروهای یک کشور را انتخاب کن.",fieldlimit:"حداکثر ۴۸ یگان مستقل مجاز است.",yard:"مرکز یک کشور ساحلی را بگیر.",shiplimit:"ظرفیت ناوگان پر است.",cash:"اعتبار کافی نیست.",ship:"شناور یا محدوده را عوض کن.",transport:"ترابری آماده با ظرفیت کافی در مبدأ لازم است.",dock:"این بندر اسکله دارد.",humans:"حداقل دو بازیکن واقعی لازم است.",rivals:"حداقل دو طرف مستقل لازم است.",formation:"حداقل یک پیاده در ستون لازم است.",slow:"بین دو پیام یک ثانیه صبر کن.",unready:"همهٔ مهمان‌ها باید آنلاین و آماده باشند.",coast:"هر دو کشور باید پایگاه ساحلی داشته باشند.",sea_required:"برای عبور از دریا پیاده‌سازی را انتخاب کنید.",naval_limit:"هر دو ناوگروه در مأموریت هستند.",target:"برای گشت شهر خودی و برای حمله شهر غیرخودی انتخاب کن.",fuel:"سوخت کافی نیست.",wing:"اسکادران آماده نیست. سلامت، سوخت و زمان بازگشت را بررسی کنید.",air_target:"هدف دریایی در دسترس نیست.",wings:"هر سه اسکادران در پرواز هستند.",late:"فرصت فراخوان تمام شده.",limit:"حداکثر ۸ عملیات هم‌زمان مجاز است.",missing:"کد اتاق اشتباه است یا اتاق منقضی شده.",closed:"اتاق پر است یا بازی شروع شده.",occupied:"این کشور قبلاً انتخاب شده است.",waiting:"هنوز زمان این اقدام نرسیده.",stale:"نوبت تغییر کرده یا دستور قبلاً ثبت شده.",invalid:"مقصد یا تعداد نیرو معتبر نیست. یک یگان در مبدأ نگه دارید."};
+        const messages:Record<string,string>={declare:"ابتدا به کشور کنترل‌کنندهٔ هدف اعلام جنگ کن.",adjacent:"ابتدا به شهر هم‌مرز برو. در پنجره جبهه، همسایه‌ها را ببین.",countdown:"مهلت آماده‌سازی جنگ تمام نشده است.",foothold:"قبل از پایتخت یک شهر دیگر را بگیر.",waterway:"مسیر آبی پیوسته وجود ندارد.",beach:"مقصد پیاده‌سازی باید شهر بندری باشد.",stock:"موجودی یا ظرفیت انبار کافی نیست.",site:"شهر در اختیار شما نیست، صف آن پر است یا ساحل ندارد.",maxlevel:"بالاترین سطح ساخته شده است.",blueprint:"نام و بودجهٔ ۸ امتیازی را بررسی کن.",treaty:"وضعیت جنگ یا اتحاد اجازهٔ این پیمان را نمی‌دهد.",deployed:"ابتدا عملیات جاری دو طرف باید تمام شود.",subject:"کشور شما تسلیم شده است.",choose:"نیروی در حال حرکت یا غیرفعال را از انتخاب خارج کن.",samebase:"برای حمله نیروهای یک کشور را انتخاب کن.",fieldlimit:"حداکثر ۴۸ یگان مستقل مجاز است.",yard:"مرکز یک کشور ساحلی را بگیر.",shiplimit:"ظرفیت ناوگان پر است.",cash:"اعتبار کافی نیست.",ship:"شناور یا محدوده را عوض کن.",transport:"ترابری آماده با ظرفیت کافی در مبدأ لازم است.",dock:"این بندر اسکله دارد.",humans:"حداقل دو بازیکن واقعی لازم است.",rivals:"حداقل دو طرف مستقل لازم است.",formation:"حداقل یک پیاده در ستون لازم است.",slow:"بین دو پیام یک ثانیه صبر کن.",unready:"همهٔ مهمان‌ها باید آنلاین و آماده باشند.",coast:"هر دو کشور باید پایگاه ساحلی داشته باشند.",sea_required:"برای عبور از دریا پیاده‌سازی را انتخاب کنید.",naval_limit:"هر دو ناوگروه در مأموریت هستند.",target:"برای گشت شهر خودی و برای حمله شهر غیرخودی انتخاب کن.",fuel:"سوخت کافی نیست.",wing:"اسکادران آماده نیست. سلامت، سوخت و زمان بازگشت را بررسی کنید.",air_target:"هدف دریایی در دسترس نیست.",wings:"هر سه اسکادران در پرواز هستند.",late:"فرصت فراخوان تمام شده.",limit:"حداکثر ۸ عملیات هم‌زمان مجاز است.",missing:"کد اتاق اشتباه است یا اتاق منقضی شده.",closed:"اتاق پر است یا بازی شروع شده.",occupied:"این کشور قبلاً انتخاب شده است.",waiting:"هنوز زمان این اقدام نرسیده.",stale:"نوبت تغییر کرده یا دستور قبلاً ثبت شده.",invalid:"مقصد یا تعداد نیرو معتبر نیست. یک یگان در مبدأ نگه دارید."};
         if(room?.comms&&data.message==="missing"){exit();setNote("عضویت شما پایان یافت یا اتاق منقضی شد.");return;}
         setNote(messages[data.message]||"اتصال به اتاق برقرار نشد.");return;
       }
@@ -693,6 +702,7 @@ function useMatch(){
       if(action==="ping")setNote("نشان فقط برای هم‌تیمی‌ها ارسال شد.");
       if(action==="signal")setNote("موقعیت برای همهٔ اتاق ارسال شد.");
       if(action==="poll")setNote(n=>n.startsWith("ارتباط")?"":n);
+      if(["offer","accept","canceldeal","stance","market","construct","train","template","commander","design","policy","truce","declare","tradepact","alliance","stage"].includes(action))setNote(action==="stage"?"حرکت به خط مرزی آغاز شد.":"در اتاق ثبت شد.");
       if(action==="service")setNote("بازسازی اسکادران آغاز شد.");
       if(["order","pass","raid","strike","patrol","armor","recall","blockade","landing","escort"].includes(action))setNote(action==="recall"?"نیروها برگشتند.":"دستور ثبت شد.");
       if(next.turn>0&&!room?.turn){setLobby(false);setNote("");}
@@ -722,6 +732,8 @@ function useMatch(){
 
 export default function WorldCommandPage() {
   const net=useMatch();const {room}=net;const tacticalTime=useHours(room);
+  const [panel,showPanel]=useState<number|null>(null),[borders,showBorders]=useState(true);
+  useEffect(()=>showPanel(null),[room?.pin,!!room?.turn]);
   const [message,setMessage]=useState("");
   const [radioOpen,setRadioOpen]=useState(false);
   const [gallery,setGallery]=useState(false);
@@ -887,6 +899,7 @@ export default function WorldCommandPage() {
   const filtered=useMemo(()=>countries.filter(c=>(continent==="همه قاره‌ها"||continentOf(c)===continent)&&((faNames[c.name]??c.name).toLowerCase().includes(query.toLowerCase())||c.name.toLowerCase().includes(query.toLowerCase()))),[countries,query,continent]);
   const mapCountries=useMemo(()=>continent==="همه قاره‌ها"?countries:countries.filter(c=>continentOf(c)===continent),[countries,continent]);
   const mapView={x:(1200-1200/zoom)/2+pan.x,y:(600-600/zoom)/2+pan.y,width:1200/zoom,height:600/zoom};
+  const visibleCountries=useMemo(()=>mapCountries.filter(({bounds:[left,top,right,bottom]})=>right>=mapView.x&&left<=mapView.x+mapView.width&&bottom>=mapView.y&&top<=mapView.y+mapView.height),[mapCountries,zoom,pan]);
   const mapViewBox=mapView.x+" "+mapView.y+" "+mapView.width+" "+mapView.height;
   const [showCities,setShowCities]=useState(true);
   const [show3DUnits,setShow3DUnits]=useState(true),[threeReady,setThreeReady]=useState(false);
@@ -949,15 +962,16 @@ export default function WorldCommandPage() {
         const count=counts.get(key)??1,columns=Math.min(5,count),dx=(slot%columns-(columns-1)/2)*27,dy=-Math.floor(slot/columns)*23;
         const dxMove=u.x-sx,dyMove=u.y-sy,heading=moving?Math.atan2(-dxMove,-dyMove):0;
         const kind:TacticalUnitKind=u.kind==="tank"?"tank":u.kind==="at"?"antiTank":"infantry";
-        units.push({id:"field:"+id,kind,x:x+dx,y:y+dy,heading,color:banner(room,u.owner),selected:chosen.includes(id),moving,scale,health:u.hp??100});
+        units.push({id:"field:"+id,kind,x:x+dx*px,y:y+dy*px,heading,color:banner(room,u.owner),selected:chosen.includes(id),moving,scale,health:u.hp??100});
       }
     }
     for(const [id,ship] of Object.entries(room.fleet??{})){
       if(ship.zone<0||!waters[ship.zone])continue;
-      const target=waters[ship.zone],dx=target[1]-ship.x,dy=target[2]-ship.y;
+      const trip=route(departure(ship),ship.zone);if(!trip)continue;
       const f=ship.ready<=tacticalTime?1:Math.max(0,Math.min(1,(tacticalTime-ship.start)/(ship.ready-ship.start)));
+      const pos=sailAt(trip,f);
       const kind:TacticalUnitKind=ship.kind==="carrier"?"carrier":ship.kind==="sub"?"sub":ship.kind==="cargo"?"cargo":"ship";
-      units.push({id:"fleet:"+id,kind,x:ship.x+dx*f,y:ship.y+dy*f,heading:Math.atan2(-dx,-dy),color:banner(room,ship.owner),moving:f<1&&!ship.sunk,scale:Math.min(1.4,scale*1.08),health:ship.hp??100,destroyed:!!ship.sunk});
+      units.push({id:"fleet:"+id,kind,x:pos.x,y:pos.y,heading:Math.atan2(-pos.dx,-pos.dy),color:banner(room,ship.owner),moving:f<1&&!ship.sunk,scale:Math.min(1.4,scale*1.08),health:ship.hp??100,destroyed:!!ship.sunk});
     }
     for(const [id,m] of Object.entries(room.moves??{})){
       const start=atlas[m.src]?.[m.base??0],finish=atlas[m.dst]?.[m.city??0],bySea=navalTask(m.kind);
@@ -967,19 +981,20 @@ export default function WorldCommandPage() {
       const f=m.fighting?1:Math.max(0,Math.min(1,(tacticalTime-m.start)/(m.due-m.start)));
       const dx=b[0]-a[0],dy=b[1]-a[1],x=a[0]+dx*f,y=a[1]+dy*f,heading=Math.atan2(-dx,-dy),flying=flightTask(m.kind);
       if(flying){units.push({id:"move:"+id+":air",kind:"fighter",x,y,heading,health:m.wing?m.hp:100,color:banner(room,m.owner),moving:f<1&&!!room.rate,altitude:34+Math.sin(f*Math.PI)*26,scale:Math.min(1.35,scale*.95)});continue;}
-      if(bySea){units.push({id:"move:"+id+":sea",kind:m.kind==="landing"?"cargo":"ship",x,y,heading,color:banner(room,m.owner),moving:f<1,scale:Math.min(1.35,scale*1.08)});continue;}
+      if(bySea&&!m.fighting){const trip=route(m.src,m.dst);if(!trip)continue;const pos=sailAt(trip,f);
+      units.push({id:"move:"+id+":sea",kind:m.kind==="landing"?"cargo":"ship",x:pos.x,y:pos.y,heading:Math.atan2(-pos.dx,-pos.dy),color:banner(room,m.owner),moving:f<1,scale:Math.min(1.35,scale*1.08)});continue;}
       const models:Model[]=m.roster??(m.kind==="armor"?["tank"]:m.tanks?["tank","rifle"]:["rifle"]),count=Math.min(m.units,4);
       models.slice(0,count).forEach((model,i)=>{
         const kind:TacticalUnitKind=model==="tank"?"tank":model==="at"?"antiTank":"infantry";
-        units.push({id:"move:"+id+":"+i,kind,x:x+(i-(count-1)/2)*23,y:y+(i%2)*13,heading,color:banner(room,m.owner),moving:f<1,scale});
+        units.push({id:"move:"+id+":"+i,kind,x:x+(i-(count-1)/2)*23*px,y:y+(i%2)*13*px,heading,color:banner(room,m.owner),moving:f<1,scale});
       });
     }
     for(const j of returningFlights(room.wings,atlas,tacticalTime)){
       units.push({id:"return:"+j.key,kind:"fighter",x:j.x,y:j.y,heading:-j.angle-Math.PI/2,
         color:banner(room,j.owner),moving:!!room.rate,altitude:j.orbit?44:35,health:j.hp,bank:j.orbit?.35:0,scale:Math.min(1.35,scale*.95)});
     }
-    return units;
-  },[room,tacticalTime,fieldMode,zoom,chosen,atlas,points]);
+    return units.map(u=>({...u,scale:(u.scale??1)*px,altitude:(u.altitude??0)*px}));
+  },[room,tacticalTime,fieldMode,zoom,chosen,atlas,points,px]);
   const tacticalEffects=useMemo<TacticalEffect[]>(()=>{
     if(!room?.turn||!room.rate)return [];
     const effects:TacticalEffect[]=[];
@@ -1328,7 +1343,9 @@ export default function WorldCommandPage() {
   const from=atlas[net.source]?.[net.base],to=task==="raid"&&raidPoint?["",...raidPoint] as Site:sites[site];
   const dx=from&&to?Math.abs(from[1]-to[1]):0;
   const distance=from&&to?Math.ceil(Math.hypot(Math.min(dx,1200-dx),from[2]-to[2])/9):14;
-  const duration=naval?seaHours(net.source,selected)+(shipOnly?4:10):isAir?3+Math.floor(distance/3):task==="armor"?5+Math.floor(distance/2):9+distance+(mixed?net.guns:0);
+  const travelClass=isAir?"jet":task==="armor"||mixed&&net.tanks?"tank":"rifle";
+  const mobility=room?.campaign?.designs[room.me+":"+travelClass]?.[2]??0;
+  const duration=naval?(room?.fleet?Math.ceil(Math.ceil(route(net.source,selected)?.length??0)/12):seaHours(net.source,selected))+(shipOnly?4:10):isAir?Math.max(2,3+Math.floor(distance/3)-mobility):Math.max(2,(task==="armor"?5+Math.floor(distance/2):9+distance+(mixed?net.guns:0))-mobility-(room?.campaign?.cities[net.source+":"+net.base]?.road??0));
   const defense=site?room?.zones?.[selected+":"+site]?.[1]??3:room?.board[selected]?.[1]??room?.neutral[selected]??5;
   const shield=task==="raid"?(raid?.zone===-1?room?.cover?.[raid.port+":0"]:undefined):room?.cover?.[selected+":"+site];
   const airCount=room?.moves?Object.values(room.moves).filter(m=>m.owner===room.me&&(flightTask(m.kind))).length:0;
@@ -1339,7 +1356,13 @@ export default function WorldCommandPage() {
   const flightState=squadron&&room?readiness(squadron,room.elapsed,burn):null;
   const airIssue=task==="raid"&&!raid?"شناور یا اسکله را انتخاب کنید":isAir&&flightState&&!flightState.available?
     (squadron?.hp?"آمادگی تا "+flightState.wait+" ساعت دیگر":"اسکادران را جایگزین کنید"):"";
-  const noOrder=airIssue?airIssue:!source?"مبدأ را انتخاب کنید":mixed&&net.count<=net.tanks+net.guns?"حداقل یک پیاده لازم است":seaError?seaError:task==="patrol"&&!homeSite?"شهر خودی یا متحد را انتخاب کنید":same&&task!=="raid"&&task!=="patrol"&&task!=="escort"?"مقصد دیگری انتخاب کنید":task==="strike"&&homeSite?"هدف غیرخودی را انتخاب کنید":!isAir&&!shipOnly&&(net.count<1||!Number.isInteger(net.count)||net.count>=source.count)?"یک یگان در مبدأ باقی بگذارید":isAir&&airCount>=3?"هر سه گروه در پروازند":expense>(room?.fuel??0)?"سوخت کافی نیست":"";
+  const foe40=room?(cityOwner(selected,site)||selected):selected,war40=room?.campaign?.wars[pair(room.me,foe40)];
+  const trip40=room?.fleet&&naval?route(net.source,selected):null;
+  const issue40=room?.campaign&&source?(
+    task==="landing"&&!coastal.has(selected+":"+site)?"شهر ساحلی را انتخاب کن":naval&&!trip40?"مسیر دریایی باز نیست":
+    !isAir&&!naval&&!same&&!edges[net.source+":"+net.base]?.[selected+":"+site]?"شهر هم‌مرز را انتخاب کن":
+    !homeSite&&task!=="raid"&&task!=="escort"&&task!=="patrol"?(war40===undefined?"ابتدا اعلام جنگ کن":war40>tacticalTime?"مهلت جنگ · "+Math.ceil(war40-tacticalTime)+" ساعت":""):""):"";
+  const noOrder=issue40|| (airIssue?airIssue:!source?"مبدأ را انتخاب کنید":mixed&&net.count<=net.tanks+net.guns?"حداقل یک پیاده لازم است":seaError?seaError:task==="patrol"&&!homeSite?"شهر خودی یا متحد را انتخاب کنید":same&&task!=="raid"&&task!=="patrol"&&task!=="escort"?"مقصد دیگری انتخاب کنید":task==="strike"&&homeSite?"هدف غیرخودی را انتخاب کنید":!isAir&&!shipOnly&&(net.count<1||!Number.isInteger(net.count)||net.count>=source.count)?"یک یگان در مبدأ باقی بگذارید":isAir&&airCount>=3?"هر سه گروه در پروازند":expense>(room?.fuel??0)?"سوخت کافی نیست":"");
 
   const togglePause=()=>{
     if(room){if(room.moves&&room.host===room.me&&room.turn&&!room.winner)void net.send("speed","",room.rate?0:1);}
@@ -1352,7 +1375,7 @@ export default function WorldCommandPage() {
       const dest=el?.getAttribute("data-place");
       if(!dest){net.setNote("روی خاک یا شهر مقصد راست‌کلیک کن.");return;}
       const i=Number(el?.getAttribute("data-city")??0);
-      const walk=room.board[dest]?.[0]===room.me&&!el?.hasAttribute("data-city");
+      const walk=room.campaign?cityOwner(dest,i)===room.me&&el?.hasAttribute("data-district"):room.board[dest]?.[0]===room.me&&!el?.hasAttribute("data-city");
       void net.send(walk?"march":"assault",dest,0,i,JSON.stringify(chosen),walk?point(e.clientX,e.clientY):undefined).then(ok=>{if(ok&&!walk)setTroops([])});
       return;
     }
@@ -1376,8 +1399,8 @@ export default function WorldCommandPage() {
   useEffect(()=>{
     const key=(e:KeyboardEvent)=>{
       if(e.ctrlKey||e.altKey||e.metaKey||(e.target as Element)?.closest?.("input,textarea,select,[contenteditable]"))return;
-      if(e.code==="Escape"){setRadioOpen(false);if(net.lobby&&!room)return;setTroops([]);setBox(null);setFieldMode(false);setDesigning(false);net.setLobby(false);setTab("map");setTacticalCommander("");setHint("");return;}
-      if(net.lobby||designing||tab!=="map")return;
+      if(e.code==="Escape"){if(panel!==null){showPanel(null);return;}setRadioOpen(false);if(net.lobby&&!room)return;setTroops([]);setBox(null);setFieldMode(false);setDesigning(false);net.setLobby(false);setTab("map");setTacticalCommander("");setHint("");return;}
+      if(panel!==null||net.lobby||designing||tab!=="map")return;
       const d=46*px;
       switch(e.code){
         case "KeyW":case "ArrowUp":setPan(p=>bound(p.x,p.y-d,zoom));break;
@@ -1574,6 +1597,8 @@ export default function WorldCommandPage() {
 .supply-card,.cp-navy{border:1px solid #637574;padding:9px;background:#142328;border-radius:5px}.supply-card.cut{border-color:#d07a52;color:#ffbe99}.ring-bar{margin:5px 0}.cp-navy summary{color:#a4dff3;cursor:pointer}.cp-navy button{width:100%;margin:5px 0}
 @media(max-width:620px){.design-cols{grid-template-columns:1fr}.designer{padding:12px}}
 `}</style>
+{room?.campaign&&panel!==null&&!net.lobby&&<CampaignPanel key={room.pin} room={room} title={siteTitle} selected={selected} site={site} name={shownName} now={tacticalTime} busy={net.busy} note={net.note} send={net.send}
+  initial={panel} close={()=>showPanel(null)} locate={(n,i)=>{pick(n,i);zoomSite(n,i)}} apply={(n,a,b)=>{setTheater(true);setOcean(false);setTask("order");net.setCount(n);net.setTanks(a);net.setGuns(b)}}/>}
 {designing&&!room&&<div className="ops-shade" onClick={()=>setDesigning(false)}>
  <section className="designer" role="dialog" aria-label="طراحی لشکر" onClick={e=>e.stopPropagation()}>
   <div className="ops-row"><div><small>ARMY GROUP　/　ORGANIZATION</small><h2>طراحی لشکر</h2></div><button onClick={()=>setDesigning(false)}>بستن ×</button></div>
@@ -1602,8 +1627,10 @@ export default function WorldCommandPage() {
 
 {net.lobby&&<div className="ops-shade" onClick={()=>{if(room)net.setLobby(false)}}>
   <section role="dialog" aria-modal="true" aria-label="بازی آنلاین" className="ops-lobby" onClick={e=>e.stopPropagation()}>
+    {room?.campaign&&Object.entries(room.campaign.subjects).map(([q,lord])=><strong key={q}>{shownName(q)} تسلیم شد · دولت تابع {shownName(lord)}</strong>)}
     <div className="ops-row"><strong>{room&&!room.moves?"اتاق کلاسیک":"فرماندهی زنده"} · ۲ تا ۶ نفر</strong>{room&&<button onClick={()=>net.setLobby(false)}>نقشه ×</button>}</div>
     {!room?<><button aria-expanded={gallery} onClick={()=>setGallery(!gallery)}>{gallery?"بازگشت به نیروهای زمینی":"⚓ نمایش سه‌بعدی ناوگان"}</button>{gallery?<ShipShow/>:<Unit3DPreview/>}<small>نبرد آنلاین هم‌زمان · کنترل مستقیم یگان‌ها · کشتی‌سازی و فرماندهی دریایی · رقابت تیمی یا همکاری مقابل رایانه. کشور خودت را انتخاب کن و لینک اتاق را برای دوستانت بفرست. برای ورود به نقشه، یک اتاق آنلاین بساز یا با کد دعوت دوستت وارد شو.</small><label>کشور شما<select value={net.nation} onChange={e=>net.setNation(e.target.value)}>{countries.map(c=><option key={c.name} value={c.name}>{shownName(c.name)}</option>)}</select></label>
+      <small>نسخه ۴۰ · ساخت شهر، طراحی نیرو و نبرد منطقه‌ای با مهلت اعلام جنگ</small>
       <button className="gold" disabled={net.busy||!countries.length} onClick={()=>net.send("create")}>ساخت اتاق خصوصی</button>
       <label>کد دعوت<input dir="ltr" maxLength={12} value={net.pin} placeholder="۱۲ نویسه" onChange={e=>net.setPin(e.target.value.trim().toUpperCase())}/></label>
       <button disabled={net.busy||net.pin.length!==12||!countries.length} onClick={()=>net.send("join")}>پیوستن یا بازگشت به اتاق</button></>:<>
@@ -1662,6 +1689,15 @@ export default function WorldCommandPage() {
     <nav className="world-commandbar">
 <button className="net-launch" onClick={()=>{setTab("map");setTacticalCommander("");net.setLobby(true);}}>{room?"اتاق · "+room.pin:"◉ بازی آنلاین"}</button>
 {room?.moves?<div className="ops-bar livebar">
+  {room.campaign&&<>
+    {Object.entries(room.campaign.wars).filter(([k,t])=>k.split("|").includes(room.me)&&t>tacticalTime).map(([k,t])=><button key={k} onClick={()=>{const q=k.split("|").find(v=>v!==room.me)!;pick(q,0);zoomSite(q,0)}}>⚠ {shownName(k.split("|").find(v=>v!==room.me)!)} · {Math.ceil(t-tacticalTime)} ساعت</button>)}
+    <button className="launch40" onClick={()=>showPanel(1)}>▦ ساخت‌وساز</button>
+    <button className="launch40" onClick={()=>showPanel(2)}>طراحی و آموزش</button>
+    <button onClick={()=>showPanel(0)}>جبهه و دیپلماسی</button>
+    <button onClick={()=>showPanel(3)}>اقتصاد · {room.money}</button>
+    <button onClick={()=>showPanel(4)}>سرزمین‌ها</button>
+    {room.campaign.subjects[room.me]&&<b>تسلیم · تابع {shownName(room.campaign.subjects[room.me])}</b>}
+  </>}
   <b style={{color:banner(room,room.me)}}>{teamName(room,room.me,shownName)} · {pointsFor(room,room.me)} / {room.goal??12}</b>
   {!room.turn?<button onClick={()=>net.setLobby(true)}>دعوت و شروع بازی</button>:room.winner?<b>پیروز · {teamName(room,room.winner,shownName)}</b>:<>
     <span>{room.rate?"روز "+room.turn:"متوقف"}</span><LiveTime room={room}/>
@@ -1707,6 +1743,7 @@ room?<div className="ops-bar">
         <div className="world-map-heading"><div><small>GLOBAL STRATEGY MAP</small><h1>نقشه سیاسی جهان</h1></div><div className="world-map-tools">
         {!room&&<button title="Space" onClick={togglePause}>{speed?"Ⅱ توقف":"▶ ادامه"}</button>}
         {(!room||room.zones)&&<button aria-pressed={theater} onClick={()=>setTheater(v=>!v)}>ستاد B</button>}<button aria-pressed={relief} onClick={()=>setRelief(v=>!v)}>ناهمواری</button>
+        {room?.campaign&&<button aria-pressed={borders} onClick={()=>showBorders(v=>!v)}>مرزها</button>}
         <button aria-pressed={water} onClick={()=>setWater(v=>!v)}>رودها</button>
         <select aria-label="فیلتر قاره" className="world-continent-filter" value={continent} onChange={e=>setContinent(e.target.value)}><option>همه قاره‌ها</option><option>آسیا</option><option>اروپا</option><option>آفریقا</option><option>آمریکای شمالی</option><option>آمریکای جنوبی</option><option>اقیانوسیه</option></select><button onClick={()=>setShowCities(v=>!v)}>{showCities?"شهرها ✓":"شهرها"}</button>{room?.turn&&<button aria-pressed={show3DUnits} onClick={()=>{setShow3DUnits(v=>!v);setThreeReady(false);}}>{show3DUnits?"۳بعدی روشن":"۳بعدی خاموش"}</button>}<button onClick={()=>setWide(v=>!v)}>{wide?"پنل‌ها":"نقشه بزرگ"}</button></div></div>
         <div className="world-map-frame" ref={frame} onContextMenu={contextOrder} onWheel={handleMapWheel} onPointerDown={startMapDrag} onPointerMove={moveMapDrag} onPointerUp={stopMapDrag} onPointerCancel={stopMapDrag}>
@@ -1722,9 +1759,10 @@ room?<div className="ops-bar">
             </defs>
             <rect width="1200" height="600" fill="url(#world-ocean)"/><rect width="1200" height="600" fill="url(#world-grid)"/>
             <g fill="none" stroke="#83a5a1" strokeOpacity=".12" strokeWidth="1">{Array.from({length:11},(_,i)=><path key={"lat"+i} d={"M0 "+(i*60)+"H1200"}/>)}{Array.from({length:21},(_,i)=><path key={"lon"+i} d={"M"+(i*60)+" 0V600"}/>)}</g>
-            <g className="world-landmass">{mapCountries.map(c=><path key={c.id} data-place={c.name} d={c.path} style={{"--map-color":tint(c.name)} as React.CSSProperties} fill={tint(c.name)} fillRule="evenodd" fillOpacity={c.name===selected?1:.93} stroke={c.name===selected?"#fff0b4":"#23323b"} strokeWidth={c.name===selected?2.2:.85} vectorEffect="non-scaling-stroke" className="world-country-shape" onDoubleClick={()=>focus(c.name)}><title>{shownName(c.name)} · {c.name}</title></path>)}</g>
+            <g className="world-landmass">{visibleCountries.map(c=><path key={c.id} data-place={c.name} d={c.path} style={{"--map-color":tint(c.name)} as React.CSSProperties} fill={tint(c.name)} fillRule="evenodd" fillOpacity={c.name===selected?1:.93} stroke={c.name===selected?"#fff0b4":"#23323b"} strokeWidth={c.name===selected?2.2:.85} vectorEffect="non-scaling-stroke" className="world-country-shape" onDoubleClick={()=>focus(c.name)}><title>{shownName(c.name)} · {c.name}</title></path>)}</g>
             {relief&&<image href="/atlas/relief.webp" x="0" y="0" width="1200" height="600" preserveAspectRatio="none" pointerEvents="none" opacity={zoom>60?.27:.69} style={{mixBlendMode:"soft-light"}}/>}
             {water&&<g fill="none" pointerEvents="none" stroke="#6fc2de" strokeLinejoin="round">{rivers.map((path,i)=>zoom>=[1,4,9][i]?<path key={i} d={path} vectorEffect="non-scaling-stroke" strokeWidth={Math.min(2,.45+zoom*.07)/(1+i*.4)} opacity=".73"/>:null)}</g>}
+            {room?.campaign&&borders&&zoom>=2&&<Borders countries={visibleCountries} room={room} selected={selected} site={site} view={mapView}/>}
             <path pointerEvents="none" d={current?.path} fill="none" stroke="#ffecac" strokeWidth="2.3" vectorEffect="non-scaling-stroke"/>
 <g pointerEvents="none" style={{paintOrder:"stroke",strokeLinejoin:"round",fontFamily:"Tahoma,sans-serif"}}>
  {zoom<12&&mapCountries.map(c=>{
@@ -1751,7 +1789,7 @@ room?<div className="ops-bar">
  })}
  {zoom>=3&&Object.entries(atlas).flatMap(([n,rows])=>rows.map(([label,x,y],i)=>{
    const key=n+":"+i,owner=cityOwner(n,i),chosen=n===selected&&site===i;
-   if(n!==selected&&!(room?room.zones?.[key]:atWarWith.includes(n))&&zoom<20)return null;
+   if(n!==selected&&!(room?room.zones?.[key]:atWarWith.includes(n))&&zoom<(room?.campaign?7:20))return null;
    if(Math.abs(x-600-pan.x)>1200/zoom+25||Math.abs(y-300-pan.y)>900/zoom+25)return null;
    if(room&&i===0&&room.board[n])return null;
    const color=room?(owner?banner(room,owner):"#e4d6b4"):owner===player?"#6ce4b6":atWarWith.includes(n)?"#fd8a6f":"#e8d3a5";
@@ -1854,6 +1892,22 @@ room?<div className="ops-bar">
     <button onClick={()=>zoomSite(selected,site)} title="تمرکز روی هدف">◎</button><button onClick={()=>setTheater(false)} title="بستن ستاد">×</button>
   </div>
   <div className="cp-main">
+    {room?.campaign&&<div className="front40">
+      <b>{siteTitle(selected,site)} · {room.campaign.subjects[selected]?"تابع "+shownName(room.campaign.subjects[selected]):shownName(foe40)}</b>
+      {sites.length>0&&<small>کنترل شما · {Math.round(sites.filter((_,i)=>cityOwner(selected,i)===room.me).length*100/sites.length)}٪ شهرهای راهبردی</small>}
+      {war40!==undefined&&<span>{war40>tacticalTime?"آغاز جنگ تا "+Math.ceil(war40-tacticalTime)+" ساعت":"جنگ فعال"}</span>}
+      <button onClick={()=>showPanel(foe40===room.me?1:0)}>{foe40===room.me?"ساخت، آموزش و مدیریت":"جبهه، اعلام جنگ و همسایه‌ها"}</button>
+      {room.campaign.jobs[selected+":"+site]&&<span>پایان پروژه تا {Math.max(0,Math.ceil(room.campaign.jobs[selected+":"+site].due-tacticalTime))} ساعت</span>}
+      {chosen.length>0&&fieldMode&&<>
+       <small>مبدأ {siteTitle(room.field![chosen[0]].area,room.field![chosen[0]].site??0)} · {chosen.length} یگان</small>
+       <button disabled={net.busy} onClick={()=>net.send("stage",selected,0,site,JSON.stringify(chosen))}>استقرار پشت مرز {siteTitle(selected,site)}</button>
+       <button disabled={net.busy} onClick={()=>net.send(foe40===room.me?"march":"assault",selected,0,site,JSON.stringify(chosen)).then(ok=>{if(ok)setTroops([])})}>{foe40===room.me?"حرکت به شهر":"حمله با یگان‌های منتخب"}</button>
+      </>}
+      <small>خط‌چین تیره مرز استان است. خط روشن مرز منطقهٔ نبرد است. نواحی هم‌مرز با انتخاب شما طلایی هستند.</small>
+      {room.campaign.offers[pair(room.me,foe40)]?.startsWith(foe40+":")&&<button onClick={()=>showPanel(0)}>پیشنهاد دیپلماتیک دریافتی</button>}
+      {room.campaign.deals[pair(room.me,foe40)]?.[0]===foe40&&<button onClick={()=>showPanel(3)}>پیشنهاد معامله دریافتی</button>}
+      {net.note&&<span role="status">{net.note}</span>}
+    </div>}
     {room?.field&&!!room.turn&&!room.winner&&<div className="supply-card">
       <button aria-pressed={fieldMode} onClick={()=>{setOcean(false);setFieldMode(!fieldMode);setTroops([])}}>{fieldMode?"پایان کنترل مستقیم":"⚔ کنترل مستقیم یگان‌ها"}</button>
       {fieldMode&&<>
@@ -1896,10 +1950,11 @@ room?<div className="ops-bar">
     <small>{left>0?(s.zone>=0?"حرکت":cargo?"آماده‌سازی یا بازگشت":"ساخت")+" · "+left+" ساعت":isDock?room.board[s.port]?.[0]!==room.me?"بندر از دست رفت":blocked?"تجارت متوقف":"تجارت فعال":cargo?"حمل تا "+(s.capt===2?18:12)+" یگان · انتخاب مبدأ":s.zone<0?"آماده در بندر":waters[z][0]}</small></button>
   })}
   {!!wrecks.length&&<small style={{color:"#f4b4a0"}}>شناورهای غرق‌شده: {wrecks.map(([,s])=>shipbook[s.kind][0]).join("، ")}</small>}
+  {chosenShip&&!route(chosenShip.zone<0?chosenShip.port:chosenShip.zone,waterZone)&&<small>هیچ مسیر آبی پیوسته‌ای تا مقصد وجود ندارد.</small>}
   <b>کنترل دریا · {waters[waterZone][0]}</b>
   <select aria-label="محدوده محاصره" value={waterZone} onChange={e=>setWaterZone(+e.target.value)}>{waters.map(([n],i)=><option key={n} value={i}>{n}</option>)}</select>
   <small>برتری تیم {power(waterZone)} · {Object.keys(sector).filter(n=>sector[n]===waterZone).map(shownName).join("، ")||"آب‌های آزاد"}</small>
-  <button className="cp-primary" disabled={!chosenShip||chosenShip.ready>room.elapsed||chosenShip.zone===waterZone||!!room.winner||net.busy||(room.fuel??0)<4} onClick={()=>net.send("sail",vessel,0,waterZone)}>{chosenShip?"اعزام "+shipbook[chosenShip.kind][0]+" · ۴ سوخت":"یک شناور رزمی آماده انتخاب کن"}</button>
+  <button className="cp-primary" disabled={!chosenShip||!route(chosenShip.zone<0?chosenShip.port:chosenShip.zone,waterZone)||chosenShip.ready>room.elapsed||chosenShip.zone===waterZone||!!room.winner||net.busy||(room.fuel??0)<4} onClick={()=>net.send("sail",vessel,0,waterZone)}>{chosenShip?"اعزام "+shipbook[chosenShip.kind][0]+" · ۴ سوخت":"یک شناور رزمی آماده انتخاب کن"}</button>
   <small>روی لوزی دریا کلیک کن. قدرت ناو جنگی ۳، زیردریایی ۴ و هواپیمابر ۶ است. برتری دشمن تجارت را قطع و نیروی ورودی را نصف می‌کند. هواپیمابر مستقر ۳ آسیب به حملهٔ هوایی ساحلی اضافه می‌کند.</small>
   {net.note&&<b role="status">{net.note}</b>}
 </details>}
@@ -1914,7 +1969,7 @@ room?<div className="ops-bar">
       const own=cityOwner(selected,i),held=own===(room?.me??player),level=held?100:atWar&&!room?front.control?.[i]??0:0;
       return <button key={i} aria-pressed={i===site} onClick={()=>{pick(selected,i);zoomSite(selected,i);}}>
         <em style={{color:held?"#66edc0":room&&own?banner(room,own):"#e2b96e"}}>{i?"◆":"★"}</em>
-        <span>{label}</span><small>{room?own?shownName(own):"بی‌طرف":held?"✓":atWar?level+"٪":i?"شهر":"مرکز"}</small>
+        <span>{label}{room?.campaign&&coastal.has(selected+":"+i)?" ⚓":""}</span><small>{room?own?shownName(own):"بی‌طرف":held?"✓":atWar?level+"٪":i?"شهر":"مرکز"}</small>
         {level>0&&<i style={{width:level+"%"}}/>}
       </button>;
     })}</div>:<small>{mapError?"خطای دریافت شهرها":Object.keys(atlas).length?"عملیات در سطح قلمرو":"در حال بارگذاری شهرها…"}</small>}
