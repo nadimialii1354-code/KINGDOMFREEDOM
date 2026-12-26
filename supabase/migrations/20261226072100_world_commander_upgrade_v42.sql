@@ -18,7 +18,7 @@ begin
    c:=jsonb_set(c,'{armies}',coalesce(c->'armies','{}'::jsonb),true);
    c:=jsonb_set(c,array['armies',p],coalesce(c->'armies'->p,'{}'::jsonb)||jsonb_build_object(t,jsonb_build_object('id',t,'name',trim(dst),'trait',n,'order','reserve','target','')),true);
    price:=12;
- elsif act='template' then$new$;
+ elsif act='template' then$old$;
   new_text := $new$elsif act='marshal' then
    if length(trim(dst)) not between 1 and 25 or n not between 0 and 2 then raise exception 'invalid';end if;
    select count(*) into unit_count from jsonb_object_keys(coalesce(c->'armies'->p,'{}'::jsonb));
