@@ -129,7 +129,7 @@ export function CampaignPanel({room:r,selected:n,site:i,title,name,now,busy,note
  <nav ref={menu}>{tabs.map((t,j)=><button key={t} aria-pressed={tab===j} onClick={()=>go(j)}>{t}</button>)}</nav>
  <article>
  {tab===6&&<CorpsPanel plans={c.operations??{}} armies={c.armies?.[p]??{}} units={r.field??{}} edges={edges}
-  owner={s=>{const [q,j]=s.split(":");return owner(r,q,+j)}} player={p} selected={k}
+  owner={s=>{const [q,j]=s.split(":");return owner(r,q,+j)}} player={p} selected={k} nation={name} alliedTo={q=>allied(r,p,q)} war={q=>c.wars[pair(p,q)]} peace={q=>c.peace[pair(p,q)]??0}
   place={s=>{const [q,j]=s.split(":");return title(q,+j)+" · "+name(q)}} locate={at} ammo={stocks.ammo??24}
   fuel={r.fuel??0} now={now} disabled={disabled} garrison={r.board[p]?.[1]??0} send={send}/>}
  {tab===0&&<>

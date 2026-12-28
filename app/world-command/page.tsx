@@ -447,6 +447,18 @@ const menu = [
 ] as const;
 
 type City=[string,number,number,number,number,string];
+const localizedCities:Record<string,string>={
+  Baghdad:"بغداد","Al Mawşil al Jadīdah":"موصل جدید",Erbil:"اربیل",Basrah:"بصره",Karbala:"کربلا",
+  Ankara:"آنکارا",Istanbul:"استانبول",Bursa:"بورسا","İzmir":"ازمیر",Gaziantep:"غازی‌عینتاب",
+  Baku:"باکو",Ganja:"گنجه",Yevlakh:"یولاخ","Naxçıvan":"نخجوان",Lankaran:"لنکران",
+  Islamabad:"اسلام‌آباد",Lahore:"لاهور",Karachi:"کراچی",Peshawar:"پیشاور",Faisalabad:"فیصل‌آباد",
+  Kabul:"کابل","Herāt":"هرات","Mazār-e Sharīf":"مزار شریف","Kandahār":"قندهار","Jalālābād":"جلال‌آباد",
+  Ashgabat:"عشق‌آباد","Türkmenabat":"ترکمن‌آباد","Daşoguz":"داشوغوز",Mary:"مرو","Türkmenbaşy":"ترکمن‌باشی",
+  Yerevan:"ایروان",Gyumri:"گیومری",Vanadzor:"وانادزور",Hrazdan:"هرازدان",Kapan:"کاپان",
+  Berlin:"برلین",Hamburg:"هامبورگ",Munich:"مونیخ","Köln":"کلن","Frankfurt am Main":"فرانکفورت",
+  Paris:"پاریس",Marseille:"مارسی",Lyon:"لیون",Toulouse:"تولوز",Nice:"نیس",
+  Warsaw:"ورشو","Kraków":"کراکوف","Wrocław":"وروتسواف","Łódź":"ووچ","Poznań":"پوزنان"
+};
 const anchors:Record<string,[number,number]>={"United States of America":[-99,39],Canada:[-108,57],Russia:[90,60],France:[2,46],Norway:[10,62],Japan:[138,36],Indonesia:[115,-3],Chile:[-71,-31],Iran:[53,32],China:[105,35],India:[79,22],Italy:[12.5,43],Australia:[134,-25],"United Kingdom":[-2,54],Germany:[10,51],Turkey:[35,39],Brazil:[-52,-12],Spain:[-4,40],Egypt:[29,27],Greece:[22,39],"New Zealand":[175,-39]};
 const palette=["#638b81","#aa7465","#737fa6","#b69461","#987597","#648aa2","#84965e","#b77e8a","#579b9b","#967b59","#788faf","#8d986e"];
 function political(name:string){
@@ -492,7 +504,7 @@ function useAtlas(zoom:number,pan:{x:number;y:number},show:boolean){
   return {frame,px,cities,failed};
 }
 
-type Movement={effectiveness?:number;wing?:string;aim?:[number,number];asset?:string;zone?:number;hp?:number;roster?:Model[];x?:number;y?:number;tanks?:number;guns?:number;kind?:Task;city?:number;base?:number;owner:string;src:string;dst:string;units:number;initial:number;start:number;due:number;fighting:boolean};
+type Movement={planning?:number;axis?:number;effectiveness?:number;wing?:string;aim?:[number,number];asset?:string;zone?:number;hp?:number;roster?:Model[];x?:number;y?:number;tanks?:number;guns?:number;kind?:Task;city?:number;base?:number;owner:string;src:string;dst:string;units:number;initial:number;start:number;due:number;fighting:boolean};
 function useHours(room:Room|null){
  const [now,setNow]=useState(0);
  useEffect(()=>{
@@ -670,6 +682,36 @@ function NavalLayer({room,zoom,px,open,selected,inspect,threeD}:{threeD:boolean;
  })}</g>
 }
 
+function combatHealth(room:Room,m:Movement){
+  const city=m.city??0;
+  const cell=city?room.zones?.[m.dst+":"+city]:room.board[m.dst];
+  const attack=Math.round(m.hp??100*m.units);
+  const defense=Math.round(cell?.[2]??(cell?cell[1]*100:city?300:room.neutralHp?.[m.dst]??(room.neutral?.[m.dst]??5)*100));
+  return {attack,defense,share:attack/Math.max(1,attack+defense)};
+}
+
+function Engagements({room,atlas,px,time}:{room:Room;atlas:Atlas;px:number;time:number}){
+  const stack=new Map<string,number>();
+  return <g pointerEvents="none" className="engagements45">
+    {Object.entries(room.moves).map(([id,m])=>{
+      const i=m.city??0,site=atlas[m.dst]?.[i],key=m.dst+":"+i;
+      if(!site||!m.fighting||(!allied(room,room.me,m.owner)&&!allied(room,room.me,room.zones?.[key]?.[0]??room.board[m.dst]?.[0])))return null;
+      const {attack,defense,share}=combatHealth(room,m);
+      const row=stack.get(key)??0;stack.set(key,row+1);
+      const blue=allied(room,room.me,m.owner)?"#73e6c5":"#ff917a",red=blue==="#73e6c5"?"#ff917a":"#73e6c5";
+      return <g key={id} transform={`translate(${site[1]} ${site[2]}) scale(${px}) translate(0 ${-77-36*row})`}>
+        <rect x="-60" y="-16" width="120" height="33" rx="6" fill="#081923" stroke="#76909b"/>
+        <text y="-3" x="-52" textAnchor="middle" fill={blue} fontSize="10">⚔</text>
+        <text y="-3" x="-29" textAnchor="middle" fill={blue} fontSize="11">{attack}</text>
+        <text y="-3" textAnchor="middle" fill="#f8dda9" fontSize="10">{Math.max(0,Math.ceil(m.due-time))}س</text>
+        <text y="-3" x="32" textAnchor="middle" fill={red} fontSize="11">{defense}</text>
+        <path d="M47 -11L52 -13L57 -11V-6L52 -2L47 -6Z" fill={red}/>
+        <rect x="-53" y="5" width="106" height="5" rx="2" fill={red}/>
+        <rect x="-53" y="5" width={106*share} height="5" rx="2" fill={blue}/>
+      </g>
+    })}
+  </g>
+}
 function Paths({room,points,px,atlas,zoom,threeD=false}:{zoom:number;atlas:Atlas;room:Room;points:Map<string,[number,number]>;px:number;threeD?:boolean}){
  const h=useHours(room);
  return <g pointerEvents="none">{!threeD&&returningFlights(room.wings,atlas,h).map(j=>
@@ -785,7 +827,7 @@ function useMatch(){
       if(!room&&action==="join"&&data.message==="missing"){res=await request("world_orders_v1");data=await res.json();}
       if(serial!==version.current)return;
       if(!res.ok){
-        const messages:Record<string,string>={plan44:"نام، فرماندهان و مسیر سپاه را بررسی کن.",rally44:"شهر تجمع باید در اختیار خودت باشد.",busy44:"این فرمانده در سپاه دیگری است.",declare:"ابتدا به کشور کنترل‌کنندهٔ هدف اعلام جنگ کن.",adjacent:"ابتدا به شهر هم‌مرز برو. در پنجره جبهه، همسایه‌ها را ببین.",countdown:"مهلت آماده‌سازی جنگ تمام نشده است.",foothold:"قبل از پایتخت یک شهر دیگر را بگیر.",waterway:"مسیر آبی پیوسته وجود ندارد.",beach:"مقصد پیاده‌سازی باید شهر بندری باشد.",stock:"موجودی یا ظرفیت انبار کافی نیست.",site:"شهر در اختیار شما نیست، صف آن پر است یا ساحل ندارد.",maxlevel:"بالاترین سطح ساخته شده است.",blueprint:"نام و بودجهٔ ۸ امتیازی را بررسی کن.",treaty:"وضعیت جنگ یا اتحاد اجازهٔ این پیمان را نمی‌دهد.",deployed:"ابتدا عملیات جاری دو طرف باید تمام شود.",subject:"کشور شما تسلیم شده است.",choose:"نیروی در حال حرکت یا غیرفعال را از انتخاب خارج کن.",samebase:"برای حمله نیروهای یک کشور را انتخاب کن.",fieldlimit:"حداکثر ۴۸ یگان مستقل مجاز است.",generals:"حداکثر ۸ فرمانده برای هر کشور مجاز است.",skillpoints:"برای ارتقای مهارت، فرمانده باید از نبرد تجربه و امتیاز مهارت کسب کند.",skillcap:"این مهارت به حداکثر سطح ۵ رسیده است.",airbase:"برای تولید جنگنده در شهر انتخاب‌شده کارخانه بساز.",airlimit:"هر کشور حداکثر ۶ اسکادران دارد و همهٔ جایگاه‌ها پر شده‌اند.",yard:"مرکز یک کشور ساحلی را بگیر.",shiplimit:"ظرفیت ناوگان پر است.",cash:"اعتبار کافی نیست.",ship:"شناور یا محدوده را عوض کن.",transport:"ترابری آماده با ظرفیت کافی در مبدأ لازم است.",dock:"این بندر اسکله دارد.",humans:"حداقل دو بازیکن واقعی لازم است.",rivals:"حداقل دو طرف مستقل لازم است.",formation:"حداقل یک پیاده در ستون لازم است.",slow:"بین دو پیام یک ثانیه صبر کن.",unready:"همهٔ مهمان‌ها باید آنلاین و آماده باشند.",coast:"هر دو کشور باید پایگاه ساحلی داشته باشند.",sea_required:"برای عبور از دریا پیاده‌سازی را انتخاب کنید.",naval_limit:"هر دو ناوگروه در مأموریت هستند.",target:"برای گشت شهر خودی و برای حمله شهر غیرخودی انتخاب کن.",fuel:"سوخت کافی نیست.",wing:"اسکادران آماده نیست. سلامت، سوخت و زمان بازگشت را بررسی کنید.",air_target:"هدف دریایی در دسترس نیست.",wings:"هر سه اسکادران در پرواز هستند.",late:"فرصت فراخوان تمام شده.",limit:"حداکثر ۸ عملیات هم‌زمان مجاز است.",missing:"کد اتاق اشتباه است یا اتاق منقضی شده.",closed:"اتاق پر است یا بازی شروع شده.",occupied:"این کشور قبلاً انتخاب شده است.",waiting:"هنوز زمان این اقدام نرسیده.",stale:"نوبت تغییر کرده یا دستور قبلاً ثبت شده.",invalid:"مقصد یا تعداد نیرو معتبر نیست. یک یگان در مبدأ نگه دارید."};
+        const messages:Record<string,string>={target45:"همهٔ محورها باید به یک حریف غیرمتحد برسند.",engaged45:"فرمانده هنوز درگیر است. تا پایان حرکت یا نبرد صبر کن.",plan44:"نام، فرماندهان و مسیر سپاه را بررسی کن.",rally44:"شهر تجمع باید در اختیار خودت باشد.",busy44:"این فرمانده در سپاه دیگری است.",declare:"ابتدا به کشور کنترل‌کنندهٔ هدف اعلام جنگ کن.",adjacent:"ابتدا به شهر هم‌مرز برو. در پنجره جبهه، همسایه‌ها را ببین.",countdown:"مهلت آماده‌سازی جنگ تمام نشده است.",foothold:"قبل از پایتخت یک شهر دیگر را بگیر.",waterway:"مسیر آبی پیوسته وجود ندارد.",beach:"مقصد پیاده‌سازی باید شهر بندری باشد.",stock:"موجودی یا ظرفیت انبار کافی نیست.",site:"شهر در اختیار شما نیست، صف آن پر است یا ساحل ندارد.",maxlevel:"بالاترین سطح ساخته شده است.",blueprint:"نام و بودجهٔ ۸ امتیازی را بررسی کن.",treaty:"وضعیت جنگ یا اتحاد اجازهٔ این پیمان را نمی‌دهد.",deployed:"ابتدا عملیات جاری دو طرف باید تمام شود.",subject:"کشور شما تسلیم شده است.",choose:"نیروی در حال حرکت یا غیرفعال را از انتخاب خارج کن.",samebase:"برای حمله نیروهای یک کشور را انتخاب کن.",fieldlimit:"حداکثر ۴۸ یگان مستقل مجاز است.",generals:"حداکثر ۸ فرمانده برای هر کشور مجاز است.",skillpoints:"برای ارتقای مهارت، فرمانده باید از نبرد تجربه و امتیاز مهارت کسب کند.",skillcap:"این مهارت به حداکثر سطح ۵ رسیده است.",airbase:"برای تولید جنگنده در شهر انتخاب‌شده کارخانه بساز.",airlimit:"هر کشور حداکثر ۶ اسکادران دارد و همهٔ جایگاه‌ها پر شده‌اند.",yard:"مرکز یک کشور ساحلی را بگیر.",shiplimit:"ظرفیت ناوگان پر است.",cash:"اعتبار کافی نیست.",ship:"شناور یا محدوده را عوض کن.",transport:"ترابری آماده با ظرفیت کافی در مبدأ لازم است.",dock:"این بندر اسکله دارد.",humans:"حداقل دو بازیکن واقعی لازم است.",rivals:"حداقل دو طرف مستقل لازم است.",formation:"حداقل یک پیاده در ستون لازم است.",slow:"بین دو پیام یک ثانیه صبر کن.",unready:"همهٔ مهمان‌ها باید آنلاین و آماده باشند.",coast:"هر دو کشور باید پایگاه ساحلی داشته باشند.",sea_required:"برای عبور از دریا پیاده‌سازی را انتخاب کنید.",naval_limit:"هر دو ناوگروه در مأموریت هستند.",target:"برای گشت شهر خودی و برای حمله شهر غیرخودی انتخاب کن.",fuel:"سوخت کافی نیست.",wing:"اسکادران آماده نیست. سلامت، سوخت و زمان بازگشت را بررسی کنید.",air_target:"هدف دریایی در دسترس نیست.",wings:"هر سه اسکادران در پرواز هستند.",late:"فرصت فراخوان تمام شده.",limit:"حداکثر ۸ عملیات هم‌زمان مجاز است.",missing:"کد اتاق اشتباه است یا اتاق منقضی شده.",closed:"اتاق پر است یا بازی شروع شده.",occupied:"این کشور قبلاً انتخاب شده است.",waiting:"هنوز زمان این اقدام نرسیده.",stale:"نوبت تغییر کرده یا دستور قبلاً ثبت شده.",invalid:"مقصد یا تعداد نیرو معتبر نیست. یک یگان در مبدأ نگه دارید."};
         if(room?.comms&&data.message==="missing"){exit();setNote("عضویت شما پایان یافت یا اتاق منقضی شد.");return;}
         setNote(messages[data.message]||"اتصال به اتاق برقرار نشد.");return;
       }
@@ -1355,7 +1397,10 @@ export default function WorldCommandPage() {
   const sites=atlas[selected]??[];
   const atWar=atWarWith.includes(selected);
   const site=!room&&atWar?(front.aim??0):objective.country===selected&&sites[objective.i]?objective.i:0;
-  const siteTitle=(n:string,i:number)=>atlas[n]?.[i]?.[0]??shownName(n);
+  const siteTitle=(n:string,i:number)=>{
+    const city=atlas[n]?.[i]?.[0];
+    return city?localizedCities[city]??city:shownName(n);
+  };
   const cityOwner=(n:string,i:number)=>{
     if(room)return (i?room.zones?.[n+":"+i]?.[0]:null)??room.board[n]?.[0]??"";
     if(n===player||conqueredCountries.includes(n)||(atWarWith.includes(n)&&fronts[n]?.control?.[i]===100))return player;
@@ -1840,7 +1885,7 @@ export default function WorldCommandPage() {
     {room?.campaign&&Object.entries(room.campaign.subjects).map(([q,lord])=><strong key={q}>{shownName(q)} تسلیم شد · دولت تابع {shownName(lord)}</strong>)}
     <div className="ops-row"><strong>{room&&!room.moves?"اتاق کلاسیک":"فرماندهی زنده"} · ۲ تا ۶ نفر</strong>{room&&<button onClick={()=>net.setLobby(false)}>نقشه ×</button>}</div>
     {!room?<><button aria-expanded={gallery} onClick={()=>setGallery(!gallery)}>{gallery?"بازگشت به نیروهای زمینی":"⚓ نمایش سه‌بعدی ناوگان"}</button>{gallery?<ShipShow/>:<Unit3DPreview/>}<small>نبرد آنلاین هم‌زمان · کنترل مستقیم یگان‌ها · کشتی‌سازی و فرماندهی دریایی · رقابت تیمی یا همکاری مقابل رایانه. کشور خودت را انتخاب کن و لینک اتاق را برای دوستانت بفرست. برای ورود به نقشه، یک اتاق آنلاین بساز یا با کد دعوت دوستت وارد شو.</small><label>کشور شما<select value={net.nation} onChange={e=>net.setNation(e.target.value)}>{countries.map(c=><option key={c.name} value={c.name}>{shownName(c.name)}</option>)}</select></label>
-      <small>نسخه ۴۴ · فرماندهی سپاه و عملیات چندمرحله‌ای</small>
+      <small>نسخه ۴۵ · خط مقدم، ذخیره و حملهٔ چندمحوره</small>
       <button className="gold" disabled={net.busy||!countries.length} onClick={()=>net.send("create")}>ساخت اتاق خصوصی</button>
       <label>کد دعوت<input dir="ltr" maxLength={12} value={net.pin} placeholder="۱۲ نویسه" onChange={e=>net.setPin(e.target.value.trim().toUpperCase())}/></label>
       <button disabled={net.busy||net.pin.length!==12||!countries.length} onClick={()=>net.send("join")}>پیوستن یا بازگشت به اتاق</button></>:<>
@@ -1904,7 +1949,7 @@ export default function WorldCommandPage() {
     {Object.entries(room.campaign.wars).filter(([k,t])=>k.split("|").includes(room.me)&&t>tacticalTime).map(([k,t])=><button key={k} onClick={()=>{const q=k.split("|").find(v=>v!==room.me)!;pick(q,0);zoomSite(q,0)}}>⚠ {shownName(k.split("|").find(v=>v!==room.me)!)} · {Math.ceil(t-tacticalTime)} ساعت</button>)}
     <button className="launch40" onClick={()=>showPanel(1)}>▦ ساخت‌وساز</button>
     <button className="launch40" onClick={()=>showPanel(2)}>طراحی و آموزش</button>
-    <button className="launch40" onClick={()=>showPanel(6)}>سپاه و عملیات</button>
+    <button className="launch40" onClick={()=>showPanel(6)}>سپاه و عملیات{Object.values(room.campaign.operations??{}).some(o=>o.axes&&o.active)?" ●":""}</button>
     <button onClick={()=>showPanel(0)}>جبهه و دیپلماسی</button>
     <button onClick={()=>showPanel(3)}>اقتصاد · {room.money}</button>
     <button onClick={()=>showPanel(4)}>سرزمین‌ها</button>
@@ -2111,6 +2156,7 @@ room?<div className="ops-bar">
             <defs><marker id="ops-arrow" markerUnits="userSpaceOnUse" markerWidth={12*px} markerHeight={12*px} viewBox="0 0 10 10" refX="10" refY="5" orient="auto"><path d="M0 0L10 5L0 10L3 5Z" fill="#ffe199"/></marker></defs>
           </>}
             {room?.campaign?.operations&&zoom>=1.5&&<OperationsLayer plans={room.campaign.operations} atlas={atlas} px={px}/>}
+          {room?.campaign&&zoom>=4&&<Engagements room={room} px={px} atlas={atlas} time={tacticalTime}/>}
           </svg>:<div className="world-loading">{loadError||"در حال دریافت نقشه دقیق کشورهای جهان..."}</div>}
           {room?.turn&&show3DUnits&&<Tactical3DLayer units={tacticalUnits} effects={tacticalEffects} viewBox={mapView} onReady={setThreeReady}/>}
           <div className="world-map-controls"><button onClick={()=>zoomBy(1.65)} aria-label="بزرگ‌نمایی">＋</button><button onClick={()=>zoomBy(1/1.65)} aria-label="کوچک‌نمایی">−</button><button onClick={()=>{setZoom(1);setPan({x:0,y:0});}} aria-label="بازنشانی نقشه">↺</button><small>{Number(zoom.toFixed(1))}×</small></div><div className="world-map-compass">N<br/>▲</div>
@@ -2288,6 +2334,8 @@ room?<div className="ops-bar">
   {!Object.keys(room.moves).length&&<small>مبدأ را با کلیک چپ روی نشان خودت انتخاب کن. برای اعزام سریع روی مقصد راست‌کلیک کن.</small>}
   {Object.entries(room.moves).map(([id,m])=><div key={id} className="march" style={{borderRightColor:banner(room,m.owner)}}>
    <button onClick={()=>focus(m.dst)}>{m.kind?taskName[m.kind]:""} {shownName(m.src)} ← {flightPlace(m)}</button>
+   {m.fighting&&<small>سلامت مهاجم {combatHealth(room,m).attack} · سلامت پادگان {combatHealth(room,m).defense} · تا تبادل بعدی {Math.max(0,Math.ceil(m.due-tacticalTime))} ساعت</small>}
+   {m.axis!==undefined&&<small>محور {m.axis} · امتیاز آتش از آمادگی +{m.planning??0} · سلامت ستون {Math.round(m.hp??0)}</small>}
    {m.effectiveness!==undefined&&<small>توان رزمی ستون · {m.effectiveness}٪</small>}
    {!!(m.tanks||m.guns)&&<small>ترکیب اولیه · {m.tanks} تانک و {m.guns} توپ</small>}
    <div className="ops-row">{m.units} یگان · {m.fighting?"درگیری":"حرکت"} · {Math.ceil(m.due-room.elapsed)} ساعت

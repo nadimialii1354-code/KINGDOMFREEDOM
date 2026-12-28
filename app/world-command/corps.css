@@ -27,3 +27,19 @@
  .world-shell .strategy40 header,.world-shell .strategy40 footer{padding:7px 10px}
  .world-shell .strategy40 article{padding:10px}
 }
+.staff44 .front45{background:linear-gradient(120deg,#0a1c28,#112e37);border:1px solid #386676;border-radius:9px;padding:12px;margin-bottom:12px}
+.front45 .heading45{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.front45 .heading45 span{color:#ffd69a;font-size:12px}
+.front45 .lanes45,.staff44 .settings45{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.front45 .lanes45{margin:10px 0;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr))}
+.front45 .lane45{display:grid;gap:4px;background:#142e3b;padding:10px;border-radius:6px;border-inline-start:3px solid #6cc7dc}
+.front45 .lane45 b{overflow-wrap:anywhere}
+.front45 .lane45 span{color:#8ee9cf;font-size:13px}
+.front45 .lane45 progress{height:6px;accent-color:#6cc7dc}
+.front45 .lane45[data-state=battle],.front45 .lane45[data-state=supply]{border-color:#f69764}
+.world-shell .front45 .execute45{background:#71472a;border-color:#ffbe76;color:#fff1d7}
+.staff44 .choices45{display:grid;gap:4px;overflow:auto;max-height:168px;overscroll-behavior:contain}
+.staff44 .choices45 button{text-align:start;font-size:13px}
+.staff44 .choices45 span{display:inline-block;width:20px;color:#ffcf87}
+.staff44 .settings45 label{min-width:0}
+.world-shell .staff44 .settings45 select{padding-inline:5px}
